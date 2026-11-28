@@ -312,7 +312,10 @@ function mediaFor(entry, mediaIds) {
   if (icon !== null) {
     rows.push({ kind: 'icon', url: icon, sortOrder: 0 });
   }
-  normalizedList(entry.screenshots).forEach((url, index) => {
+  // The registry repeats the same screenshot URL for some entries. Identifiers
+  // derive from the kind and the URL, so an unchanged duplicate would collide
+  // with the first row on `uuid`; the gallery keeps the first occurrence.
+  [...new Set(normalizedList(entry.screenshots))].forEach((url, index) => {
     rows.push({ kind: 'screenshot', url, sortOrder: index + 1 });
   });
   return rows.map(row => ({
@@ -893,6 +896,13 @@ WITH catalog AS (
      AND plugin.catalog_provider = catalog.item->>'catalogProvider'
      AND plugin.catalog_url = catalog.item->>'catalogUrl'
     CROSS JOIN LATERAL jsonb_array_elements(catalog.item->'media') AS entry
+), unique_media AS (
+    -- A catalog revision may repeat a media URL whose identifier derives from
+    -- the kind and URL. Keep the first position so `UNIQUE (uuid)` holds even
+    -- when the payload was generated before the importer deduplicated.
+    SELECT DISTINCT ON (item->>'uuid') plugin_id, item
+    FROM media
+    ORDER BY item->>'uuid', (item->>'sortOrder')::integer
 )
 INSERT INTO ai_plugin_media (
     id, uuid, tenant_id, organization_id, plugin_id, media_kind, url, sort_order, lifecycle_status
@@ -900,7 +910,7 @@ INSERT INTO ai_plugin_media (
 SELECT
     (item->>'id')::bigint, item->>'uuid', ${ADMIN_TENANT_ID}, 0, plugin_id, item->>'kind',
     item->>'url', (item->>'sortOrder')::integer, 1
-FROM media
+FROM unique_media
 ON CONFLICT (tenant_id, plugin_id, media_kind, sort_order) DO UPDATE SET
     url = EXCLUDED.url,
     lifecycle_status = 1,
