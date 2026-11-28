@@ -1,16 +1,21 @@
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
+use sdkwork_featured_contract::{FeaturedShelfItemRecord, FeaturedShelfRecord};
 
 use sdkwork_id_core::SnowflakeIdGenerator;
 use sdkwork_intelligence_plugins_service::{PluginCatalogSort, PluginsResult, PluginsServiceError};
 use sdkwork_plugins_contract::{
-    PluginCategoryRecord, PluginImplementationType, PluginInstallStatus, PluginInstallTarget,
-    PluginLifecycleStatus, PluginMarketplaceMetadata, PluginMedia, PluginRecord, PluginVisibility,
+    PluginCategoryRecord, PluginImplementationType,
+    PluginInstallStatus, PluginInstallTarget, PluginLifecycleStatus, PluginMarketplaceMetadata,
+    PluginMedia, PluginRecord, PluginVisibility,
 };
 use sdkwork_utils_rust::{CatalogViewFilter, LIST_TOTAL_SQL_COLUMN};
 use sqlx::{PgPool, Row};
 
 use crate::entity_ids::{new_plugins_snowflake_id, new_plugins_uuid};
-use crate::json_util::{string_list_from_json, string_list_to_json, timestamp_to_rfc3339};
+use crate::json_util::{
+    string_list_from_json, string_list_to_json, string_map_from_json, string_map_to_json,
+    timestamp_to_rfc3339,
+};
 
 macro_rules! active_entity_filter {
     () => {
@@ -33,7 +38,7 @@ const CATALOG_VISIBLE_FILTER: &str = catalog_visible_filter!();
 
 macro_rules! category_columns {
     () => {
-        "id, uuid, tenant_id, organization_id, category_code, name, description, name_locales_json, description_locales_json, sort_order, \
+        "id, uuid, tenant_id, organization_id, category_code, name, description, name_locales_json, description_locales_json, parent_id, sort_order, icon_ref, tags_json, attributes_json, \
          lifecycle_status, version, created_at, updated_at, created_by, updated_by, deleted_at"
     };
 }
@@ -500,6 +505,12 @@ async fn hydrate_plugin_children(
 }
 
 fn row_to_category(row: &sqlx::postgres::PgRow) -> PluginsResult<PluginCategoryRecord> {
+    let tags_json = row
+        .try_get::<serde_json::Value, _>("tags_json")
+        .map_err(map_sqlx)?;
+    let attributes_json = row
+        .try_get::<serde_json::Value, _>("attributes_json")
+        .map_err(map_sqlx)?;
     Ok(PluginCategoryRecord {
         id: row.try_get::<i64, _>("id").map_err(map_sqlx)?,
         uuid: row.try_get("uuid").map_err(map_sqlx)?,
@@ -508,7 +519,14 @@ fn row_to_category(row: &sqlx::postgres::PgRow) -> PluginsResult<PluginCategoryR
         description: row.try_get("description").map_err(map_sqlx)?,
         name_locales: row.try_get("name_locales_json").map_err(map_sqlx)?,
         description_locales: row.try_get("description_locales_json").map_err(map_sqlx)?,
+        parent_id: row.try_get::<i64, _>("parent_id").map_err(map_sqlx)?,
         sort_order: row.try_get("sort_order").map_err(map_sqlx)?,
+        icon_ref: row.try_get("icon_ref").map_err(map_sqlx)?,
+        tags: string_list_from_json(tags_json.to_string().as_str(), "tags_json")?,
+        attributes: string_map_from_json(
+            attributes_json.to_string().as_str(),
+            "attributes_json",
+        )?,
         lifecycle_status: map_lifecycle(row.try_get("lifecycle_status").map_err(map_sqlx)?)?,
         version: row.try_get::<i64, _>("version").map_err(map_sqlx)?,
         created_at: timestamp_to_rfc3339(row.try_get("created_at").map_err(map_sqlx)?),
@@ -696,6 +714,298 @@ pub async fn list_catalog_categories(
     rows.iter().map(row_to_category).collect()
 }
 
+/// Parse a JSON column into a value, naming the field in the error.
+fn json_from_text(input: &str, field: &str) -> PluginsResult<serde_json::Value> {
+    serde_json::from_str(input)
+        .map_err(|error| PluginsServiceError::Repository(format!("invalid {field} json: {error}")))
+}
+
+/// Place or replace one shelf and its member set.
+///
+/// The shelf row is upserted on its natural key, then the member set is replaced:
+/// members still listed are updated, members no longer listed are removed, and a
+/// removal is the same request as an edit. Everything runs in one transaction so a
+/// reader never sees a shelf with half of its members.
+pub async fn upsert_featured_shelf(
+    pool: &PgPool,
+    id_generator: &SnowflakeIdGenerator,
+    tenant_id: u64,
+    operator_id: u64,
+    command: &sdkwork_intelligence_plugins_service::UpsertFeaturedShelfCommand,
+) -> PluginsResult<FeaturedShelfRecord> {
+    let mut tx = pool.begin().await.map_err(map_sqlx)?;
+    let id = new_plugins_snowflake_id(id_generator);
+    let visibility = command.visibility.as_deref().unwrap_or("public");
+    let roles = string_list_to_json(&command.allowed_role_codes, "featured shelf roles")?;
+    let title_locales = serde_json::to_string(&command.title_locales).map_err(|error| {
+        PluginsServiceError::Repository(format!("encode featured title locales: {error}"))
+    })?;
+    let description_locales = serde_json::to_string(&command.description_locales).map_err(|error| {
+        PluginsServiceError::Repository(format!("encode featured description locales: {error}"))
+    })?;
+
+    let row = sqlx::query(
+        r#"
+        INSERT INTO ai_featured_shelf (
+            id, uuid, tenant_id, organization_id, shelf_code, scope, kind, title, description,
+            title_locales_json, description_locales_json, artwork_url, sort_order, visibility,
+            allowed_role_codes_json, version, updated_by
+        )
+        VALUES ($1, $2, $3, 0, $4, $5, $6, $7, $8, $9::jsonb, $10::jsonb, $11, $12, $13, $14::jsonb, 1, $15)
+        ON CONFLICT (tenant_id, scope, shelf_code) DO UPDATE SET
+            kind = EXCLUDED.kind,
+            title = EXCLUDED.title,
+            description = EXCLUDED.description,
+            title_locales_json = EXCLUDED.title_locales_json,
+            description_locales_json = EXCLUDED.description_locales_json,
+            artwork_url = EXCLUDED.artwork_url,
+            sort_order = EXCLUDED.sort_order,
+            visibility = EXCLUDED.visibility,
+            allowed_role_codes_json = EXCLUDED.allowed_role_codes_json,
+            lifecycle_status = 1,
+            deleted_at = NULL,
+            version = ai_featured_shelf.version + 1,
+            updated_at = CURRENT_TIMESTAMP,
+            updated_by = EXCLUDED.updated_by
+        RETURNING id, uuid, shelf_code, scope, kind, title, description,
+                  title_locales_json::text AS title_locales_json,
+                  description_locales_json::text AS description_locales_json,
+                  artwork_url, sort_order
+        "#,
+    )
+    .bind(id)
+    .bind(new_plugins_uuid())
+    .bind(tenant_id as i64)
+    .bind(command.shelf_code.as_str())
+    .bind(command.scope.as_str())
+    .bind(command.kind.as_str())
+    .bind(command.title.as_str())
+    .bind(command.description.as_deref())
+    .bind(title_locales)
+    .bind(description_locales)
+    .bind(command.artwork_url.as_deref())
+    .bind(command.sort_order)
+    .bind(visibility)
+    .bind(roles)
+    .bind(operator_id as i64)
+    .fetch_one(&mut *tx)
+    .await
+    .map_err(map_sqlx)?;
+
+    let shelf_id: i64 = row.try_get("id").map_err(map_sqlx)?;
+    let uuid_value: String = row.try_get("uuid").map_err(map_sqlx)?;
+
+    // Replace the member set: delete what the command no longer lists, then
+    // upsert the rest in its own order.
+    let keys: Vec<String> = command
+        .members
+        .iter()
+        .map(|member| member.item_key.clone())
+        .collect();
+    sqlx::query(
+        r#"
+        DELETE FROM ai_featured_shelf_item
+        WHERE featured_id = $1 AND item_key <> ALL($2::text[])
+        "#,
+    )
+    .bind(shelf_id)
+    .bind(keys.as_slice())
+    .execute(&mut *tx)
+    .await
+    .map_err(map_sqlx)?;
+
+    for member in &command.members {
+        sqlx::query(
+            r#"
+            INSERT INTO ai_featured_shelf_item (
+                id, uuid, tenant_id, featured_id, item_key, display_name,
+                display_description, sort_order, install_with_collection, version, updated_by
+            )
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 1, $10)
+            ON CONFLICT (featured_id, item_key) DO UPDATE SET
+                display_name = EXCLUDED.display_name,
+                display_description = EXCLUDED.display_description,
+                sort_order = EXCLUDED.sort_order,
+                install_with_collection = EXCLUDED.install_with_collection,
+                lifecycle_status = 1,
+                deleted_at = NULL,
+                version = ai_featured_shelf_item.version + 1,
+                updated_at = CURRENT_TIMESTAMP,
+                updated_by = EXCLUDED.updated_by
+            "#,
+        )
+        .bind(new_plugins_snowflake_id(id_generator))
+        .bind(new_plugins_uuid())
+        .bind(tenant_id as i64)
+        .bind(shelf_id)
+        .bind(member.item_key.as_str())
+        .bind(member.display_name.as_deref())
+        .bind(member.display_description.as_deref())
+        .bind(member.sort_order)
+        .bind(member.install_with_collection)
+        .bind(operator_id as i64)
+        .execute(&mut *tx)
+        .await
+        .map_err(map_sqlx)?;
+    }
+
+    tx.commit().await.map_err(map_sqlx)?;
+
+    let title_locales: String = row.try_get("title_locales_json").map_err(map_sqlx)?;
+    let description_locales: String = row
+        .try_get("description_locales_json")
+        .map_err(map_sqlx)?;
+    Ok(FeaturedShelfRecord {
+        id: shelf_id.to_string(),
+        uuid: uuid_value,
+        shelf_code: row.try_get("shelf_code").map_err(map_sqlx)?,
+        scope: row.try_get("scope").map_err(map_sqlx)?,
+        kind: row.try_get("kind").map_err(map_sqlx)?,
+        title: row.try_get("title").map_err(map_sqlx)?,
+        description: row.try_get("description").map_err(map_sqlx)?,
+        title_locales: json_from_text(&title_locales, "featured title locales")?,
+        description_locales: json_from_text(&description_locales, "featured description locales")?,
+        artwork_url: row.try_get("artwork_url").map_err(map_sqlx)?,
+        sort_order: row.try_get("sort_order").map_err(map_sqlx)?,
+        items: command
+            .members
+            .iter()
+            .map(|member| FeaturedShelfItemRecord {
+                item_key: member.item_key.clone(),
+                sort_order: member.sort_order,
+                install_with_collection: member.install_with_collection,
+                display_name: member.display_name.clone(),
+                display_description: member.display_description.clone(),
+            })
+            .collect(),
+    })
+}
+
+/// Remove one shelf and its members in one transaction.
+pub async fn delete_featured_shelf(
+    pool: &PgPool,
+    tenant_id: u64,
+    scope: &str,
+    shelf_code: &str,
+) -> PluginsResult<()> {
+    let mut tx = pool.begin().await.map_err(map_sqlx)?;
+    sqlx::query(
+        r#"
+        DELETE FROM ai_featured_shelf_item
+        WHERE featured_id IN (
+            SELECT id FROM ai_featured_shelf
+            WHERE tenant_id = $1 AND scope = $2 AND shelf_code = $3
+        )
+        "#,
+    )
+    .bind(tenant_id as i64)
+    .bind(scope)
+    .bind(shelf_code)
+    .execute(&mut *tx)
+    .await
+    .map_err(map_sqlx)?;
+    sqlx::query(
+        "DELETE FROM ai_featured_shelf WHERE tenant_id = $1 AND scope = $2 AND shelf_code = $3",
+    )
+    .bind(tenant_id as i64)
+    .bind(scope)
+    .bind(shelf_code)
+    .execute(&mut *tx)
+    .await
+    .map_err(map_sqlx)?;
+    tx.commit().await.map_err(map_sqlx)?;
+    Ok(())
+}
+
+/// Curated shelves of one scope, each with its members in curation order.
+///
+/// Curation is its own model: the shelf rows carry the copy and the presentation
+/// kind, the member rows carry the logical item keys. The store reads them in
+/// two queries and groups the members by shelf, so a catalog renders a
+/// collection without ever loading a record it did not ask for.
+pub async fn list_featured_shelves(
+    pool: &PgPool,
+    tenant_id: u64,
+    scope: &str,
+) -> PluginsResult<Vec<FeaturedShelfRecord>> {
+    let shelf_rows = sqlx::query(
+        r#"
+        SELECT id, uuid, shelf_code, scope, kind, title, description,
+               title_locales_json::text AS title_locales_json,
+               description_locales_json::text AS description_locales_json,
+               artwork_url, sort_order
+        FROM ai_featured_shelf
+        WHERE tenant_id = $1 AND scope = $2 AND lifecycle_status = 1
+        ORDER BY sort_order ASC, shelf_code ASC
+        "#,
+    )
+    .bind(tenant_id as i64)
+    .bind(scope)
+    .fetch_all(pool)
+    .await
+    .map_err(map_sqlx)?;
+
+    if shelf_rows.is_empty() {
+        return Ok(Vec::new());
+    }
+
+    let item_rows = sqlx::query(
+        r#"
+        SELECT item.featured_id, item.item_key, item.sort_order,
+               item.install_with_collection, item.display_name, item.display_description
+        FROM ai_featured_shelf_item AS item
+        JOIN ai_featured_shelf AS shelf ON shelf.id = item.featured_id
+        WHERE shelf.tenant_id = $1 AND shelf.scope = $2
+          AND shelf.lifecycle_status = 1 AND item.lifecycle_status = 1
+        ORDER BY item.sort_order ASC, item.item_key ASC
+        "#,
+    )
+    .bind(tenant_id as i64)
+    .bind(scope)
+    .fetch_all(pool)
+    .await
+    .map_err(map_sqlx)?;
+
+    let mut items_by_shelf: BTreeMap<i64, Vec<FeaturedShelfItemRecord>> = BTreeMap::new();
+    for row in item_rows.iter() {
+        let featured_id: i64 = row.try_get("featured_id").map_err(map_sqlx)?;
+        items_by_shelf.entry(featured_id).or_default().push(FeaturedShelfItemRecord {
+            item_key: row.try_get("item_key").map_err(map_sqlx)?,
+            sort_order: row.try_get("sort_order").map_err(map_sqlx)?,
+            install_with_collection: row
+                .try_get("install_with_collection")
+                .map_err(map_sqlx)?,
+            display_name: row.try_get("display_name").map_err(map_sqlx)?,
+            display_description: row
+                .try_get("display_description")
+                .map_err(map_sqlx)?,
+        });
+    }
+
+    let mut shelves = Vec::with_capacity(shelf_rows.len());
+    for row in shelf_rows.iter() {
+        let id: i64 = row.try_get("id").map_err(map_sqlx)?;
+        let title_locales: String = row.try_get("title_locales_json").map_err(map_sqlx)?;
+        let description_locales: String =
+            row.try_get("description_locales_json").map_err(map_sqlx)?;
+        shelves.push(FeaturedShelfRecord {
+            id: id.to_string(),
+            uuid: row.try_get("uuid").map_err(map_sqlx)?,
+            shelf_code: row.try_get("shelf_code").map_err(map_sqlx)?,
+            scope: row.try_get("scope").map_err(map_sqlx)?,
+            kind: row.try_get("kind").map_err(map_sqlx)?,
+            title: row.try_get("title").map_err(map_sqlx)?,
+            description: row.try_get("description").map_err(map_sqlx)?,
+            title_locales: json_from_text(&title_locales, "featured title locales")?,
+            description_locales: json_from_text(&description_locales, "featured description locales")?,
+            artwork_url: row.try_get("artwork_url").map_err(map_sqlx)?,
+            sort_order: row.try_get("sort_order").map_err(map_sqlx)?,
+            items: items_by_shelf.remove(&id).unwrap_or_default(),
+        });
+    }
+    Ok(shelves)
+}
+
 /// Admin category page with store-side filtering and an exact filtered total.
 pub async fn list_categories_page(
     pool: &PgPool,
@@ -791,33 +1101,51 @@ pub async fn get_category(
         .ok_or_else(|| PluginsServiceError::NotFound(category_code.to_string()))
 }
 
-pub async fn upsert_category(
+/// Inserts one category unless a live row already owns the code.
+///
+/// A soft-deleted row with the same `(tenant_id, category_code)` is revived
+/// instead of colliding with the unique constraint, because deleting a
+/// category leaves a tombstone the operator may legitimately want back.
+pub async fn create_category(
     pool: &PgPool,
     id_generator: &SnowflakeIdGenerator,
     tenant_id: u64,
     operator_id: u64,
     record: PluginCategoryRecord,
-) -> PluginsResult<PluginCategoryRecord> {
+) -> PluginsResult<Option<PluginCategoryRecord>> {
     let id = resolve_entity_id(id_generator, record.id);
     let uuid = resolve_entity_uuid(&record.uuid);
+    let tags_json = serde_json::to_value(&record.tags).map_err(|error| {
+        PluginsServiceError::Repository(format!("encode tags_json failed: {error}"))
+    })?;
+    let attributes_json = serde_json::to_value(&record.attributes).map_err(|error| {
+        PluginsServiceError::Repository(format!("encode attributes_json failed: {error}"))
+    })?;
     let query = format!(
         r#"
         INSERT INTO ai_plugin_category (
             id, uuid, tenant_id, category_code, name, description, name_locales_json,
-            description_locales_json, sort_order,
-            lifecycle_status, version, created_by, updated_by
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+            description_locales_json, parent_id, sort_order, icon_ref, tags_json,
+            attributes_json, lifecycle_status, version, created_by, updated_by
+        ) VALUES (
+            $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17
+        )
         ON CONFLICT (tenant_id, category_code) DO UPDATE SET
             name = EXCLUDED.name,
             description = EXCLUDED.description,
             name_locales_json = EXCLUDED.name_locales_json,
             description_locales_json = EXCLUDED.description_locales_json,
+            parent_id = EXCLUDED.parent_id,
             sort_order = EXCLUDED.sort_order,
+            icon_ref = EXCLUDED.icon_ref,
+            tags_json = EXCLUDED.tags_json,
+            attributes_json = EXCLUDED.attributes_json,
             lifecycle_status = EXCLUDED.lifecycle_status,
             version = ai_plugin_category.version + 1,
             updated_by = EXCLUDED.updated_by,
             updated_at = CURRENT_TIMESTAMP,
             deleted_at = NULL
+        WHERE ai_plugin_category.deleted_at IS NOT NULL
         RETURNING {CATEGORY_SELECT}
         "#
     );
@@ -830,15 +1158,179 @@ pub async fn upsert_category(
         .bind(&record.description)
         .bind(record.name_locales.clone())
         .bind(record.description_locales.clone())
+        .bind(record.parent_id)
         .bind(record.sort_order)
+        .bind(&record.icon_ref)
+        .bind(tags_json)
+        .bind(attributes_json)
         .bind(record.lifecycle_status.as_db_code())
         .bind(record.version)
         .bind(operator_id as i64)
         .bind(operator_id as i64)
-        .fetch_one(pool)
+        .fetch_optional(pool)
         .await
         .map_err(map_sqlx)?;
-    row_to_category(&row)
+    row.as_ref().map(row_to_category).transpose()
+}
+
+/// Overwrites every writeable field of one live category.
+pub async fn update_category(
+    pool: &PgPool,
+    tenant_id: u64,
+    operator_id: u64,
+    category_code: &str,
+    record: PluginCategoryRecord,
+) -> PluginsResult<PluginCategoryRecord> {
+    let tags_json = serde_json::to_value(&record.tags).map_err(|error| {
+        PluginsServiceError::Repository(format!("encode tags_json failed: {error}"))
+    })?;
+    let attributes_json = serde_json::to_value(&record.attributes).map_err(|error| {
+        PluginsServiceError::Repository(format!("encode attributes_json failed: {error}"))
+    })?;
+    let query = format!(
+        r#"
+        UPDATE ai_plugin_category
+        SET name = $3,
+            description = $4,
+            name_locales_json = $5,
+            description_locales_json = $6,
+            parent_id = $7,
+            sort_order = $8,
+            icon_ref = $9,
+            tags_json = $10,
+            attributes_json = $11,
+            lifecycle_status = $12,
+            version = version + 1,
+            updated_by = $13,
+            updated_at = CURRENT_TIMESTAMP
+        WHERE tenant_id = $1 AND category_code = $2 AND deleted_at IS NULL
+        RETURNING {CATEGORY_SELECT}
+        "#
+    );
+    let row = sqlx::query(sqlx::AssertSqlSafe(query.as_str()))
+        .bind(tenant_id as i64)
+        .bind(category_code)
+        .bind(&record.name)
+        .bind(&record.description)
+        .bind(record.name_locales.clone())
+        .bind(record.description_locales.clone())
+        .bind(record.parent_id)
+        .bind(record.sort_order)
+        .bind(&record.icon_ref)
+        .bind(tags_json)
+        .bind(attributes_json)
+        .bind(record.lifecycle_status.as_db_code())
+        .bind(operator_id as i64)
+        .fetch_optional(pool)
+        .await
+        .map_err(map_sqlx)?;
+    row.as_ref()
+        .map(row_to_category)
+        .transpose()?
+        .ok_or_else(|| PluginsServiceError::NotFound(category_code.to_string()))
+}
+
+/// Soft-deletes one live category and returns the tombstoned record.
+pub async fn delete_category(
+    pool: &PgPool,
+    tenant_id: u64,
+    operator_id: u64,
+    category_code: &str,
+) -> PluginsResult<PluginCategoryRecord> {
+    let query = format!(
+        r#"
+        UPDATE ai_plugin_category
+        SET lifecycle_status = 4,
+            deleted_at = CURRENT_TIMESTAMP,
+            version = version + 1,
+            updated_by = $3,
+            updated_at = CURRENT_TIMESTAMP
+        WHERE tenant_id = $1 AND category_code = $2 AND deleted_at IS NULL
+        RETURNING {CATEGORY_SELECT}
+        "#
+    );
+    let row = sqlx::query(sqlx::AssertSqlSafe(query.as_str()))
+        .bind(tenant_id as i64)
+        .bind(category_code)
+        .bind(operator_id as i64)
+        .fetch_optional(pool)
+        .await
+        .map_err(map_sqlx)?;
+    row.as_ref()
+        .map(row_to_category)
+        .transpose()?
+        .ok_or_else(|| PluginsServiceError::NotFound(category_code.to_string()))
+}
+
+/// Number of live managed plugins filed under one category code.
+pub async fn count_plugins_in_category(
+    pool: &PgPool,
+    tenant_id: u64,
+    category_code: &str,
+) -> PluginsResult<i64> {
+    let row = sqlx::query(
+        r#"
+        SELECT COUNT(*) AS plugin_count
+        FROM ai_plugin
+        WHERE tenant_id = $1 AND category_code = $2 AND deleted_at IS NULL AND lifecycle_status <> 4
+        "#,
+    )
+    .bind(tenant_id as i64)
+    .bind(category_code)
+    .fetch_one(pool)
+    .await
+    .map_err(map_sqlx)?;
+    row.try_get::<i64, _>("plugin_count").map_err(map_sqlx)
+}
+
+/// Rewrites one sibling group's order in one statement.
+///
+/// `orders` is the complete `(category_id, sort_order)` set the service already
+/// computed, so the statement both renumbers and validates the set: a row that
+/// no longer exists (or is deleted) leaves `rows_affected` short and the move
+/// fails instead of persisting a partial order.
+pub async fn apply_category_order(
+    pool: &PgPool,
+    tenant_id: u64,
+    operator_id: u64,
+    orders: &[(i64, i32)],
+) -> PluginsResult<()> {
+    if orders.is_empty() {
+        return Ok(());
+    }
+    let ids = orders.iter().map(|(id, _)| *id).collect::<Vec<_>>();
+    let sort_orders = orders.iter().map(|(_, order)| *order).collect::<Vec<_>>();
+    let result = sqlx::query(
+        r#"
+        WITH ordered AS (
+            SELECT *
+            FROM unnest($2::bigint[], $3::integer[]) AS entries(category_id, sort_order)
+        )
+        UPDATE ai_plugin_category AS category
+        SET sort_order = ordered.sort_order,
+            version = category.version + 1,
+            updated_by = $4,
+            updated_at = CURRENT_TIMESTAMP
+        FROM ordered
+        WHERE category.tenant_id = $1
+          AND category.id = ordered.category_id
+          AND category.deleted_at IS NULL
+        "#,
+    )
+    .bind(tenant_id as i64)
+    .bind(ids)
+    .bind(sort_orders)
+    .bind(operator_id as i64)
+    .execute(pool)
+    .await
+    .map_err(map_sqlx)?;
+    let expected = u64::try_from(orders.len()).unwrap_or(u64::MAX);
+    if result.rows_affected() != expected {
+        return Err(PluginsServiceError::NotFound(
+            "one or more plugin categories no longer exist".to_string(),
+        ));
+    }
+    Ok(())
 }
 
 pub async fn list_plugins(pool: &PgPool, tenant_id: u64) -> PluginsResult<Vec<PluginRecord>> {

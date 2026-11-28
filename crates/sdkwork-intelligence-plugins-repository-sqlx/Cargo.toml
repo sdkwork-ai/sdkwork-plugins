@@ -14,6 +14,7 @@ name = "sdkwork_intelligence_plugins_repository_sqlx"
 path = "src/lib.rs"
 
 [dependencies]
+sdkwork-featured-contract = { workspace = true }
 async-trait = { workspace = true }
 chrono = { version = "0.4", features = ["serde"] }
 sdkwork-id-core = { workspace = true }

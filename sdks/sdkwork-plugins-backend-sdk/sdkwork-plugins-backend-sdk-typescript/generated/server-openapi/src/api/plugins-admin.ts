@@ -1,8 +1,27 @@
 import { backendApiPath } from './paths';
 import type { ApiRequestOptions, HttpClient } from '../http/client';
 
-import type { CreatePluginCommand, PageInfo, PluginCategoryRecord, PluginRecord, UpdatePluginCommand, UpsertPluginCategoryCommand } from '../types';
+import type { CreatePluginCategoryCommand, CreatePluginCommand, FeaturedShelfRecord, MovePluginCategoryCommand, PageInfo, PluginCategoryRecord, PluginRecord, SdkWorkCommandData, UpdatePluginCategoryCommand, UpdatePluginCommand, UpsertFeaturedShelfCommand } from '../types';
 
+
+export class PluginsAdminFeaturedShelvesApi {
+  private client: HttpClient;
+
+  constructor(client: HttpClient) {
+    this.client = client;
+  }
+
+
+/** Plugins pluginsAdmin.featuredShelves.upsert */
+  async upsert(scope: 'plugin' | 'skill' | 'mcp' | 'expert', shelfCode: string, body: UpsertFeaturedShelfCommand, requestOptions?: ApiRequestOptions): Promise<{ item?: FeaturedShelfRecord; }> {
+    return this.client.request<{ item?: FeaturedShelfRecord; }>(backendApiPath(`/featured_shelves/${serializePathParameter(scope, { name: 'scope', style: 'simple', explode: false })}/${serializePathParameter(shelfCode, { name: 'shelfCode', style: 'simple', explode: false })}`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'PUT' as any, body, contentType: 'application/json', sdkworkUnwrapKind: 'data' });
+  }
+
+/** Plugins pluginsAdmin.featuredShelves.delete */
+  async delete(scope: 'plugin' | 'skill' | 'mcp' | 'expert', shelfCode: string, requestOptions?: ApiRequestOptions): Promise<void> {
+    return this.client.request<void>(backendApiPath(`/featured_shelves/${serializePathParameter(scope, { name: 'scope', style: 'simple', explode: false })}/${serializePathParameter(shelfCode, { name: 'shelfCode', style: 'simple', explode: false })}`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'DELETE' as any });
+  }
+}
 
 export interface PluginsAdminListCategoriesParams {
   page?: number;
@@ -22,9 +41,11 @@ export interface PluginsAdminListPluginsParams {
 
 export class PluginsAdminApi {
   private client: HttpClient;
+  public readonly featuredShelves: PluginsAdminFeaturedShelvesApi;
 
   constructor(client: HttpClient) {
     this.client = client;
+    this.featuredShelves = new PluginsAdminFeaturedShelvesApi(client);
   }
 
 
@@ -39,9 +60,24 @@ export class PluginsAdminApi {
     return this.client.request<{ items: PluginCategoryRecord[]; pageInfo: PageInfo; }>(appendQueryString(backendApiPath(`/plugin_categories`), query), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'GET' as any, sdkworkUnwrapKind: 'page' });
   }
 
-/** Plugins pluginsAdmin.upsertCategory */
-  async upsertCategory(body: UpsertPluginCategoryCommand, requestOptions?: ApiRequestOptions): Promise<PluginCategoryRecord> {
+/** Plugins pluginsAdmin.createCategory */
+  async createCategory(body: CreatePluginCategoryCommand, requestOptions?: ApiRequestOptions): Promise<PluginCategoryRecord> {
     return this.client.request<PluginCategoryRecord>(backendApiPath(`/plugin_categories`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'POST' as any, body, contentType: 'application/json', sdkworkUnwrapKind: 'item' });
+  }
+
+/** Plugins pluginsAdmin.updateCategory */
+  async updateCategory(categoryCode: string, body: UpdatePluginCategoryCommand, requestOptions?: ApiRequestOptions): Promise<PluginCategoryRecord> {
+    return this.client.request<PluginCategoryRecord>(backendApiPath(`/plugin_categories/${serializePathParameter(categoryCode, { name: 'categoryCode', style: 'simple', explode: false })}`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'PATCH' as any, body, contentType: 'application/json', sdkworkUnwrapKind: 'item' });
+  }
+
+/** Plugins pluginsAdmin.deleteCategory */
+  async deleteCategory(categoryCode: string, requestOptions?: ApiRequestOptions): Promise<void> {
+    return this.client.request<void>(backendApiPath(`/plugin_categories/${serializePathParameter(categoryCode, { name: 'categoryCode', style: 'simple', explode: false })}`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'DELETE' as any });
+  }
+
+/** Plugins pluginsAdmin.moveCategory */
+  async moveCategory(categoryCode: string, body: MovePluginCategoryCommand, requestOptions?: ApiRequestOptions): Promise<SdkWorkCommandData> {
+    return this.client.request<SdkWorkCommandData>(backendApiPath(`/plugin_categories/${serializePathParameter(categoryCode, { name: 'categoryCode', style: 'simple', explode: false })}/move_category`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'POST' as any, body, contentType: 'application/json', sdkworkUnwrapKind: 'command' });
   }
 
 /** Plugins pluginsAdmin.listPlugins */

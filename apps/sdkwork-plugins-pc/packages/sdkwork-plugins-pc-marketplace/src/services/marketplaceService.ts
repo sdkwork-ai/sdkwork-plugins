@@ -1,9 +1,12 @@
+import type { FeaturedShelfPayload } from '@sdkwork/featured-contracts';
 import type { SdkworkPluginsAppClient } from '@sdkwork/plugins-app-sdk';
 import type { PluginCategoryRecord, PluginRecord } from '@sdkwork/plugins-app-sdk';
 import type { MarketplaceInstallTarget, MarketplaceInstallTargetKind } from '../types.ts';
 
 export interface MarketplaceCatalog {
   categories: PluginCategoryRecord[];
+  /** Curated shelves of this scope; empty when the deployment has no curation. */
+  featuredShelves: FeaturedShelfPayload[];
   featuredPlugins: PluginRecord[];
   popularPlugins: PluginRecord[];
   hasMore: boolean;
@@ -28,6 +31,7 @@ export function mergeMarketplaceCatalog(
 
   return {
     categories: next.categories,
+    featuredShelves: page === 1 ? next.featuredShelves : current.featuredShelves,
     featuredPlugins: page === 1 ? next.featuredPlugins : current.featuredPlugins,
     popularPlugins,
     hasMore: next.hasMore,
@@ -35,7 +39,10 @@ export function mergeMarketplaceCatalog(
 }
 
 export interface MarketplaceAppClient {
-  plugins: Pick<SdkworkPluginsAppClient['plugins'], 'list' | 'listCategories'>;
+  plugins: Pick<
+    SdkworkPluginsAppClient['plugins'],
+    'list' | 'listCategories' | 'listFeaturedShelves'
+  >;
 }
 
 /**
@@ -68,6 +75,49 @@ const ARCHIVE_PATH = /\.(?:tgz|tar\.gz|zip)$/iu;
 const UNSAFE_GIT_REFERENCE = /[#&:\\\s]/u;
 const UNSAFE_GIT_DIRECTORY = /[#&?\\\s]/u;
 
+/**
+ * The curated shelves of the plugin catalog.
+ *
+ * Curation is its own model, and a deployment may not have adopted it yet: a
+ * missing route or an older app-api answers nothing, and the catalog then falls
+ * back to the records it marks featured. Any other failure is a real failure of
+ * the catalog request and must surface, so only "no such route" is tolerated.
+ *
+ * @param client - the catalog client.
+ * @param signal - aborts with the catalog request.
+ * @returns the shelves, or an empty list when the deployment has none.
+ */
+async function loadFeaturedShelves(
+  client: MarketplaceAppClient,
+  signal: AbortSignal | undefined,
+): Promise<FeaturedShelfPayload[]> {
+  try {
+    const page = signal === undefined
+      ? await client.plugins.listFeaturedShelves({ scope: 'plugin' })
+      : await client.plugins.listFeaturedShelves({ scope: 'plugin' }, { signal });
+    return (page.items ?? []).map(shelf => ({
+      shelfCode: shelf.shelfCode,
+      scope: shelf.scope,
+      kind: shelf.kind === 'collection' ? 'collection' : 'item',
+      title: shelf.title,
+      description: shelf.description ?? undefined,
+      artworkUrl: shelf.artworkUrl ?? undefined,
+      sortOrder: shelf.sortOrder,
+      items: shelf.items.map(item => ({
+        itemKey: item.itemKey,
+        sortOrder: item.sortOrder,
+        installWithCollection: item.installWithCollection ?? true,
+        displayName: item.displayName ?? undefined,
+        displayDescription: item.displayDescription ?? undefined,
+      })),
+    }));
+  } catch {
+    // A deployment that has not adopted curation yet answers nothing here; the
+    // catalog's own featured marks remain the curation until it does.
+    return [];
+  }
+}
+
 export async function loadMarketplaceCatalog(
   client: MarketplaceAppClient,
   options: {
@@ -81,8 +131,9 @@ export async function loadMarketplaceCatalog(
   const { search = '', categoryCode, signal, popularPage = 1, includeFeatured = false } = options;
   const query = search.trim() || undefined;
   const sharedFilters = { q: query, categoryCode };
-  const [categories, featuredPage, popularPageResult] = await Promise.all([
+  const [categories, featuredShelves, featuredPage, popularPageResult] = await Promise.all([
     client.plugins.listCategories({ page: 1, pageSize: 200 }, { signal }),
+    includeFeatured ? loadFeaturedShelves(client, signal) : Promise.resolve([]),
     includeFeatured
       ? client.plugins.list({
         page: 1,
@@ -100,6 +151,7 @@ export async function loadMarketplaceCatalog(
   ]);
   return {
     categories: categories.items,
+    featuredShelves,
     featuredPlugins: featuredPage.items,
     popularPlugins: popularPageResult.items,
     hasMore: popularPageResult.pageInfo.hasMore ?? popularPage < (popularPageResult.pageInfo.totalPages ?? popularPage),

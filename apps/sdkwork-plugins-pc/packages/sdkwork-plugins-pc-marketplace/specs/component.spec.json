@@ -10,9 +10,13 @@
     "domain": "intelligence",
     "capability": "plugins-marketplace",
     "surface": "app",
-    "languages": ["typescript"],
+    "languages": [
+      "typescript"
+    ],
     "generated": false,
-    "manifests": ["package.json"]
+    "manifests": [
+      "package.json"
+    ]
   },
   "canonicalSpecs": [
     {
@@ -53,11 +57,27 @@
   ],
   "contracts": {
     "layerRole": "frontend-feature",
-    "publicExports": ["."],
+    "publicExports": [
+      "."
+    ],
     "providedPorts": [],
-    "requiredPorts": ["MarketplaceAppClient"],
+    "requiredPorts": [
+      "MarketplaceAppClient",
+      {
+        "name": "featuredShelfView",
+        "export": ".",
+        "provider": "@sdkwork/featured-pc-react"
+      },
+      {
+        "name": "featuredShelfContracts",
+        "export": ".",
+        "provider": "@sdkwork/featured-contracts"
+      }
+    ],
     "sdkClients": [],
-    "sdkDependencies": ["sdkwork-plugins-app-sdk"],
+    "sdkDependencies": [
+      "sdkwork-plugins-app-sdk"
+    ],
     "dependencyApiExports": [],
     "dependencyApiSurfaces": [],
     "events": [],

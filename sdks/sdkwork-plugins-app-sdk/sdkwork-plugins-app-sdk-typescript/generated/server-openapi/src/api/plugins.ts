@@ -1,7 +1,7 @@
 import { appApiPath } from './paths';
 import type { ApiRequestOptions, HttpClient } from '../http/client';
 
-import type { PageInfo, PluginCategoryRecord, PluginInstallationRecord, PluginInstallationSyncCommand, PluginRecord } from '../types';
+import type { FeaturedShelfRecord, PageInfo, PluginCategoryRecord, PluginInstallationRecord, PluginInstallationSyncCommand, PluginRecord } from '../types';
 
 
 export interface PluginsListParams {
@@ -20,6 +20,10 @@ export interface PluginsListCategoriesParams {
   pageSize?: number;
   cursor?: string;
   q?: string;
+}
+
+export interface PluginsListFeaturedShelvesParams {
+  scope?: 'plugin' | 'skill' | 'mcp' | 'expert';
 }
 
 export class PluginsApi {
@@ -64,6 +68,14 @@ export class PluginsApi {
 /** Plugins plugins.syncInstallation */
   async syncInstallation(hostId: string, body: PluginInstallationSyncCommand, requestOptions?: ApiRequestOptions): Promise<PluginInstallationRecord> {
     return this.client.request<PluginInstallationRecord>(appApiPath(`/plugin_installations/${serializePathParameter(hostId, { name: 'hostId', style: 'simple', explode: false })}`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'PUT' as any, body, contentType: 'application/json', sdkworkUnwrapKind: 'item' });
+  }
+
+/** Plugins plugins.listFeaturedShelves */
+  async listFeaturedShelves(params?: PluginsListFeaturedShelvesParams, requestOptions?: ApiRequestOptions): Promise<{ items?: FeaturedShelfRecord[]; pageInfo?: PageInfo; }> {
+    const query = buildQueryString([
+      { name: 'scope', value: params?.scope, style: 'form', explode: true, allowReserved: false },
+    ]);
+    return this.client.request<{ items?: FeaturedShelfRecord[]; pageInfo?: PageInfo; }>(appendQueryString(appApiPath(`/featured_shelves`), query), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'GET' as any, sdkworkUnwrapKind: 'data' });
   }
 }
 

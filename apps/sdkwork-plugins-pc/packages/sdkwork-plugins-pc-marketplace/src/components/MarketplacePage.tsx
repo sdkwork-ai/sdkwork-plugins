@@ -6,6 +6,13 @@ import { marketplaceCardState, type MarketplaceCardState } from '../marketplaceC
 import { marketplaceMessagesFor, type MarketplaceLocale } from '../i18n/index.ts';
 import type { MarketplaceInstallationState, MarketplaceMessages } from '../types.ts';
 import styles from './MarketplacePage.module.css';
+import {
+  FeaturedShelfView,
+  shelvesFromEntries,
+  shelvesFromPayload,
+  type FeaturedEntryFace,
+  type FeaturedShelfMessages,
+} from '@sdkwork/featured-pc-react';
 
 export type { MarketplaceInstallationState, MarketplaceInstallTarget, MarketplaceInstallTargetKind } from '../types.ts';
 
@@ -80,12 +87,109 @@ function useDebouncedSearch(value: string, delayMs = 180): string {
   return query;
 }
 
-/** The git glyph a card and the detail dialog use for a repository link. */
-function GitIcon() {
+/** Whether a repository URL points at GitHub, which carries its own mark. */
+function isGitHubRepository(url: string): boolean {
+  try {
+    const host = new URL(url).hostname.toLowerCase();
+    return host === 'github.com' || host.endsWith('.github.com') || host === 'www.github.com';
+  } catch {
+    return false;
+  }
+}
+
+/** GitHub's mark, for a repository that lives there. */
+function GitHubIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+      <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z" />
+    </svg>
+  );
+}
+
+/** A generic repository mark for a host that is not GitHub. */
+function RepositoryIcon() {
   return (
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
       <path d="M12 3v6m0 0a3 3 0 1 0 0 6 3 3 0 0 0 0-6Zm0 6v6m0 0a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />
     </svg>
+  );
+}
+
+/** The repository link's mark: GitHub where it applies, a git branch otherwise. */
+function RepoMark({ url }: { url: string }) {
+  return isGitHubRepository(url) ? <GitHubIcon /> : <RepositoryIcon />;
+}
+
+/** A star, for a catalog entry's star count. */
+function StarIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="m12 3 2.9 5.9 6.5.9-4.7 4.6 1.1 6.5-5.8-3.1-5.8 3.1 1.1-6.5L2.6 9.8l6.5-.9L12 3Z" />
+    </svg>
+  );
+}
+
+/** A download arrow, for a catalog entry's download count. */
+function DownloadIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M12 4v11m0 0 4.2-4.2M12 15l-4.2-4.2M4 19h16" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+/**
+ * A count as the catalog shows it: exact under a thousand, otherwise one decimal
+ * and a magnitude. The exact value stays available through the title.
+ */
+function compactCount(value: string): string {
+  const count = Number(value);
+  if (!Number.isFinite(count) || count < 1000) return value;
+  const scales: [number, string][] = [[1_000_000_000, 'B'], [1_000_000, 'M'], [1_000, 'k']];
+  for (const [scale, suffix] of scales) {
+    if (count >= scale) {
+      const scaled = count / scale;
+      return `${scaled >= 100 ? Math.round(scaled) : Number(scaled.toFixed(1))}${suffix}`;
+    }
+  }
+  return value;
+}
+
+/**
+ * The registry facts a repository-backed entry carries: its link, its stars and
+ * its downloads. The link wears GitHub's own mark on GitHub, with no chip behind
+ * it, and each count keeps its glyph so the three read at a glance.
+ */
+function RepositoryFacts({ plugin, messages }: { plugin: PluginRecord; messages: MarketplaceMessages }) {
+  if (plugin.repositoryUrl === null) return null;
+  const stars = Number(plugin.starsCount) > 0 ? compactCount(plugin.starsCount) : null;
+  const downloads = Number(plugin.downloadsCount) > 0 ? compactCount(plugin.downloadsCount) : null;
+  return (
+    <span className={styles.repoFacts}>
+      <a
+        className={styles.repoLink}
+        href={plugin.repositoryUrl}
+        target="_blank"
+        rel="noreferrer noopener"
+        aria-label={messages.openRepository}
+        title={messages.openRepository}
+        onClick={event => { event.stopPropagation(); }}
+      >
+        <RepoMark url={plugin.repositoryUrl} />
+      </a>
+      {stars === null ? null : (
+        <span className={styles.repoFact} title={messages.stars(plugin.starsCount)}>
+          <StarIcon />
+          {stars}
+        </span>
+      )}
+      {downloads === null ? null : (
+        <span className={styles.repoFact} title={messages.downloads(plugin.downloadsCount)}>
+          <DownloadIcon />
+          {downloads}
+        </span>
+      )}
+    </span>
   );
 }
 
@@ -197,8 +301,12 @@ function PluginDetailDialog({
           <div className={styles.dialogMeta}>
             <span className={styles.dialogOwner}>{plugin.ownerLogin ?? plugin.provider ?? messages.featured}</span>
             <span>{plugin.versionLabel}</span>
-            {Number(plugin.downloadsCount) > 0 ? <span>{messages.downloads(plugin.downloadsCount)}</span> : null}
-            {Number(plugin.starsCount) > 0 ? <span>{messages.stars(plugin.starsCount)}</span> : null}
+            {Number(plugin.downloadsCount) > 0
+              ? <span className={styles.repoFact} title={messages.downloads(plugin.downloadsCount)}><DownloadIcon />{compactCount(plugin.downloadsCount)}</span>
+              : null}
+            {Number(plugin.starsCount) > 0
+              ? <span className={styles.repoFact} title={messages.stars(plugin.starsCount)}><StarIcon />{compactCount(plugin.starsCount)}</span>
+              : null}
             {plugin.addedOn === null ? null : <span>{messages.addedOn(plugin.addedOn)}</span>}
           </div>
         </div>
@@ -265,7 +373,7 @@ function PluginDetailDialog({
                 rel="noreferrer noopener"
                 aria-label={messages.openRepository}
               >
-                <GitIcon />
+                <RepoMark url={plugin.repositoryUrl} />
                 {messages.repositoryLabel}
               </a>}
           {onOpenPlugin === undefined
@@ -460,6 +568,7 @@ export function MarketplacePage({
   const [categoryCode, setCategoryCode] = useState<string | undefined>();
   const [catalog, setCatalog] = useState<MarketplaceCatalog>({
     categories: [],
+    featuredShelves: [],
     featuredPlugins: [],
     popularPlugins: [],
     hasMore: false,
@@ -593,6 +702,48 @@ export function MarketplacePage({
     };
   };
 
+  // Curation is data: today the catalog marks individual records as featured, so
+  // each becomes a single-entry shelf. Once the shelf endpoint serves real
+  // collections, `shelvesFromPayload` feeds the same view unchanged.
+  const knownPlugins = new Map<string, PluginRecord>();
+  for (const plugin of [...catalog.featuredPlugins, ...popular]) knownPlugins.set(plugin.pluginKey, plugin);
+  const featuredShelves = catalog.featuredShelves.length > 0
+    ? shelvesFromPayload(catalog.featuredShelves, knownPlugins)
+    : shelvesFromEntries(
+      featured,
+      plugin => plugin.pluginKey,
+      plugin => ({
+        title: localizedText(plugin.featuredTitleLocales, locale) || localizedText(plugin.nameLocales, locale) || plugin.name,
+        description: localizedText(plugin.featuredDescriptionLocales, locale) || localizedText(plugin.descriptionLocales, locale) || plugin.description || undefined,
+        artworkUrl: plugin.featuredImageUrl ?? plugin.iconUrl ?? undefined,
+      }),
+      'plugin',
+    );
+  const featuredMessages: FeaturedShelfMessages = {
+    install: messages.featuredInstall,
+    installing: messages.featuredInstalling,
+    installed: messages.featuredInstalled,
+    installAll: messages.featuredInstallAll,
+    installingAll: messages.featuredInstallingAll,
+    itemCount: messages.featuredItemCount,
+    openCollection: messages.featuredOpenCollection,
+    close: messages.close,
+  };
+  const featuredFace: FeaturedEntryFace<PluginRecord> = {
+    title: plugin => localizedText(plugin.nameLocales, locale) || plugin.name,
+    description: plugin => localizedText(plugin.descriptionLocales, locale) || plugin.description || '',
+    artwork: plugin => plugin.iconUrl ?? undefined,
+    eyebrow: plugin => {
+      const category = plugin.categoryCode == null
+        ? undefined
+        : categories.find(entry => entry.categoryCode === plugin.categoryCode);
+      return category === undefined ? undefined : categoryName(category, locale);
+    },
+    installed: plugin => installationOf?.(plugin) !== undefined,
+    installing: plugin => installingKeys?.has(plugin.pluginKey) ?? false,
+    install: plugin => { onInstall?.(plugin) },
+  };
+
   // One dialog serves both card layouts: a card press opens the plugin's own
   // detail, which the catalog already holds, so the reader can read what the
   // plugin declares and see its install command before installing.
@@ -682,46 +833,11 @@ export function MarketplacePage({
       ) : (
         <div className={styles.content}>
           {featured.length > 0 && categoryCode === undefined && !query && (
-            <section className={styles.featured} aria-label={messages.featured}>
-              {featured.map(plugin => {
-                const { installation, state } = cardState(plugin);
-                const title = localizedText(plugin.featuredTitleLocales, locale) || localizedText(plugin.nameLocales, locale) || plugin.name;
-                const description = localizedText(plugin.featuredDescriptionLocales, locale) || localizedText(plugin.descriptionLocales, locale) || plugin.description || '';
-                // The card leads with its market category when the catalog
-                // resolves it, so the shelf does not repeat the section label
-                // on every card.
-                const category = plugin.categoryCode == null
-                  ? undefined
-                  : categories.find(entry => entry.categoryCode === plugin.categoryCode);
-                const image = plugin.featuredImageUrl || plugin.iconUrl;
-                return (
-                  <article className={styles.featureCard} key={plugin.pluginKey}>
-                    <span className={styles.featureCopy}>
-                      <span className={styles.eyebrow}>{category === undefined ? messages.featured : categoryName(category, locale)}</span>
-                      <button type="button" className={styles.featureTitleLink} onClick={() => { openDetail(plugin); }}>{title}</button>
-                      {plugin.repositoryUrl === null
-                        ? null
-                        : <a
-                            className={styles.repoLink}
-                            href={plugin.repositoryUrl}
-                            target="_blank"
-                            rel="noreferrer noopener"
-                            aria-label={messages.openRepository}
-                            title={messages.openRepository}
-                            onClick={event => { event.stopPropagation(); }}
-                          >
-                            <GitIcon />
-                          </a>}
-                      <span className={styles.featureDescription}>{description}</span>
-                      <InstallControls plugin={plugin} installation={installation} state={state} messages={messages} onInstall={onInstall} onUpdate={onUpdate} onRemove={onRemove} />
-                    </span>
-                    {image === null || image === ''
-                      ? <span className={styles.featureFallback} aria-hidden="true">{plugin.name.slice(0, 1)}</span>
-                      : <img className={styles.featureImage} src={image} alt="" />}
-                  </article>
-                );
-              })}
-            </section>
+            <FeaturedShelfView
+              shelves={featuredShelves}
+              messages={featuredMessages}
+              face={featuredFace}
+            />
           )}
           <h1 className={styles.sectionHeading}>{messages.popular}</h1>
           <section className={styles.pluginGrid} aria-label={messages.popular}>
@@ -737,19 +853,7 @@ export function MarketplacePage({
                     <div className={styles.pluginDescription} title={localizedText(plugin.descriptionLocales, locale) || plugin.description || ''}>{localizedText(plugin.descriptionLocales, locale) || plugin.description || ''}</div>
                     <div className={styles.pluginFooter}>
                       {plugin.usageCount != null ? <span className={styles.pluginUsage}>{messages.usage(plugin.usageCount)}</span> : null}
-                      {plugin.repositoryUrl === null
-                        ? null
-                        : <a
-                            className={styles.repoLink}
-                            href={plugin.repositoryUrl}
-                            target="_blank"
-                            rel="noreferrer noopener"
-                            aria-label={messages.openRepository}
-                            title={messages.openRepository}
-                            onClick={event => { event.stopPropagation(); }}
-                          >
-                            <GitIcon />
-                          </a>}
+                      <RepositoryFacts plugin={plugin} messages={messages} />
                     </div>
                   </div>
                   <InstallControls plugin={plugin} installation={installation} state={state} messages={messages} onInstall={onInstall} onUpdate={onUpdate} onRemove={onRemove} />

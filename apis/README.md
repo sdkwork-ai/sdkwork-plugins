@@ -13,7 +13,10 @@ crate manifests and handlers exactly.
 | Method | Path | Operation | Permission | Success |
 |--------|------|-----------|------------|---------|
 | GET | `/backend/v3/api/plugin_categories` | `pluginsAdmin.listCategories` | `plugins.admin.category.read` | 200 `data.items` + `data.pageInfo` |
-| POST | `/backend/v3/api/plugin_categories` | `pluginsAdmin.upsertCategory` | `plugins.admin.category.manage` | 200 `data.item` (upsert command, not a pure create) |
+| POST | `/backend/v3/api/plugin_categories` | `pluginsAdmin.createCategory` | `plugins.admin.category.manage` | 201 `data.item` |
+| PATCH | `/backend/v3/api/plugin_categories/{categoryCode}` | `pluginsAdmin.updateCategory` | `plugins.admin.category.manage` | 200 `data.item` |
+| DELETE | `/backend/v3/api/plugin_categories/{categoryCode}` | `pluginsAdmin.deleteCategory` | `plugins.admin.category.manage` | 204, no JSON body |
+| POST | `/backend/v3/api/plugin_categories/{categoryCode}/move_category` | `pluginsAdmin.moveCategory` | `plugins.admin.category.manage` | 200 `data.accepted` |
 | GET | `/backend/v3/api/plugins` | `pluginsAdmin.listPlugins` | `plugins.admin.plugin.read` | 200 `data.items` + `data.pageInfo` |
 | POST | `/backend/v3/api/plugins` | `pluginsAdmin.createPlugin` | `plugins.admin.plugin.manage` | 201 `data.item` |
 | PUT | `/backend/v3/api/plugins/{pluginKey}` | `pluginsAdmin.updatePlugin` | `plugins.admin.plugin.manage` | 200 `data.item` |
@@ -57,9 +60,25 @@ and no SDKWork-side install permission gates it.
     those roles plus the plugins open to every role (empty
     `allowed_role_codes`). Neither filter widens tenant or visibility scoping.
 
+- Category lifecycle is admin-owned: `createCategory` appends an omitted
+  `sortOrder` after the last sibling, `updateCategory` patches only the fields
+  it carries (including `lifecycleStatus` for enable/disable), and
+  `deleteCategory` is a soft delete that is refused while the category still
+  owns children or live plugins reference its code/descendants. `moveCategory`
+  swaps one category with its sibling and renumbers only that sibling group in
+  one statement, so legacy duplicate `sort_order` values converge on a strict
+  order without disturbing another parent's children.
+
+- Categories form a tree through `parentId` (`0` is the top-level sentinel).
+  Create/update validate self-parenting, cycles and a maximum depth of five
+  levels. `tags` (up to 20, each up to 64 characters, case-insensitively
+  de-duplicated) and `attributes` (up to 50 key/value pairs, key up to 64 and
+  value up to 512 characters) are free-form taxonomy metadata; `iconRef` stores
+  a `drive://spaces/.../nodes/...` image reference used as the category logo.
+
 - int64 wire fields (`id`, `organizationId`, `ownerUserId`, `version`,
-  `categoryId`, `starsCount`, `downloadsCount`) are decimal strings with
-  `x-sdkwork-int64-string: true` (`API_SPEC.md` section 13.6).
+  `categoryId`, `parentId`, `starsCount`, `downloadsCount`) are decimal strings
+  with `x-sdkwork-int64-string: true` (`API_SPEC.md` section 13.6).
 - Catalog reads (`GET /app/v3/api/plugins` and
   `GET /app/v3/api/plugins/{pluginKey}`) are scoped by `ai_plugin.visibility`:
   `tenant`/`public` are visible to every caller of the tenant, `organization`

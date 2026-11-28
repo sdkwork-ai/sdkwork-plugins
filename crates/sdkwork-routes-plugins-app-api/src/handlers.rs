@@ -1,6 +1,7 @@
 use sdkwork_plugins_contract::{
     PluginCategoryRecord, PluginInstallationSyncCommand, PluginRecord,
 };
+use sdkwork_featured_contract::{FeaturedShelfRecord};
 use sdkwork_utils_rust::{SdkWorkPageData, SdkWorkResourceData};
 
 use crate::list_query::SdkWorkListQuery;
@@ -33,6 +34,32 @@ pub async fn list_plugins<R: sdkwork_intelligence_plugins_service::PluginsReposi
         )
         .await?;
     Ok(page_data_from_total(items, total, query))
+}
+
+/// The curated shelves of one catalog scope.
+///
+/// A shelf is a single placement or a collection, and its members are item keys
+/// the catalog resolves against the records it already loaded — so this surface
+/// returns curation only, never a second copy of a catalog record.
+pub async fn list_featured_shelves<R: sdkwork_intelligence_plugins_service::PluginsRepository>(
+    service: &sdkwork_intelligence_plugins_service::PluginsService<R>,
+    tenant_id: u64,
+    scope: &str,
+) -> ApiResult<SdkWorkPageData<FeaturedShelfRecord>> {
+    let shelves = service.list_featured_shelves(tenant_id, scope).await?;
+    let total = shelves.len() as i64;
+    Ok(SdkWorkPageData {
+        items: shelves,
+        page_info: sdkwork_utils_rust::PageInfo {
+            mode: sdkwork_utils_rust::PageMode::Offset,
+            page: Some(1),
+            page_size: Some(total.max(1).min(i64::from(i32::MAX)) as i32),
+            total_items: Some(total.to_string()),
+            total_pages: Some(if total == 0 { 0 } else { 1 }),
+            next_cursor: None,
+            has_more: Some(false),
+        },
+    })
 }
 
 pub async fn retrieve_plugin<R: sdkwork_intelligence_plugins_service::PluginsRepository>(
@@ -150,8 +177,9 @@ fn filter_plugins(items: Vec<PluginRecord>, query: &SdkWorkListQuery) -> Vec<Plu
 #[cfg(test)]
 mod tests {
     use sdkwork_intelligence_plugins_service::PluginsRepository;
+    use sdkwork_featured_contract::{FeaturedShelfItemRecord, FeaturedShelfRecord};
     use sdkwork_plugins_contract::{
-        PluginImplementationType, PluginInstallStatus, PluginInstallTarget, PluginLifecycleStatus,
+    PluginImplementationType, PluginInstallStatus, PluginInstallTarget, PluginLifecycleStatus,
         PluginMedia, PluginVisibility,
     };
     use sdkwork_utils_rust::CatalogViewQuery;
@@ -457,7 +485,11 @@ mod tests {
             description: None,
             name_locales: serde_json::json!({}),
             description_locales: serde_json::json!({}),
+            parent_id: 0,
             sort_order: 10,
+            icon_ref: None,
+            tags: Vec::new(),
+            attributes: std::collections::BTreeMap::new(),
             lifecycle_status: status,
             version: 0,
             created_at: String::new(),
@@ -477,10 +509,11 @@ mod tests {
             category("data-retrieval", PluginLifecycleStatus::Draft),
             category("business-apps", PluginLifecycleStatus::Archived),
         ] {
-            repository
-                .upsert_category(7, 1, row)
+            let seeded = repository
+                .create_category(7, 1, row)
                 .await
                 .expect("seed category");
+            assert!(seeded.is_some(), "seeded category must be inserted");
         }
         let service = PluginsService::new(repository);
 
@@ -967,4 +1000,76 @@ mod tests {
         assert_eq!(retrieved.item.capabilities, listed.capabilities);
         assert_eq!(retrieved.item.capability_red_lines, listed.capability_red_lines);
     }
+
+    fn featured_shelf(code: &str, kind: &str, members: &[&str]) -> FeaturedShelfRecord {
+        FeaturedShelfRecord {
+            id: "1".to_string(),
+            uuid: code.to_string(),
+            shelf_code: code.to_string(),
+            scope: "plugin".to_string(),
+            kind: kind.to_string(),
+            title: code.to_string(),
+            description: None,
+            title_locales: serde_json::json!({}),
+            description_locales: serde_json::json!({}),
+            artwork_url: None,
+            sort_order: 10,
+            items: members
+                .iter()
+                .enumerate()
+                .map(|(index, key)| FeaturedShelfItemRecord {
+                    item_key: (*key).to_string(),
+                    sort_order: index as i32 * 10,
+                    install_with_collection: true,
+                    display_name: None,
+                    display_description: None,
+                })
+                .collect(),
+        }
+    }
+
+    #[tokio::test]
+    async fn featured_shelves_come_back_for_the_asked_scope() {
+        use sdkwork_intelligence_plugins_service::{
+            InMemoryPluginRepository, PluginsRepository, PluginsService,
+        };
+
+        let repository = InMemoryPluginRepository::default();
+        repository.seed_featured_shelves(
+            7,
+            "plugin",
+            vec![
+                featured_shelf("editor-picks", "collection", &["alpha", "beta"]),
+                featured_shelf("web-search", "item", &["gamma"]),
+            ],
+        );
+        let service = PluginsService::new(repository);
+
+        let page = list_featured_shelves(&service, 7, "plugin")
+            .await
+            .expect("list featured shelves");
+        assert_eq!(page.items.len(), 2);
+        assert_eq!(page.items[0].shelf_code, "editor-picks");
+        assert_eq!(page.items[0].items.len(), 2);
+        assert_eq!(page.page_info.total_items.as_deref(), Some("2"));
+        assert_eq!(page.page_info.has_more, Some(false));
+
+        // Another catalog's scope does not borrow this one's curation.
+        let skills = list_featured_shelves(&service, 7, "skill")
+            .await
+            .expect("list skill shelves");
+        assert!(skills.items.is_empty());
+    }
+
+    #[tokio::test]
+    async fn featured_shelves_reject_an_unknown_scope() {
+        use sdkwork_intelligence_plugins_service::{
+            InMemoryPluginRepository, PluginsRepository, PluginsService,
+        };
+
+        let service = PluginsService::new(InMemoryPluginRepository::default());
+        let error = list_featured_shelves(&service, 7, "widget").await;
+        assert!(error.is_err(), "an unknown scope is a caller mistake");
+    }
+
 }

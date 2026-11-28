@@ -8,3 +8,5 @@ packages:
   - "../sdkwork-utils/packages/sdkwork-utils-typescript"
   - "../sdkwork-app-topology"
   - "../sdkwork-utils/packages/sdkwork-utils-rust"
+  - "../sdkwork-appbase/packages/common/intelligence/sdkwork-featured-contracts"
+  - "../sdkwork-appbase/packages/pc-react/foundation/sdkwork-featured-pc-react"

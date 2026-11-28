@@ -22,7 +22,7 @@ use axum::{
     extract::{Extension, Query, State},
     http::{HeaderMap, StatusCode},
     response::Response,
-    routing::{delete, get, post, put},
+    routing::{delete, get, patch, post, put},
     Json, Router,
 };
 use sdkwork_intelligence_plugins_service::{PluginsRepository, PluginsService};
@@ -30,8 +30,9 @@ use sdkwork_web_core::{HttpRouteManifest, WebRequestContext};
 use sqlx::PgPool;
 
 pub use handlers::{
-    create_plugin, default_category_record, default_plugin_record, delete_plugin, list_categories,
-    list_plugins, update_plugin, upsert_category,
+    create_category, create_plugin, default_category_record, default_plugin_record,
+    delete_category, delete_featured_shelf, delete_plugin, list_categories, list_plugins,
+    move_category, update_category, update_plugin, upsert_featured_shelf,
 };
 pub use health::DbReadinessCheck;
 pub use http_route_manifest::backend_route_manifest;
@@ -60,11 +61,25 @@ where
 {
     Router::new()
         .route(paths::ADMIN_CATEGORIES_LIST, get(list_categories_handler))
-        .route(paths::ADMIN_CATEGORY_UPSERT, post(upsert_category_handler))
+        .route(paths::ADMIN_CATEGORY_CREATE, post(create_category_handler))
+        .route(paths::ADMIN_CATEGORY_UPDATE, patch(update_category_handler))
+        .route(
+            paths::ADMIN_CATEGORY_DELETE,
+            delete(delete_category_handler),
+        )
+        .route(paths::ADMIN_CATEGORY_MOVE, post(move_category_handler))
         .route(paths::ADMIN_PLUGINS_LIST, get(list_plugins_handler))
         .route(paths::ADMIN_PLUGIN_CREATE, post(create_plugin_handler))
         .route(paths::ADMIN_PLUGIN_UPDATE, put(update_plugin_handler))
         .route(paths::ADMIN_PLUGIN_DELETE, delete(delete_plugin_handler))
+        .route(
+            paths::ADMIN_FEATURED_SHELF_UPSERT,
+            put(upsert_featured_shelf_handler),
+        )
+        .route(
+            paths::ADMIN_FEATURED_SHELF_DELETE,
+            delete(delete_featured_shelf_handler),
+        )
 }
 
 pub fn business_router<R>(state: BackendState<R>) -> Router
@@ -136,12 +151,38 @@ where
     )
 }
 
-async fn upsert_category_handler<R>(
+async fn create_category_handler<R>(
     ctx: WebRequestContext,
     State(state): State<BackendState<R>>,
     _headers: HeaderMap,
     context: Option<Extension<PluginsBackendRequestContext>>,
-    Json(body): Json<sdkwork_intelligence_plugins_service::UpsertPluginCategoryCommand>,
+    Json(body): Json<sdkwork_intelligence_plugins_service::CreatePluginCategoryCommand>,
+) -> Response
+where
+    R: PluginsRepository + Send + Sync,
+{
+    response::finish_created_api_json(
+        &ctx,
+        async {
+            let tenant_id =
+                resolve_request_tenant_id(&ctx, context.as_ref(), state.default_tenant_id);
+            let operator_id = context
+                .as_ref()
+                .and_then(|value| value.0.operator_id)
+                .unwrap_or(0);
+            ok_json(create_category(state.service.as_ref(), tenant_id, operator_id, body).await?)
+        }
+        .await,
+    )
+}
+
+async fn update_category_handler<R>(
+    ctx: WebRequestContext,
+    State(state): State<BackendState<R>>,
+    _headers: HeaderMap,
+    axum::extract::Path(category_code): axum::extract::Path<String>,
+    context: Option<Extension<PluginsBackendRequestContext>>,
+    Json(body): Json<sdkwork_intelligence_plugins_service::UpdatePluginCategoryCommand>,
 ) -> Response
 where
     R: PluginsRepository + Send + Sync,
@@ -155,7 +196,83 @@ where
                 .as_ref()
                 .and_then(|value| value.0.operator_id)
                 .unwrap_or(0);
-            ok_json(upsert_category(state.service.as_ref(), tenant_id, operator_id, body).await?)
+            ok_json(
+                update_category(
+                    state.service.as_ref(),
+                    tenant_id,
+                    operator_id,
+                    category_code.as_str(),
+                    body,
+                )
+                .await?,
+            )
+        }
+        .await,
+    )
+}
+
+async fn delete_category_handler<R>(
+    ctx: WebRequestContext,
+    State(state): State<BackendState<R>>,
+    _headers: HeaderMap,
+    axum::extract::Path(category_code): axum::extract::Path<String>,
+    context: Option<Extension<PluginsBackendRequestContext>>,
+) -> Response
+where
+    R: PluginsRepository + Send + Sync,
+{
+    response::finish_no_content(
+        &ctx,
+        async {
+            let tenant_id =
+                resolve_request_tenant_id(&ctx, context.as_ref(), state.default_tenant_id);
+            let operator_id = context
+                .as_ref()
+                .and_then(|value| value.0.operator_id)
+                .unwrap_or(0);
+            delete_category(
+                state.service.as_ref(),
+                tenant_id,
+                operator_id,
+                category_code.as_str(),
+            )
+            .await?;
+            Ok(())
+        }
+        .await,
+    )
+}
+
+async fn move_category_handler<R>(
+    ctx: WebRequestContext,
+    State(state): State<BackendState<R>>,
+    _headers: HeaderMap,
+    axum::extract::Path(category_code): axum::extract::Path<String>,
+    context: Option<Extension<PluginsBackendRequestContext>>,
+    Json(body): Json<sdkwork_intelligence_plugins_service::MovePluginCategoryCommand>,
+) -> Response
+where
+    R: PluginsRepository + Send + Sync,
+{
+    response::finish_api_json(
+        &ctx,
+        async {
+            let tenant_id =
+                resolve_request_tenant_id(&ctx, context.as_ref(), state.default_tenant_id);
+            let operator_id = context
+                .as_ref()
+                .and_then(|value| value.0.operator_id)
+                .unwrap_or(0);
+            ok_json(
+                move_category(
+                    state.service.as_ref(),
+                    tenant_id,
+                    operator_id,
+                    category_code.as_str(),
+                    body,
+                )
+                .await?,
+            )
         }
         .await,
     )
@@ -255,6 +372,75 @@ where
                 )
                 .await?,
             )
+        }
+        .await,
+    )
+}
+
+async fn upsert_featured_shelf_handler<R>(
+    ctx: WebRequestContext,
+    State(state): State<BackendState<R>>,
+    _headers: HeaderMap,
+    axum::extract::Path((scope, shelf_code)): axum::extract::Path<(String, String)>,
+    context: Option<Extension<PluginsBackendRequestContext>>,
+    Json(mut body): Json<sdkwork_intelligence_plugins_service::UpsertFeaturedShelfCommand>,
+) -> Response
+where
+    R: PluginsRepository + Send + Sync,
+{
+    response::finish_api_json(
+        &ctx,
+        async {
+            let tenant_id =
+                resolve_request_tenant_id(&ctx, context.as_ref(), state.default_tenant_id);
+            let operator_id = context
+                .as_ref()
+                .and_then(|value| value.0.operator_id)
+                .unwrap_or(0);
+            // The path names the shelf, so the body cannot redirect the write to
+            // another one: the two must agree.
+            body.scope = scope;
+            if !body.shelf_code.is_empty() && body.shelf_code != shelf_code {
+                return Err(ApiProblem::bad_request(
+                    "shelfCode in the body must match the path".to_string(),
+                ));
+            }
+            body.shelf_code = shelf_code;
+            ok_json(handlers::upsert_featured_shelf(
+                state.service.as_ref(),
+                tenant_id,
+                operator_id,
+                body,
+            )
+            .await?)
+        }
+        .await,
+    )
+}
+
+async fn delete_featured_shelf_handler<R>(
+    ctx: WebRequestContext,
+    State(state): State<BackendState<R>>,
+    _headers: HeaderMap,
+    axum::extract::Path((scope, shelf_code)): axum::extract::Path<(String, String)>,
+    context: Option<Extension<PluginsBackendRequestContext>>,
+) -> Response
+where
+    R: PluginsRepository + Send + Sync,
+{
+    response::finish_no_content(
+        &ctx,
+        async {
+            let tenant_id =
+                resolve_request_tenant_id(&ctx, context.as_ref(), state.default_tenant_id);
+            handlers::delete_featured_shelf(
+                state.service.as_ref(),
+                tenant_id,
+                scope.as_str(),
+                shelf_code.as_str(),
+            )
+            .await?;
+            Ok(())
         }
         .await,
     )

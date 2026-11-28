@@ -1,6 +1,6 @@
 use sdkwork_plugins_contract::{
-    PERM_ADMIN_CATEGORY_MANAGE, PERM_ADMIN_CATEGORY_READ, PERM_ADMIN_PLUGIN_MANAGE,
-    PERM_ADMIN_PLUGIN_READ,
+    PERM_ADMIN_CATEGORY_MANAGE, PERM_ADMIN_CATEGORY_READ, PERM_ADMIN_FEATURED_MANAGE,
+    PERM_ADMIN_PLUGIN_MANAGE, PERM_ADMIN_PLUGIN_READ,
 };
 use sdkwork_web_core::{HttpMethod, HttpRoute, HttpRouteManifest, RateLimitTier};
 
@@ -27,6 +27,18 @@ const fn abuse_sensitive_admin_route(
 
 const HTTP_ROUTES: &[HttpRoute] = &[
     admin_route(
+        HttpMethod::Put,
+        "/backend/v3/api/featured_shelves/{scope}/{shelfCode}",
+        "pluginsAdmin.featuredShelves.upsert",
+        PERM_ADMIN_FEATURED_MANAGE,
+    ),
+    admin_route(
+        HttpMethod::Delete,
+        "/backend/v3/api/featured_shelves/{scope}/{shelfCode}",
+        "pluginsAdmin.featuredShelves.delete",
+        PERM_ADMIN_FEATURED_MANAGE,
+    ),
+    admin_route(
         HttpMethod::Get,
         "/backend/v3/api/plugin_categories",
         "pluginsAdmin.listCategories",
@@ -35,7 +47,25 @@ const HTTP_ROUTES: &[HttpRoute] = &[
     admin_route(
         HttpMethod::Post,
         "/backend/v3/api/plugin_categories",
-        "pluginsAdmin.upsertCategory",
+        "pluginsAdmin.createCategory",
+        PERM_ADMIN_CATEGORY_MANAGE,
+    ),
+    admin_route(
+        HttpMethod::Patch,
+        "/backend/v3/api/plugin_categories/{categoryCode}",
+        "pluginsAdmin.updateCategory",
+        PERM_ADMIN_CATEGORY_MANAGE,
+    ),
+    abuse_sensitive_admin_route(
+        HttpMethod::Delete,
+        "/backend/v3/api/plugin_categories/{categoryCode}",
+        "pluginsAdmin.deleteCategory",
+        PERM_ADMIN_CATEGORY_MANAGE,
+    ),
+    admin_route(
+        HttpMethod::Post,
+        "/backend/v3/api/plugin_categories/{categoryCode}/move_category",
+        "pluginsAdmin.moveCategory",
         PERM_ADMIN_CATEGORY_MANAGE,
     ),
     admin_route(
@@ -66,4 +96,59 @@ const HTTP_ROUTES: &[HttpRoute] = &[
 
 pub fn backend_route_manifest() -> HttpRouteManifest {
     HttpRouteManifest::new(HTTP_ROUTES)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Every category CRUD route the admin UI calls must be registered with the
+    /// operation id its OpenAPI operation declares, and every write keeps the
+    /// `plugins.admin.category.manage` permission.
+    #[test]
+    fn category_routes_keep_their_operation_ids_and_permissions() {
+        let manifest = backend_route_manifest();
+        for (method, path, operation_id, permission) in [
+            (
+                "GET",
+                "/backend/v3/api/plugin_categories",
+                "pluginsAdmin.listCategories",
+                PERM_ADMIN_CATEGORY_READ,
+            ),
+            (
+                "POST",
+                "/backend/v3/api/plugin_categories",
+                "pluginsAdmin.createCategory",
+                PERM_ADMIN_CATEGORY_MANAGE,
+            ),
+            (
+                "PATCH",
+                "/backend/v3/api/plugin_categories/{categoryCode}",
+                "pluginsAdmin.updateCategory",
+                PERM_ADMIN_CATEGORY_MANAGE,
+            ),
+            (
+                "DELETE",
+                "/backend/v3/api/plugin_categories/{categoryCode}",
+                "pluginsAdmin.deleteCategory",
+                PERM_ADMIN_CATEGORY_MANAGE,
+            ),
+            (
+                "POST",
+                "/backend/v3/api/plugin_categories/official/move_category",
+                "pluginsAdmin.moveCategory",
+                PERM_ADMIN_CATEGORY_MANAGE,
+            ),
+        ] {
+            let route = manifest
+                .match_route(method, path)
+                .unwrap_or_else(|| panic!("{method} {path} must be registered"));
+            assert_eq!(operation_id, route.operation_id, "{method} {path}");
+            assert_eq!(
+                Some(permission),
+                route.required_permission,
+                "{method} {path}"
+            );
+        }
+    }
 }
