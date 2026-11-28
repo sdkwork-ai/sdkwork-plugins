@@ -8,3 +8,9 @@ families, and a PC admin client.
   `/backend/v3/api/plugin*` surfaces.
 - Admin console integration: the `sdkwork-cloudrouter` admin console mounts the
   backend-api surface and consumes `@sdkwork/plugins-pc-admin`.
+
+## Curation
+
+- [featured-curation.md](featured-curation.md) — the featured shelf store, its
+  catalog and admin routes, the rendering module it composes, and the legacy
+  record-level fallback.

@@ -4,11 +4,14 @@ mod json_util;
 mod postgres;
 
 use std::sync::Arc;
+use sdkwork_featured_contract::{FeaturedShelfItemRecord, FeaturedShelfRecord};
 
 use async_trait::async_trait;
 use sdkwork_id_core::SnowflakeIdGenerator;
 use sdkwork_intelligence_plugins_service::{PluginCatalogSort, PluginsRepository, PluginsResult};
-use sdkwork_plugins_contract::{PluginCategoryRecord, PluginInstallationRecord, PluginRecord};
+use sdkwork_plugins_contract::{
+    PluginCategoryRecord, PluginInstallationRecord, PluginRecord,
+};
 use sdkwork_utils_rust::CatalogViewFilter;
 use sqlx::PgPool;
 
@@ -60,6 +63,39 @@ impl PluginsRepository for SqlxPluginsRepository {
         postgres::get_category(&self.pool, tenant_id, category_code).await
     }
 
+    async fn upsert_featured_shelf(
+        &self,
+        tenant_id: u64,
+        operator_id: u64,
+        command: &sdkwork_intelligence_plugins_service::UpsertFeaturedShelfCommand,
+    ) -> PluginsResult<FeaturedShelfRecord> {
+        postgres::upsert_featured_shelf(
+            &self.pool,
+            self.id_generator.as_ref(),
+            tenant_id,
+            operator_id,
+            command,
+        )
+        .await
+    }
+
+    async fn delete_featured_shelf(
+        &self,
+        tenant_id: u64,
+        scope: &str,
+        shelf_code: &str,
+    ) -> PluginsResult<()> {
+        postgres::delete_featured_shelf(&self.pool, tenant_id, scope, shelf_code).await
+    }
+
+    async fn list_featured_shelves(
+        &self,
+        tenant_id: u64,
+        scope: &str,
+    ) -> PluginsResult<Vec<FeaturedShelfRecord>> {
+        postgres::list_featured_shelves(&self.pool, tenant_id, scope).await
+    }
+
     async fn list_catalog_categories(
         &self,
         tenant_id: u64,
@@ -81,13 +117,13 @@ impl PluginsRepository for SqlxPluginsRepository {
         .await
     }
 
-    async fn upsert_category(
+    async fn create_category(
         &self,
         tenant_id: u64,
         operator_id: u64,
         record: PluginCategoryRecord,
-    ) -> PluginsResult<PluginCategoryRecord> {
-        postgres::upsert_category(
+    ) -> PluginsResult<Option<PluginCategoryRecord>> {
+        postgres::create_category(
             &self.pool,
             &self.id_generator,
             tenant_id,
@@ -95,6 +131,42 @@ impl PluginsRepository for SqlxPluginsRepository {
             record,
         )
         .await
+    }
+
+    async fn update_category(
+        &self,
+        tenant_id: u64,
+        operator_id: u64,
+        category_code: &str,
+        record: PluginCategoryRecord,
+    ) -> PluginsResult<PluginCategoryRecord> {
+        postgres::update_category(&self.pool, tenant_id, operator_id, category_code, record).await
+    }
+
+    async fn delete_category(
+        &self,
+        tenant_id: u64,
+        operator_id: u64,
+        category_code: &str,
+    ) -> PluginsResult<PluginCategoryRecord> {
+        postgres::delete_category(&self.pool, tenant_id, operator_id, category_code).await
+    }
+
+    async fn count_plugins_in_category(
+        &self,
+        tenant_id: u64,
+        category_code: &str,
+    ) -> PluginsResult<i64> {
+        postgres::count_plugins_in_category(&self.pool, tenant_id, category_code).await
+    }
+
+    async fn apply_category_order(
+        &self,
+        tenant_id: u64,
+        operator_id: u64,
+        orders: &[(i64, i32)],
+    ) -> PluginsResult<()> {
+        postgres::apply_category_order(&self.pool, tenant_id, operator_id, orders).await
     }
 
     async fn list_plugins(&self, tenant_id: u64) -> PluginsResult<Vec<PluginRecord>> {

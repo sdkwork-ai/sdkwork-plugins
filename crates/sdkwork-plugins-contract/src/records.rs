@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
 use crate::enums::{
@@ -208,7 +210,19 @@ pub struct PluginCategoryRecord {
     /// Locale-specific descriptions keyed by BCP-47 locale.
     #[serde(default = "empty_json_object")]
     pub description_locales: serde_json::Value,
+    /// Parent category id; `0` is the top-level sentinel.
+    #[serde(default, with = "sdkwork_utils_rust::serde_int64")]
+    pub parent_id: i64,
     pub sort_order: i32,
+    /// Drive image reference used as the category logo.
+    #[serde(default)]
+    pub icon_ref: Option<String>,
+    /// Free-form taxonomy tags used for filtering and display.
+    #[serde(default)]
+    pub tags: Vec<String>,
+    /// Free-form category attributes keyed by operator-defined names.
+    #[serde(default)]
+    pub attributes: BTreeMap<String, String>,
     pub lifecycle_status: PluginLifecycleStatus,
     #[serde(with = "sdkwork_utils_rust::serde_int64")]
     pub version: i64,

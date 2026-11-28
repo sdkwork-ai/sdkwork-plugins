@@ -44,7 +44,7 @@
     },
     {
       "path": "README.md",
-      "sha256": "63453f80cf650ee1d7010c971692ef9ef49ebf4886e66cbccb6f1e6ef1993ba2"
+      "sha256": "e1be6b1fe0b26a7332e5f660d0edbed0211dea8e2129940000758e38a9734fe0"
     },
     {
       "path": "sdkwork-sdk.json",
@@ -64,7 +64,7 @@
     },
     {
       "path": "src/api/plugins.ts",
-      "sha256": "29f78ade0876645c39d10712cfa2f20d1ec48242066bea2a65d634497c39e41c"
+      "sha256": "cece48c8b6521444e5d6749e2f3343167f3e56b4f372aa652339eed0f1342b58"
     },
     {
       "path": "src/auth/index.ts",
@@ -91,12 +91,20 @@
       "sha256": "d2506be8c4bdbe8e7059393467e6e71d75ef1d8c018dbf997bb0ab2a77b6c7b6"
     },
     {
+      "path": "src/types/featured-shelf-item-record.ts",
+      "sha256": "8442e5eb16ff2e66530014bb412e9beeba084d9e5217412d04bfa2a5c2adec00"
+    },
+    {
+      "path": "src/types/featured-shelf-record.ts",
+      "sha256": "034a5bcb71f272438ec5528e44ffcf3a0cf76ad97a4bc15ed3a26f0c51443a08"
+    },
+    {
       "path": "src/types/field-error.ts",
       "sha256": "7688827a804d5c888fdf626b89e3356832f858e24f0657069b6b842a31ae6907"
     },
     {
       "path": "src/types/index.ts",
-      "sha256": "7b8acadbec4ca3d43753c22302b5839c7229192404fc8ab7ab0801aa8e97dd9f"
+      "sha256": "f91a272ad2ca87f2ce15940d51a92723a367e9080d4fcb5888c7c3656eac1181"
     },
     {
       "path": "src/types/page-info.ts",
@@ -157,6 +165,10 @@
     {
       "path": "src/types/plugins-list-categories-response.ts",
       "sha256": "dcac865da6c732750e54cd5a82ac6f3fd62883c0197890e34ad381cb710cd3f9"
+    },
+    {
+      "path": "src/types/plugins-list-featured-shelves-response.ts",
+      "sha256": "58607f67ed81bf3c1235e6198345e63970d1fc772c030aafc80cd36a4fd24dbf"
     },
     {
       "path": "src/types/plugins-list-response.ts",

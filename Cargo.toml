@@ -53,6 +53,7 @@ tracing = "0.1"
 sqlx = { version = "0.9", features = ["runtime-tokio", "tls-rustls", "postgres", "chrono", "json"] }
 
 sdkwork-plugins-contract = { path = "crates/sdkwork-plugins-contract" }
+sdkwork-featured-contract = { path = "../sdkwork-appbase/crates/sdkwork-featured-contract" }
 sdkwork-intelligence-plugins-service = { path = "crates/sdkwork-intelligence-plugins-service" }
 sdkwork-intelligence-plugins-repository-sqlx = { path = "crates/sdkwork-intelligence-plugins-repository-sqlx" }
 sdkwork-web-axum = { path = "../sdkwork-web-framework/crates/sdkwork-web-axum" }

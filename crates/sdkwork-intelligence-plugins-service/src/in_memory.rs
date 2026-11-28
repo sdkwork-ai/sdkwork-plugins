@@ -1,12 +1,13 @@
 use std::collections::HashMap;
+use sdkwork_featured_contract::{FeaturedShelfItemRecord, FeaturedShelfRecord};
 use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::Mutex;
 
 use async_trait::async_trait;
 
 use sdkwork_plugins_contract::{
-    PluginCategoryRecord, PluginInstallationRecord, PluginLifecycleStatus, PluginRecord,
-    PluginVisibility,
+    PluginCategoryRecord, PluginInstallationRecord, PluginLifecycleStatus,
+    PluginRecord, PluginVisibility,
 };
 use sdkwork_utils_rust::{uuid, CatalogViewFilter};
 
@@ -110,11 +111,27 @@ struct InMemoryState {
     categories: HashMap<(u64, String), PluginCategoryRecord>,
     plugins: HashMap<(u64, String), PluginRecord>,
     installations: HashMap<(u64, u64, u64, String, String), PluginInstallationRecord>,
+    /// Curated shelves by (tenant, scope); the in-memory store answers them as
+    /// seeded and keeps no curation commands of its own.
+    featured_shelves: HashMap<(u64, String), Vec<FeaturedShelfRecord>>,
 }
 
 impl InMemoryPluginRepository {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Seeds one scope's curated shelves.
+    ///
+    /// The in-memory store keeps curation read-only: it is the test double for
+    /// catalogs, and a test states the shelves it wants to read back.
+    ///
+    /// # Panics
+    /// Panics when the state lock is poisoned, which only happens after another
+    /// panic inside the store.
+    pub fn seed_featured_shelves(&self, tenant_id: u64, scope: &str, shelves: Vec<FeaturedShelfRecord>) {
+        let mut state = self.state.lock().expect("in-memory plugins store poisoned");
+        state.featured_shelves.insert((tenant_id, scope.to_string()), shelves);
     }
 
     fn allocate_id(&self) -> i64 {
@@ -146,6 +163,89 @@ impl PluginsRepository for InMemoryPluginRepository {
                 .then_with(|| left.category_code.cmp(&right.category_code))
         });
         Ok(records)
+    }
+
+    async fn upsert_featured_shelf(
+        &self,
+        tenant_id: u64,
+        _operator_id: u64,
+        command: &crate::UpsertFeaturedShelfCommand,
+    ) -> PluginsResult<FeaturedShelfRecord> {
+        let mut state = self.state.lock().map_err(map_poison)?;
+        let key = (tenant_id, command.scope.clone());
+        let shelves = state.featured_shelves.entry(key).or_default();
+        let existing = shelves
+            .iter()
+            .position(|shelf| shelf.shelf_code == command.shelf_code);
+        let mut record = FeaturedShelfRecord {
+            id: existing
+                .map(|index| shelves[index].id.clone())
+                .unwrap_or_else(|| self.allocate_id().to_string()),
+            uuid: existing
+                .map(|index| shelves[index].uuid.clone())
+                .unwrap_or_else(uuid),
+            shelf_code: command.shelf_code.clone(),
+            scope: command.scope.clone(),
+            kind: command.kind.clone(),
+            title: command.title.clone(),
+            description: command.description.clone(),
+            title_locales: command.title_locales.clone(),
+            description_locales: command.description_locales.clone(),
+            artwork_url: command.artwork_url.clone(),
+            sort_order: command.sort_order,
+            items: command
+                .members
+                .iter()
+                .map(|member| FeaturedShelfItemRecord {
+                    item_key: member.item_key.clone(),
+                    sort_order: member.sort_order,
+                    install_with_collection: member.install_with_collection,
+                    display_name: member.display_name.clone(),
+                    display_description: member.display_description.clone(),
+                })
+                .collect(),
+        };
+        record.items.sort_by(|left, right| {
+            left.sort_order
+                .cmp(&right.sort_order)
+                .then_with(|| left.item_key.cmp(&right.item_key))
+        });
+        match existing {
+            Some(index) => shelves[index] = record.clone(),
+            None => shelves.push(record.clone()),
+        }
+        shelves.sort_by(|left, right| {
+            left.sort_order
+                .cmp(&right.sort_order)
+                .then_with(|| left.shelf_code.cmp(&right.shelf_code))
+        });
+        Ok(record)
+    }
+
+    async fn delete_featured_shelf(
+        &self,
+        tenant_id: u64,
+        scope: &str,
+        shelf_code: &str,
+    ) -> PluginsResult<()> {
+        let mut state = self.state.lock().map_err(map_poison)?;
+        if let Some(shelves) = state.featured_shelves.get_mut(&(tenant_id, scope.to_string())) {
+            shelves.retain(|shelf| shelf.shelf_code != shelf_code);
+        }
+        Ok(())
+    }
+
+    async fn list_featured_shelves(
+        &self,
+        tenant_id: u64,
+        scope: &str,
+    ) -> PluginsResult<Vec<FeaturedShelfRecord>> {
+        let state = self.state.lock().map_err(map_poison)?;
+        Ok(state
+            .featured_shelves
+            .get(&(tenant_id, scope.to_string()))
+            .cloned()
+            .unwrap_or_default())
     }
 
     async fn list_catalog_categories(
@@ -202,38 +302,110 @@ impl PluginsRepository for InMemoryPluginRepository {
             .ok_or_else(|| PluginsServiceError::NotFound(category_code.to_string()))
     }
 
-    async fn upsert_category(
+    async fn create_category(
         &self,
         tenant_id: u64,
         _operator_id: u64,
         record: PluginCategoryRecord,
-    ) -> PluginsResult<PluginCategoryRecord> {
+    ) -> PluginsResult<Option<PluginCategoryRecord>> {
         let mut state = self.state.lock().map_err(map_poison)?;
         let key = (tenant_id, record.category_code.clone());
-        let mut stored = match state.categories.get(&key) {
-            Some(existing) => {
-                let mut updated = record;
-                updated.id = existing.id;
-                updated.uuid = existing.uuid.clone();
-                updated.created_at = existing.created_at.clone();
-                updated.version = existing.version + 1;
-                updated
-            }
-            None => {
-                let mut created = record;
-                created.id = self.allocate_id();
-                created.uuid = uuid();
-                self.stamp_created(
-                    &mut created.created_at,
-                    &mut created.updated_at,
-                    &mut created.version,
-                );
-                created
-            }
+        if state.categories.contains_key(&key) {
+            return Ok(None);
+        }
+        let mut created = record;
+        created.id = self.allocate_id();
+        created.uuid = uuid();
+        self.stamp_created(
+            &mut created.created_at,
+            &mut created.updated_at,
+            &mut created.version,
+        );
+        state.categories.insert(key, created.clone());
+        Ok(Some(created))
+    }
+
+    async fn update_category(
+        &self,
+        tenant_id: u64,
+        _operator_id: u64,
+        category_code: &str,
+        record: PluginCategoryRecord,
+    ) -> PluginsResult<PluginCategoryRecord> {
+        let mut state = self.state.lock().map_err(map_poison)?;
+        let key = (tenant_id, category_code.to_string());
+        let Some(existing) = state.categories.get(&key) else {
+            return Err(PluginsServiceError::NotFound(category_code.to_string()));
         };
-        stored.updated_at = stored.created_at.clone();
-        state.categories.insert(key, stored.clone());
-        Ok(stored)
+        let mut updated = record;
+        updated.id = existing.id;
+        updated.uuid = existing.uuid.clone();
+        updated.created_at = existing.created_at.clone();
+        updated.updated_at = existing.created_at.clone();
+        updated.version = existing.version + 1;
+        state.categories.insert(key, updated.clone());
+        Ok(updated)
+    }
+
+    async fn delete_category(
+        &self,
+        tenant_id: u64,
+        _operator_id: u64,
+        category_code: &str,
+    ) -> PluginsResult<PluginCategoryRecord> {
+        let mut state = self.state.lock().map_err(map_poison)?;
+        let key = (tenant_id, category_code.to_string());
+        let Some(existing) = state.categories.get(&key) else {
+            return Err(PluginsServiceError::NotFound(category_code.to_string()));
+        };
+        let mut deleted = existing.clone();
+        deleted.lifecycle_status = PluginLifecycleStatus::Deleted;
+        deleted.version = existing.version + 1;
+        state.categories.remove(&key);
+        Ok(deleted)
+    }
+
+    async fn count_plugins_in_category(
+        &self,
+        tenant_id: u64,
+        category_code: &str,
+    ) -> PluginsResult<i64> {
+        let state = self.state.lock().map_err(map_poison)?;
+        let count = state
+            .plugins
+            .iter()
+            .filter(|((tenant, _), record)| {
+                *tenant == tenant_id
+                    && record.category_code.as_deref() == Some(category_code)
+                    && record.lifecycle_status != PluginLifecycleStatus::Deleted
+            })
+            .count();
+        Ok(i64::try_from(count).unwrap_or(i64::MAX))
+    }
+
+    async fn apply_category_order(
+        &self,
+        tenant_id: u64,
+        _operator_id: u64,
+        orders: &[(i64, i32)],
+    ) -> PluginsResult<()> {
+        let mut state = self.state.lock().map_err(map_poison)?;
+        let by_id = state
+            .categories
+            .iter()
+            .filter(|((tenant, _), _)| *tenant == tenant_id)
+            .map(|((_, code), record)| (record.id, code.clone()))
+            .collect::<HashMap<_, _>>();
+        for (id, sort_order) in orders {
+            let Some(code) = by_id.get(id) else {
+                continue;
+            };
+            if let Some(record) = state.categories.get_mut(&(tenant_id, code.clone())) {
+                record.sort_order = *sort_order;
+                record.version = record.version.saturating_add(1);
+            }
+        }
+        Ok(())
     }
 
     async fn list_plugins(&self, tenant_id: u64) -> PluginsResult<Vec<PluginRecord>> {

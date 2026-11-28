@@ -1,3 +1,5 @@
+use std::collections::{BTreeMap, HashMap, HashSet};
+
 use sdkwork_plugins_contract::{
     normalize_allowed_role_codes, PluginArtifactSource, PluginCategoryRecord,
     PluginImplementationType, PluginInstallStatus, PluginLifecycleStatus,
@@ -5,7 +7,10 @@ use sdkwork_plugins_contract::{
 };
 use sdkwork_utils_rust::{is_blank, trim};
 
-use crate::commands::{CreatePluginCommand, UpdatePluginCommand, UpsertPluginCategoryCommand};
+use crate::commands::{
+    CreatePluginCategoryCommand, CreatePluginCommand, UpdatePluginCategoryCommand,
+    UpdatePluginCommand,
+};
 use crate::{PluginsResult, PluginsServiceError};
 
 const ENTITY_KEY_PATTERN: &str = r"^[a-z0-9][a-z0-9_-]{1,127}$";
@@ -18,6 +23,14 @@ const DEFAULT_VERSION_LABEL: &str = "0.0.1";
 const MAX_ROLE_CODES: usize = 64;
 const MAX_TAGS: usize = 64;
 const MAX_TAG_LENGTH: usize = 64;
+
+/// Deepest supported category level (a root category is level 1).
+pub const MAX_CATEGORY_DEPTH: usize = 5;
+const MAX_CATEGORY_TAGS: usize = 20;
+const MAX_CATEGORY_TAG_LENGTH: usize = 64;
+const MAX_CATEGORY_ATTRIBUTES: usize = 50;
+const MAX_ATTRIBUTE_KEY_LENGTH: usize = 64;
+const MAX_ATTRIBUTE_VALUE_LENGTH: usize = 512;
 
 pub fn validate_category_code(category_code: &str) -> PluginsResult<()> {
     validate_entity_key(category_code, "category_code")
@@ -214,7 +227,170 @@ pub fn validate_category_record(record: &PluginCategoryRecord) -> PluginsResult<
     validate_category_code(record.category_code.as_str())?;
     require_name(record.name.as_str(), "category name")?;
     validate_localized_map("name_locales", &record.name_locales)?;
-    validate_localized_map("description_locales", &record.description_locales)
+    validate_localized_map("description_locales", &record.description_locales)?;
+    if let Some(icon_ref) = record.icon_ref.as_deref() {
+        validate_drive_uri(icon_ref)?;
+    }
+    validate_category_taxonomy(&record.tags, &record.attributes)
+}
+
+fn validate_category_taxonomy(
+    tags: &[String],
+    attributes: &BTreeMap<String, String>,
+) -> PluginsResult<()> {
+    if tags.len() > MAX_CATEGORY_TAGS {
+        return Err(PluginsServiceError::InvalidArgument(format!(
+            "category tags cannot contain more than {MAX_CATEGORY_TAGS} entries"
+        )));
+    }
+    for tag in tags {
+        let normalized = trim(tag.as_str());
+        if normalized.is_empty() {
+            return Err(PluginsServiceError::InvalidArgument(
+                "category tags must not contain empty entries".to_string(),
+            ));
+        }
+        if normalized.chars().count() > MAX_CATEGORY_TAG_LENGTH {
+            return Err(PluginsServiceError::InvalidArgument(format!(
+                "category tag must be at most {MAX_CATEGORY_TAG_LENGTH} characters: {tag}"
+            )));
+        }
+    }
+    if attributes.len() > MAX_CATEGORY_ATTRIBUTES {
+        return Err(PluginsServiceError::InvalidArgument(format!(
+            "category attributes cannot contain more than {MAX_CATEGORY_ATTRIBUTES} entries"
+        )));
+    }
+    for (key, value) in attributes {
+        let normalized_key = trim(key.as_str());
+        if normalized_key.is_empty() {
+            return Err(PluginsServiceError::InvalidArgument(
+                "category attribute keys must not be empty".to_string(),
+            ));
+        }
+        if normalized_key.chars().count() > MAX_ATTRIBUTE_KEY_LENGTH {
+            return Err(PluginsServiceError::InvalidArgument(format!(
+                "category attribute key must be at most {MAX_ATTRIBUTE_KEY_LENGTH} characters: {key}"
+            )));
+        }
+        if value.chars().count() > MAX_ATTRIBUTE_VALUE_LENGTH {
+            return Err(PluginsServiceError::InvalidArgument(format!(
+                "category attribute {key} must be at most {MAX_ATTRIBUTE_VALUE_LENGTH} characters"
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// Trims tags, drops empty entries and removes case-insensitive duplicates
+/// while keeping the operator's original spelling and order.
+pub fn normalize_category_tags(tags: &[String]) -> Vec<String> {
+    let mut seen = HashSet::new();
+    let mut normalized = Vec::new();
+    for tag in tags {
+        let value = trim(tag.as_str());
+        if value.is_empty() {
+            continue;
+        }
+        if seen.insert(value.to_lowercase()) {
+            normalized.push(value);
+        }
+    }
+    normalized
+}
+
+/// Trims attribute keys and values and drops rows without a key.
+pub fn normalize_category_attributes(
+    attributes: BTreeMap<String, String>,
+) -> BTreeMap<String, String> {
+    attributes
+        .into_iter()
+        .map(|(key, value)| (trim(key.as_str()), trim(value.as_str())))
+        .filter(|(key, _)| !key.is_empty())
+        .collect()
+}
+
+/// Validates one placement decision against the loaded registry.
+///
+/// `category_id` is `0` for a create. The walk rejects self-parenting, unknown
+/// parents, cycles (including moving a node under its own descendant) and any
+/// placement deeper than [`MAX_CATEGORY_DEPTH`].
+pub fn validate_category_placement(
+    categories: &[PluginCategoryRecord],
+    category_code: &str,
+    category_id: i64,
+    parent_id: i64,
+) -> PluginsResult<()> {
+    if parent_id == 0 {
+        return Ok(());
+    }
+    if category_id != 0 && parent_id == category_id {
+        return Err(PluginsServiceError::InvalidArgument(
+            "a category cannot be its own parent".to_string(),
+        ));
+    }
+    let by_id = categories
+        .iter()
+        .map(|record| (record.id, record))
+        .collect::<HashMap<_, _>>();
+    let Some(parent) = by_id.get(&parent_id) else {
+        return Err(PluginsServiceError::InvalidArgument(format!(
+            "parent category {parent_id} does not exist"
+        )));
+    };
+    if parent.category_code == category_code {
+        return Err(PluginsServiceError::InvalidArgument(
+            "a category cannot be its own parent".to_string(),
+        ));
+    }
+
+    let mut depth = 1usize;
+    let mut cursor = Some(parent_id);
+    let mut visited = HashSet::new();
+    while let Some(current) = cursor {
+        if !visited.insert(current) {
+            return Err(PluginsServiceError::InvalidArgument(
+                "the category hierarchy contains a cycle".to_string(),
+            ));
+        }
+        if category_id != 0 && current == category_id {
+            return Err(PluginsServiceError::InvalidArgument(
+                "a category cannot be moved under its own descendant".to_string(),
+            ));
+        }
+        let node = by_id.get(&current).ok_or_else(|| {
+            PluginsServiceError::InvalidArgument(format!(
+                "parent category {current} does not exist"
+            ))
+        })?;
+        if node.parent_id == 0 {
+            break;
+        }
+        depth += 1;
+        cursor = Some(node.parent_id);
+    }
+    if depth + 1 > MAX_CATEGORY_DEPTH {
+        return Err(PluginsServiceError::InvalidArgument(format!(
+            "category hierarchy cannot be deeper than {MAX_CATEGORY_DEPTH} levels"
+        )));
+    }
+    Ok(())
+}
+
+/// Returns every descendant id of `category_id`, breadth-first.
+pub fn descendant_category_ids(categories: &[PluginCategoryRecord], category_id: i64) -> Vec<i64> {
+    let mut descendants = Vec::new();
+    let mut frontier = vec![category_id];
+    while let Some(parent) = frontier.pop() {
+        for record in categories
+            .iter()
+            .filter(|record| record.parent_id == parent)
+        {
+            descendants.push(record.id);
+            frontier.push(record.id);
+        }
+    }
+    descendants
 }
 
 pub fn validate_plugin_record(record: &PluginRecord) -> PluginsResult<()> {
@@ -291,13 +467,16 @@ pub fn validate_lifecycle_status(status: PluginLifecycleStatus) -> PluginsResult
     }
 }
 
-pub fn category_record_from_command(
+pub fn category_record_from_create(
     _tenant_id: u64,
     operator_id: u64,
-    command: &UpsertPluginCategoryCommand,
+    command: &CreatePluginCategoryCommand,
 ) -> PluginsResult<PluginCategoryRecord> {
     validate_localized_map("name_locales", &command.name_locales)?;
     validate_localized_map("description_locales", &command.description_locales)?;
+    let lifecycle_status = command
+        .lifecycle_status
+        .unwrap_or(PluginLifecycleStatus::Active);
     let record = PluginCategoryRecord {
         id: 0,
         uuid: String::new(),
@@ -306,15 +485,80 @@ pub fn category_record_from_command(
         description: command.description.clone(),
         name_locales: command.name_locales.clone(),
         description_locales: command.description_locales.clone(),
+        parent_id: command.parent_id.unwrap_or(0),
         sort_order: command.sort_order.unwrap_or(0),
-        lifecycle_status: PluginLifecycleStatus::Active,
+        icon_ref: command
+            .icon_ref
+            .as_deref()
+            .map(trim)
+            .filter(|value| !value.is_empty()),
+        tags: normalize_category_tags(&command.tags),
+        attributes: normalize_category_attributes(command.attributes.clone()),
+        lifecycle_status,
         version: 0,
         created_at: String::new(),
         updated_at: String::new(),
     };
     validate_category_record(&record)?;
+    validate_lifecycle_status(lifecycle_status)?;
     let _ = operator_id;
     Ok(record)
+}
+
+/// Applies one partial category update to the stored record.
+///
+/// The category code is the identity and stays untouched; every other
+/// writeable field is replaced only when the command carries it, and the
+/// merged record is re-validated so a partial update can never persist state
+/// the create path would reject.
+pub fn apply_category_update(
+    record: &mut PluginCategoryRecord,
+    command: &UpdatePluginCategoryCommand,
+) -> PluginsResult<()> {
+    if let Some(name) = command.name.as_ref() {
+        record.name = trim(name.as_str());
+    }
+    if let Some(description) = command.description.as_ref() {
+        let normalized = trim(description.as_str());
+        record.description = if is_blank(Some(normalized.as_str())) {
+            None
+        } else {
+            Some(normalized)
+        };
+    }
+    if let Some(name_locales) = command.name_locales.as_ref() {
+        validate_localized_map("name_locales", name_locales)?;
+        record.name_locales = name_locales.clone();
+    }
+    if let Some(description_locales) = command.description_locales.as_ref() {
+        validate_localized_map("description_locales", description_locales)?;
+        record.description_locales = description_locales.clone();
+    }
+    if let Some(parent_id) = command.parent_id {
+        record.parent_id = parent_id;
+    }
+    if let Some(icon_ref) = command.icon_ref.as_ref() {
+        let normalized = trim(icon_ref.as_str());
+        record.icon_ref = if normalized.is_empty() {
+            None
+        } else {
+            Some(normalized)
+        };
+    }
+    if let Some(tags) = command.tags.as_ref() {
+        record.tags = normalize_category_tags(tags);
+    }
+    if let Some(attributes) = command.attributes.as_ref() {
+        record.attributes = normalize_category_attributes(attributes.clone());
+    }
+    if let Some(sort_order) = command.sort_order {
+        record.sort_order = sort_order;
+    }
+    if let Some(lifecycle_status) = command.lifecycle_status {
+        validate_lifecycle_status(lifecycle_status)?;
+        record.lifecycle_status = lifecycle_status;
+    }
+    validate_category_record(record)
 }
 
 pub fn plugin_record_from_create(
@@ -572,4 +816,67 @@ fn normalize_tags(values: &[String]) -> Vec<String> {
         .map(|value| trim(value))
         .filter(|value| !value.is_empty())
         .collect()
+}
+
+/// The catalog scopes curation can target.
+pub const FEATURED_SCOPES: [&str; 4] = ["plugin", "skill", "mcp", "expert"];
+
+/// The presentation kinds a shelf can declare.
+pub const FEATURED_KINDS: [&str; 2] = ["item", "collection"];
+
+/// Validate one shelf before it is stored.
+///
+/// A shelf is either one placement or a collection, so `kind` and the member
+/// count must agree: an `item` shelf holds exactly one member, a `collection`
+/// holds at least one. Member keys are unique and non-empty, because they are
+/// the only handle the owning catalog resolves.
+pub fn validate_featured_shelf_command(
+    command: &crate::UpsertFeaturedShelfCommand,
+) -> PluginsResult<()> {
+    if !FEATURED_SCOPES.contains(&command.scope.as_str()) {
+        return Err(PluginsServiceError::InvalidArgument(format!(
+            "unsupported featured scope: {}",
+            command.scope
+        )));
+    }
+    validate_entity_key(&command.shelf_code, "shelfCode")?;
+    if !FEATURED_KINDS.contains(&command.kind.as_str()) {
+        return Err(PluginsServiceError::InvalidArgument(format!(
+            "unsupported featured kind: {}",
+            command.kind
+        )));
+    }
+    if command.title.trim().is_empty() {
+        return Err(PluginsServiceError::InvalidArgument(
+            "featured shelf title is required".to_string(),
+        ));
+    }
+    if command.kind == "item" && command.members.len() != 1 {
+        return Err(PluginsServiceError::InvalidArgument(
+            "an item shelf holds exactly one member".to_string(),
+        ));
+    }
+    if command.members.is_empty() {
+        return Err(PluginsServiceError::InvalidArgument(
+            "a featured shelf needs at least one member".to_string(),
+        ));
+    }
+    let mut seen = std::collections::BTreeSet::new();
+    for member in &command.members {
+        validate_entity_key(&member.item_key, "itemKey")?;
+        if !seen.insert(member.item_key.as_str()) {
+            return Err(PluginsServiceError::InvalidArgument(format!(
+                "duplicate featured member: {}",
+                member.item_key
+            )));
+        }
+    }
+    if let Some(visibility) = command.visibility.as_deref() {
+        if !["private", "organization", "tenant", "public"].contains(&visibility) {
+            return Err(PluginsServiceError::InvalidArgument(format!(
+                "unsupported featured visibility: {visibility}"
+            )));
+        }
+    }
+    Ok(())
 }

@@ -13,6 +13,11 @@ Locale-specific display copy lives under `seeds/locales/{locale}/`.
   featured shelf renders a full grid on a fresh deployment; a trailing
   idempotent `UPDATE` gives the same placements to a deployment seeded before
   them, and only touches rows nobody curated.
+- `004_featured_shelves.sql` seeds the curated shelves: a plugin collection
+  ("编辑器精选", three members) and a single plugin placement. It writes the
+  `ai_featured_shelf` / `ai_featured_shelf_item` rows from
+  `migrations/postgres/0008_featured_curation`, which any catalog can read by
+  scope — the shelf model is not plugin-specific.
 - `003_dsh_market_catalog.sql` is a generated, idempotent projection of the
   dsh-market `plugins.json` catalog plus the `updates.json` changelog: 12,961
   entries across 23 categories, their machine facts, the full registry

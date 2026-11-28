@@ -21,7 +21,8 @@
     "minimal": {
       "common": [
         "common/001_plugin_categories.sql",
-        "common/002_plugin_catalog.sql"
+        "common/002_plugin_catalog.sql",
+        "common/004_featured_shelves.sql"
       ],
       "locales": {
         "zh-CN": [],
@@ -32,7 +33,8 @@
       "common": [
         "common/001_plugin_categories.sql",
         "common/002_plugin_catalog.sql",
-        "common/003_dsh_market_catalog.sql"
+        "common/003_dsh_market_catalog.sql",
+        "common/004_featured_shelves.sql"
       ],
       "locales": {
         "zh-CN": [

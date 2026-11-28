@@ -15,6 +15,11 @@ provisioned before a fold.
   the new usage counter when they are non-negative integer strings.
 - `0004_plugin_marketplace_registry` adds the `marketplace_metadata_json`
   registry projection and its provider/catalog-URL indexes.
+- `0008_featured_curation` gives curation its own model: `ai_featured_shelf`
+  (one placement, either a single item or a collection, addressed by scope) and
+  `ai_featured_shelf_item` (its members, held as logical item keys rather than
+  foreign keys). The same shelf tables serve plugins, skills, MCP servers and
+  experts; each catalog resolves the keys into its own records.
 - `0005_plugin_catalog_completeness` widens the public plugin id, gives the
   registry entry its own identity and first-class facts, adds the
   `ai_plugin_install_target`, `ai_plugin_media`, and `ai_plugin_capability`

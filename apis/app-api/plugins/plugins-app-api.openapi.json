@@ -607,6 +607,123 @@
         "x-sdkwork-request-context": "WebRequestContext",
         "x-sdkwork-permission": "plugins.marketplace.install"
       }
+    },
+    "/app/v3/api/featured_shelves": {
+      "get": {
+        "tags": [
+          "plugins"
+        ],
+        "summary": "Plugins plugins.listFeaturedShelves",
+        "description": "Curated shelves of one catalog scope. A shelf is either a single placement (`kind` = `item`) or a collection (`kind` = `collection`); its members are logical item keys the caller resolves against the records it loaded, so curation never duplicates catalog records. The same shelf model serves plugins, skills, MCP servers and experts.",
+        "operationId": "plugins.listFeaturedShelves",
+        "parameters": [
+          {
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "description": "Catalog scope whose shelves to return. Default `plugin`.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "plugin",
+                "skill",
+                "mcp",
+                "expert"
+              ],
+              "default": "plugin"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Curated shelves of the scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SdkWorkApiResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "type": "object",
+                          "properties": {
+                            "items": {
+                              "type": "array",
+                              "items": {
+                                "$ref": "#/components/schemas/FeaturedShelfRecord"
+                              }
+                            },
+                            "pageInfo": {
+                              "$ref": "#/components/schemas/PageInfo"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Problem detail",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Problem detail",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Problem detail",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Problem detail",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "AuthToken": [],
+            "AccessToken": []
+          }
+        ],
+        "x-sdkwork-owner": "sdkwork-plugins",
+        "x-sdkwork-api-authority": "sdkwork-plugins.app",
+        "x-sdkwork-domain": "intelligence",
+        "x-sdkwork-resource": "plugins",
+        "x-sdkwork-public": false,
+        "x-sdkwork-api-surface": "app-api",
+        "x-sdkwork-request-context": "WebRequestContext",
+        "x-sdkwork-permission": "plugins.marketplace.read"
+      }
     }
   },
   "components": {
@@ -1504,63 +1621,304 @@
         "type": "object",
         "additionalProperties": true,
         "description": "Curated registry metadata. catalogUrl is the registry-authoritative identity; install is display-only.",
-        "required": ["provider", "catalogUrl"],
+        "required": [
+          "provider",
+          "catalogUrl"
+        ],
         "properties": {
-          "provider": { "type": "string", "minLength": 1, "maxLength": 64 },
-          "catalogUrl": { "type": "string", "format": "uri", "minLength": 1, "maxLength": 4096 },
-          "pageUrl": { "type": ["string", "null"], "format": "uri" },
-          "owner": { "type": ["string", "null"] },
-          "npmPackage": { "type": ["string", "null"] },
-          "tarballUrl": { "type": ["string", "null"], "format": "uri" },
-          "repositoryUrl": { "type": ["string", "null"], "format": "uri" },
-          "repositoryPath": { "type": ["string", "null"] },
-          "repositoryRef": { "type": ["string", "null"] },
-          "version": { "type": ["string", "null"] },
-          "install": { "type": ["string", "null"], "description": "Display-only legacy CLI text." },
-          "categories": { "type": "array", "items": { "type": "string" }, "default": [] },
-          "added": { "type": ["string", "null"] },
-          "stars": { "type": ["string", "null"], "format": "int64", "pattern": "^[0-9]+$", "x-sdkwork-int64-string": true },
-          "starsCheckedAt": { "type": ["string", "null"], "format": "date-time" },
-          "downloads": { "type": ["string", "null"], "format": "int64", "pattern": "^[0-9]+$", "x-sdkwork-int64-string": true },
-          "downloadsStart": { "type": ["string", "null"] },
-          "downloadsEnd": { "type": ["string", "null"] },
-          "downloadsCheckedAt": { "type": ["string", "null"], "format": "date-time" },
-          "githubReleaseDownloads": { "type": ["string", "null"], "format": "int64", "pattern": "^[0-9]+$", "x-sdkwork-int64-string": true },
-          "releaseManifest": { "type": ["object", "null"], "additionalProperties": true },
-          "release": { "anyOf": [{ "$ref": "#/components/schemas/PluginMarketplaceRelease" }, { "type": "null" }] },
-          "recentCommits": { "type": "array", "items": { "$ref": "#/components/schemas/PluginMarketplaceCommit" }, "default": [] },
-          "updatesCheckedAt": { "type": ["string", "null"] },
-          "iconUrl": { "type": ["string", "null"], "format": "uri" },
-          "screenshots": { "type": "array", "items": { "type": "string", "format": "uri" }, "default": [] },
-          "capabilities": { "type": "array", "items": { "type": "string" }, "default": [] },
-          "capabilityRedLines": { "type": "array", "items": { "type": "string" }, "default": [] },
-          "capabilityCheckedAt": { "type": ["string", "null"], "format": "date-time" },
-          "deprecated": { "type": "boolean", "default": false },
-          "replacement": { "type": ["string", "null"] },
-          "previousNpm": { "type": "array", "items": { "type": "string" }, "default": [] },
-          "catalogRevision": { "type": ["string", "null"] },
-          "raw": { "type": "object", "additionalProperties": true, "default": {} }
+          "provider": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "catalogUrl": {
+            "type": "string",
+            "format": "uri",
+            "minLength": 1,
+            "maxLength": 4096
+          },
+          "pageUrl": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uri"
+          },
+          "owner": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "npmPackage": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tarballUrl": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uri"
+          },
+          "repositoryUrl": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uri"
+          },
+          "repositoryPath": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "repositoryRef": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "install": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Display-only legacy CLI text."
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "default": []
+          },
+          "added": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "stars": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "int64",
+            "pattern": "^[0-9]+$",
+            "x-sdkwork-int64-string": true
+          },
+          "starsCheckedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "downloads": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "int64",
+            "pattern": "^[0-9]+$",
+            "x-sdkwork-int64-string": true
+          },
+          "downloadsStart": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "downloadsEnd": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "downloadsCheckedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "githubReleaseDownloads": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "int64",
+            "pattern": "^[0-9]+$",
+            "x-sdkwork-int64-string": true
+          },
+          "releaseManifest": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": true
+          },
+          "release": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PluginMarketplaceRelease"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "recentCommits": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PluginMarketplaceCommit"
+            },
+            "default": []
+          },
+          "updatesCheckedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "iconUrl": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uri"
+          },
+          "screenshots": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri"
+            },
+            "default": []
+          },
+          "capabilities": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "default": []
+          },
+          "capabilityRedLines": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "default": []
+          },
+          "capabilityCheckedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "deprecated": {
+            "type": "boolean",
+            "default": false
+          },
+          "replacement": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "previousNpm": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "default": []
+          },
+          "catalogRevision": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "raw": {
+            "type": "object",
+            "additionalProperties": true,
+            "default": {}
+          }
         }
       },
       "PluginMarketplaceRelease": {
         "type": "object",
         "additionalProperties": false,
         "properties": {
-          "tag": { "type": ["string", "null"] },
-          "name": { "type": ["string", "null"] },
-          "publishedAt": { "type": ["string", "null"], "format": "date-time" },
-          "url": { "type": ["string", "null"], "format": "uri" },
-          "body": { "type": ["string", "null"] }
+          "tag": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "publishedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uri"
+          },
+          "body": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
         }
       },
       "PluginMarketplaceCommit": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["sha"],
+        "required": [
+          "sha"
+        ],
         "properties": {
-          "sha": { "type": "string", "minLength": 1 },
-          "message": { "type": ["string", "null"] },
-          "date": { "type": ["string", "null"], "format": "date-time" }
+          "sha": {
+            "type": "string",
+            "minLength": 1
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
         }
       },
       "PluginArtifactDriveFileSource": {
@@ -1678,6 +2036,122 @@
           "propertyName": "kind"
         },
         "description": "Plugin artifact content source: a Drive archive, an existing Drive directory, or a Git repository path."
+      },
+      "FeaturedShelfItemRecord": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": [
+          "itemKey",
+          "sortOrder",
+          "installWithCollection"
+        ],
+        "properties": {
+          "itemKey": {
+            "type": "string",
+            "description": "The owning surface's key for the record, such as a plugin key."
+          },
+          "sortOrder": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "installWithCollection": {
+            "type": "boolean",
+            "description": "Whether a one-click collection install includes this member."
+          },
+          "displayName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "displayDescription": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "FeaturedShelfRecord": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": [
+          "id",
+          "uuid",
+          "shelfCode",
+          "scope",
+          "kind",
+          "title",
+          "sortOrder",
+          "items"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "int64",
+            "x-sdkwork-int64-string": true
+          },
+          "uuid": {
+            "type": "string"
+          },
+          "shelfCode": {
+            "type": "string",
+            "description": "Stable handle, unique per scope."
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "plugin",
+              "skill",
+              "mcp",
+              "expert"
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "item",
+              "collection"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "titleLocales": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "descriptionLocales": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "artworkUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sortOrder": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FeaturedShelfItemRecord"
+            }
+          }
+        }
       }
     }
   },

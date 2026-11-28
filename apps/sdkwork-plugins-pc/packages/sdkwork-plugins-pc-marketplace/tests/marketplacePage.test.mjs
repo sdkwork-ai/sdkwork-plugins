@@ -146,7 +146,7 @@ function openingTag(source, className) {
 }
 
 test('card bodies are never click targets and only explicit controls install', () => {
-  for (const className of ['featureCard', 'pluginRow']) {
+  for (const className of ['pluginRow']) {
     const tag = openingTag(pageSource, className);
     assert.ok(tag.startsWith('<article'), `${className} must be an article`);
     assert.equal(tag.includes('onClick'), false, `${className} body must not be clickable`);
@@ -162,11 +162,10 @@ test('card bodies are never click targets and only explicit controls install', (
     }
   }
 
-  assert.equal((pageSource.match(/<InstallControls /gu) ?? []).length, 2, 'both card layouts share the install controls');
-  assert.equal((pageSource.match(/onOpenPlugin\(/gu) ?? []).length, 1, 'the featured title is the only plugin-opening control');
-  assert.ok(pageSource.includes('styles.featureTitleLink'), 'the featured title is a link-button');
-  assert.ok(pageSource.includes('entry.categoryCode === plugin.categoryCode'), 'the eyebrow resolves the plugin category');
-  assert.ok(pageSource.includes('styles.featureFallback'), 'a featured card without media keeps its artwork tile');
+  assert.equal((pageSource.match(/<InstallControls/gu) ?? []).length, 2, 'the card and the detail dialog share the install controls');
+  assert.equal((pageSource.match(/onOpenPlugin\(/gu) ?? []).length, 1, 'the detail dialog is the only plugin-opening control');
+  assert.ok(pageSource.includes('<FeaturedShelfView'), 'the featured shelf renders through the shelf module');
+  assert.ok(pageSource.includes('shelves={featuredShelves}'), 'the shelf module receives the resolved shelves');
   assert.ok(pageSource.includes('aria-describedby='), 'a blocked control must reference its reason');
   assert.ok(pageSource.includes('role="alert"'), 'a failed install must be announced');
 });
@@ -184,3 +183,17 @@ test('opens a plugin detail dialog from a card and links its git repository', as
   assert.ok(pageSource.includes('plugin.installTargets.map'), 'the dialog lists the install commands');
   assert.ok(!pageSource.includes('featureTitleLink}>{title}</button>}'), 'the featured title is always the detail control');
 });
+
+test('the catalog renders curation through the shared featured module', async () => {
+  // The shelf module is its own capability package; the catalog page composes it
+  // instead of owning a copy, and the package no longer re-exports it.
+  assert.ok(pageSource.includes('from \'@sdkwork/featured-pc-react\''), 'the page imports the shared module');
+  assert.equal(pageSource.includes('../featured/'), false, 'the page keeps no local copy of the module');
+  assert.ok(pageSource.includes('<FeaturedShelfView'), 'the page renders the shared view');
+  assert.ok(pageSource.includes('shelves={featuredShelves}'), 'the page hands the view its resolved shelves');
+  assert.ok(pageSource.includes('face={featuredFace}'), 'the page hands the view its own actions');
+
+  const indexSource = await readFile(new URL('../src/index.tsx', import.meta.url), 'utf8');
+  assert.equal(indexSource.includes('featured/'), false, 'the package re-exports nothing it does not own');
+});
+

@@ -2118,6 +2118,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "sdkwork-featured-contract"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "sdkwork-iam-bootstrap"
 version = "0.1.0"
 dependencies = [
@@ -2203,6 +2211,7 @@ version = "0.1.0"
 dependencies = [
  "async-trait",
  "chrono",
+ "sdkwork-featured-contract",
  "sdkwork-id-core",
  "sdkwork-intelligence-plugins-service",
  "sdkwork-plugins-contract",
@@ -2219,6 +2228,7 @@ version = "0.1.0"
 dependencies = [
  "async-trait",
  "regex-lite",
+ "sdkwork-featured-contract",
  "sdkwork-plugins-contract",
  "sdkwork-utils-rust",
  "serde",
@@ -2231,6 +2241,7 @@ dependencies = [
 name = "sdkwork-plugins-contract"
 version = "0.1.0"
 dependencies = [
+ "sdkwork-featured-contract",
  "sdkwork-utils-rust",
  "serde",
  "serde_json",
@@ -2255,6 +2266,7 @@ name = "sdkwork-routes-plugins-app-api"
 version = "0.1.0"
 dependencies = [
  "axum",
+ "sdkwork-featured-contract",
  "sdkwork-iam-web-adapter",
  "sdkwork-intelligence-plugins-service",
  "sdkwork-plugins-contract",
@@ -2274,6 +2286,7 @@ name = "sdkwork-routes-plugins-backend-api"
 version = "0.1.0"
 dependencies = [
  "axum",
+ "sdkwork-featured-contract",
  "sdkwork-iam-web-adapter",
  "sdkwork-intelligence-plugins-service",
  "sdkwork-plugins-contract",

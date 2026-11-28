@@ -76,6 +76,20 @@ export interface MarketplaceMessages {
   nextImage: string;
   /** One-based position of the previewed screenshot. */
   imageCounter: (current: number, total: number) => string;
+  /** Install action of one featured entry. */
+  featuredInstall: string;
+  /** The same action while the entry installs. */
+  featuredInstalling: string;
+  /** State label of a featured entry that is already installed. */
+  featuredInstalled: string;
+  /** Action that installs a whole featured collection. */
+  featuredInstallAll: string;
+  /** The same action while the collection installs. */
+  featuredInstallingAll: string;
+  /** Member count of a featured collection. */
+  featuredItemCount: (count: number) => string;
+  /** Accessible name of a featured collection card. */
+  featuredOpenCollection: (title: string) => string;
 }
 
 /** Install target kinds the local Host can execute. */

@@ -6,17 +6,27 @@ mod in_memory;
 mod validation;
 
 #[cfg(test)]
+mod category_tests;
+#[cfg(test)]
+mod featured_shelf_tests;
+#[cfg(test)]
 mod installation_tests;
 #[cfg(test)]
 mod validation_tests;
 
 use async_trait::async_trait;
+use sdkwork_featured_contract::FeaturedShelfRecord;
 use thiserror::Error;
 
-pub use commands::{CreatePluginCommand, UpdatePluginCommand, UpsertPluginCategoryCommand};
+pub use commands::{
+    CreatePluginCategoryCommand, CreatePluginCommand, FeaturedShelfMemberCommand,
+    MovePluginCategoryCommand, PluginCategoryMoveDirection, UpdatePluginCategoryCommand,
+    UpdatePluginCommand, UpsertFeaturedShelfCommand,
+};
 pub use in_memory::InMemoryPluginRepository;
 use sdkwork_plugins_contract::{
-    PluginCategoryRecord, PluginInstallationRecord, PluginInstallationSyncCommand, PluginRecord,
+    PluginCategoryRecord, PluginInstallationRecord,
+    PluginInstallationSyncCommand, PluginRecord,
 };
 use sdkwork_utils_rust::CatalogViewFilter;
 
@@ -82,12 +92,49 @@ pub trait PluginsRepository: Send + Sync {
         category_code: &str,
     ) -> PluginsResult<PluginCategoryRecord>;
 
-    async fn upsert_category(
+    /// Inserts a new category. `None` means a live row already owns the code;
+    /// a soft-deleted row with the same code is revived instead of duplicated.
+    async fn create_category(
         &self,
         tenant_id: u64,
         operator_id: u64,
         record: PluginCategoryRecord,
+    ) -> PluginsResult<Option<PluginCategoryRecord>>;
+
+    /// Overwrites every writeable field of one live category.
+    async fn update_category(
+        &self,
+        tenant_id: u64,
+        operator_id: u64,
+        category_code: &str,
+        record: PluginCategoryRecord,
     ) -> PluginsResult<PluginCategoryRecord>;
+
+    /// Soft-deletes one live category and returns the tombstoned record.
+    async fn delete_category(
+        &self,
+        tenant_id: u64,
+        operator_id: u64,
+        category_code: &str,
+    ) -> PluginsResult<PluginCategoryRecord>;
+
+    /// Number of live managed plugins filed under the category. The delete
+    /// path uses it to refuse orphaning a taxonomy node that plugins still
+    /// reference.
+    async fn count_plugins_in_category(
+        &self,
+        tenant_id: u64,
+        category_code: &str,
+    ) -> PluginsResult<i64>;
+
+    /// Rewrites one sibling group's order: `orders` is the complete
+    /// `(category_id, sort_order)` set the caller already computed.
+    async fn apply_category_order(
+        &self,
+        tenant_id: u64,
+        operator_id: u64,
+        orders: &[(i64, i32)],
+    ) -> PluginsResult<()>;
 
     async fn list_plugins(&self, tenant_id: u64) -> PluginsResult<Vec<PluginRecord>>;
 
@@ -170,6 +217,37 @@ pub trait PluginsRepository: Send + Sync {
         record: PluginInstallationRecord,
     ) -> PluginsResult<PluginInstallationRecord>;
 
+    /// Place or replace one shelf together with its whole member set.
+    ///
+    /// Replacing the set keeps curation editing idempotent: the request carries
+    /// the members the shelf should end up with, and a member dropped from the
+    /// list is dropped from the shelf.
+    async fn upsert_featured_shelf(
+        &self,
+        tenant_id: u64,
+        operator_id: u64,
+        command: &UpsertFeaturedShelfCommand,
+    ) -> PluginsResult<FeaturedShelfRecord>;
+
+    /// Remove one shelf and its members. A missing shelf is not an error.
+    async fn delete_featured_shelf(
+        &self,
+        tenant_id: u64,
+        scope: &str,
+        shelf_code: &str,
+    ) -> PluginsResult<()>;
+
+    /// Curated shelves of one scope, in curation order, each with its members.
+    ///
+    /// Curation is its own model: a shelf is a single placement or a collection,
+    /// and its members are item keys the owning catalog resolves. A store that
+    /// has no curation rows yet answers an empty list.
+    async fn list_featured_shelves(
+        &self,
+        tenant_id: u64,
+        scope: &str,
+    ) -> PluginsResult<Vec<FeaturedShelfRecord>>;
+
     /// Existing installation used to remove a plugin without exposing a hidden
     /// or newly private catalog record.
     async fn get_installation(
@@ -189,6 +267,58 @@ pub struct PluginsService<R: PluginsRepository> {
 impl<R: PluginsRepository> PluginsService<R> {
     pub fn new(repository: R) -> Self {
         Self { repository }
+    }
+
+    /// Place or replace one shelf.
+    ///
+    /// The command is validated here because the shape is the contract: a kind
+    /// that disagrees with its member count, a duplicate member, or an unknown
+    /// scope is a caller mistake, not a stored shelf.
+    pub async fn upsert_featured_shelf(
+        &self,
+        tenant_id: u64,
+        operator_id: u64,
+        command: &UpsertFeaturedShelfCommand,
+    ) -> PluginsResult<FeaturedShelfRecord> {
+        validation::validate_featured_shelf_command(command)?;
+        self.repository
+            .upsert_featured_shelf(tenant_id, operator_id, command)
+            .await
+    }
+
+    /// Remove one shelf and its members.
+    pub async fn delete_featured_shelf(
+        &self,
+        tenant_id: u64,
+        scope: &str,
+        shelf_code: &str,
+    ) -> PluginsResult<()> {
+        if !validation::FEATURED_SCOPES.contains(&scope) {
+            return Err(PluginsServiceError::InvalidArgument(format!(
+                "unsupported featured scope: {scope}"
+            )));
+        }
+        self.repository
+            .delete_featured_shelf(tenant_id, scope, shelf_code)
+            .await
+    }
+
+    /// Curated shelves of one scope.
+    ///
+    /// The scope is validated here because it selects a catalog: an unknown
+    /// scope is a caller mistake, not an empty shelf.
+    pub async fn list_featured_shelves(
+        &self,
+        tenant_id: u64,
+        scope: &str,
+    ) -> PluginsResult<Vec<FeaturedShelfRecord>> {
+        const SCOPES: [&str; 4] = ["plugin", "skill", "mcp", "expert"];
+        if !SCOPES.contains(&scope) {
+            return Err(PluginsServiceError::InvalidArgument(format!(
+                "unsupported featured scope: {scope}"
+            )));
+        }
+        self.repository.list_featured_shelves(tenant_id, scope).await
     }
 
     pub async fn list_categories(
@@ -243,15 +373,187 @@ impl<R: PluginsRepository> PluginsService<R> {
         self.repository.get_category(tenant_id, category_code).await
     }
 
-    pub async fn upsert_category(
+    /// Creates one category.
+    ///
+    /// A code that a live row already owns is rejected instead of silently
+    /// overwriting it (create semantics, not upsert). An omitted `sortOrder`
+    /// appends the category after the last sibling so a new taxonomy node does
+    /// not jump ahead of curated ordering, and the placement is checked against
+    /// the whole tree before the store writes it.
+    pub async fn create_category(
         &self,
         tenant_id: u64,
         operator_id: u64,
-        command: UpsertPluginCategoryCommand,
+        command: CreatePluginCategoryCommand,
     ) -> PluginsResult<PluginCategoryRecord> {
-        let record = validation::category_record_from_command(tenant_id, operator_id, &command)?;
+        let mut record = validation::category_record_from_create(tenant_id, operator_id, &command)?;
+        if self
+            .repository
+            .get_category(tenant_id, &record.category_code)
+            .await
+            .is_ok()
+        {
+            return Err(PluginsServiceError::InvalidArgument(format!(
+                "category_code already exists: {}",
+                record.category_code
+            )));
+        }
+        let categories = self.repository.list_categories(tenant_id).await?;
+        validation::validate_category_placement(
+            &categories,
+            record.category_code.as_str(),
+            0,
+            record.parent_id,
+        )?;
+        if command.sort_order.is_none() {
+            record.sort_order = next_sibling_sort_order(&categories, record.parent_id);
+        }
         self.repository
-            .upsert_category(tenant_id, operator_id, record)
+            .create_category(tenant_id, operator_id, record)
+            .await?
+            .ok_or_else(|| {
+                PluginsServiceError::InvalidArgument(format!(
+                    "category_code already exists: {}",
+                    command.category_code
+                ))
+            })
+    }
+
+    /// Applies one partial update to a live category.
+    pub async fn update_category(
+        &self,
+        tenant_id: u64,
+        operator_id: u64,
+        category_code: &str,
+        command: UpdatePluginCategoryCommand,
+    ) -> PluginsResult<PluginCategoryRecord> {
+        validation::validate_category_code(category_code)?;
+        let mut record = self
+            .repository
+            .get_category(tenant_id, category_code)
+            .await?;
+        let categories = self.repository.list_categories(tenant_id).await?;
+        validation::apply_category_update(&mut record, &command)?;
+        validation::validate_category_placement(
+            &categories,
+            record.category_code.as_str(),
+            record.id,
+            record.parent_id,
+        )?;
+        self.repository
+            .update_category(tenant_id, operator_id, category_code, record)
+            .await
+    }
+
+    /// Soft-deletes one category.
+    ///
+    /// A category that still owns a subtree or that live plugins reference is
+    /// refused: deleting it would orphan those rows and hide them from the
+    /// admin filter that resolves the code.
+    pub async fn delete_category(
+        &self,
+        tenant_id: u64,
+        operator_id: u64,
+        category_code: &str,
+    ) -> PluginsResult<PluginCategoryRecord> {
+        validation::validate_category_code(category_code)?;
+        let category = self
+            .repository
+            .get_category(tenant_id, category_code)
+            .await?;
+        let categories = self.repository.list_categories(tenant_id).await?;
+        let descendant_ids = validation::descendant_category_ids(&categories, category.id);
+        let descendant_codes = categories
+            .iter()
+            .filter(|candidate| descendant_ids.contains(&candidate.id))
+            .map(|candidate| candidate.category_code.as_str())
+            .collect::<std::collections::HashSet<_>>();
+        let referenced = self
+            .repository
+            .list_plugins(tenant_id)
+            .await?
+            .iter()
+            .filter(|plugin| {
+                plugin.category_code.as_deref() == Some(category_code)
+                    || plugin
+                        .category_code
+                        .as_deref()
+                        .is_some_and(|code| descendant_codes.contains(code))
+            })
+            .count();
+        if referenced > 0 || !descendant_ids.is_empty() {
+            return Err(PluginsServiceError::InvalidArgument(format!(
+                "category {category_code} is still referenced by {referenced} plugin(s) and {} descendant categor(ies)",
+                descendant_ids.len()
+            )));
+        }
+        self.repository
+            .delete_category(tenant_id, operator_id, category_code)
+            .await
+    }
+
+    /// Moves one category one position up or down among its siblings.
+    ///
+    /// Only the sibling group is renumbered, so moving a child never disturbs
+    /// another parent's children.
+    pub async fn move_category(
+        &self,
+        tenant_id: u64,
+        operator_id: u64,
+        category_code: &str,
+        command: MovePluginCategoryCommand,
+    ) -> PluginsResult<()> {
+        validation::validate_category_code(category_code)?;
+        let categories = self.repository.list_categories(tenant_id).await?;
+        let category = categories
+            .iter()
+            .find(|record| record.category_code == category_code)
+            .cloned()
+            .ok_or_else(|| PluginsServiceError::NotFound(category_code.to_string()))?;
+        let mut siblings = categories
+            .iter()
+            .filter(|candidate| candidate.parent_id == category.parent_id)
+            .cloned()
+            .collect::<Vec<_>>();
+        siblings.sort_by(|left, right| {
+            left.sort_order
+                .cmp(&right.sort_order)
+                .then_with(|| left.category_code.cmp(&right.category_code))
+        });
+        let index = siblings
+            .iter()
+            .position(|candidate| candidate.id == category.id)
+            .ok_or_else(|| PluginsServiceError::NotFound(category_code.to_string()))?;
+        let target = match command.direction {
+            PluginCategoryMoveDirection::Up => index.checked_sub(1).ok_or_else(|| {
+                PluginsServiceError::InvalidArgument(format!(
+                    "category {category_code} is already first among its siblings"
+                ))
+            })?,
+            PluginCategoryMoveDirection::Down => {
+                if index + 1 >= siblings.len() {
+                    return Err(PluginsServiceError::InvalidArgument(format!(
+                        "category {category_code} is already last among its siblings"
+                    )));
+                }
+                index + 1
+            }
+        };
+        siblings.swap(index, target);
+        let orders = siblings
+            .iter()
+            .enumerate()
+            .map(|(position, sibling)| {
+                (
+                    sibling.id,
+                    i32::try_from(position)
+                        .unwrap_or(i32::MAX)
+                        .saturating_mul(10),
+                )
+            })
+            .collect::<Vec<_>>();
+        self.repository
+            .apply_category_order(tenant_id, operator_id, &orders)
             .await
     }
 
@@ -490,3 +792,14 @@ impl<R: PluginsRepository> PluginsService<R> {
 
 /// Shared service handle used by route states and the API assembly.
 pub type SharedPluginsService<R> = std::sync::Arc<PluginsService<R>>;
+
+/// Next position among the children of `parent_id`, leaving room for manual
+/// inserts between rows.
+fn next_sibling_sort_order(categories: &[PluginCategoryRecord], parent_id: i64) -> i32 {
+    categories
+        .iter()
+        .filter(|record| record.parent_id == parent_id)
+        .map(|record| record.sort_order)
+        .max()
+        .map_or(0, |value| value.saturating_add(10))
+}

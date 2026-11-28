@@ -57,4 +57,11 @@ export const marketplaceMessages = {
   previousImage: '上一张',
   nextImage: '下一张',
   imageCounter: (current: number, total: number) => `${current} / ${total}`,
+  featuredInstall: '安装',
+  featuredInstalling: '安装中…',
+  featuredInstalled: '已安装',
+  featuredInstallAll: '全部安装',
+  featuredInstallingAll: '安装中…',
+  featuredItemCount: (count: number) => `${count} 个插件`,
+  featuredOpenCollection: (title: string) => `查看${title}的插件列表`,
 } as const;

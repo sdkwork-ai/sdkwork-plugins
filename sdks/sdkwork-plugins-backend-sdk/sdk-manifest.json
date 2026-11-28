@@ -33,8 +33,13 @@
   "baseUrl": "http://127.0.0.1:18101",
   "standardProfile": "sdkwork-v3",
   "fixedSdkVersion": "0.1.0",
-  "ownerOnlyOperationCount": 6,
+  "ownerOnlyOperationCount": 11,
   "operations": [
+    {
+      "method": "POST",
+      "operationId": "pluginsAdmin.createCategory",
+      "path": "/backend/v3/api/plugin_categories"
+    },
     {
       "method": "POST",
       "operationId": "pluginsAdmin.createPlugin",
@@ -42,8 +47,23 @@
     },
     {
       "method": "DELETE",
+      "operationId": "pluginsAdmin.deleteCategory",
+      "path": "/backend/v3/api/plugin_categories/{categoryCode}"
+    },
+    {
+      "method": "DELETE",
       "operationId": "pluginsAdmin.deletePlugin",
       "path": "/backend/v3/api/plugins/{pluginKey}"
+    },
+    {
+      "method": "DELETE",
+      "operationId": "pluginsAdmin.featuredShelves.delete",
+      "path": "/backend/v3/api/featured_shelves/{scope}/{shelfCode}"
+    },
+    {
+      "method": "PUT",
+      "operationId": "pluginsAdmin.featuredShelves.upsert",
+      "path": "/backend/v3/api/featured_shelves/{scope}/{shelfCode}"
     },
     {
       "method": "GET",
@@ -56,14 +76,19 @@
       "path": "/backend/v3/api/plugins"
     },
     {
+      "method": "POST",
+      "operationId": "pluginsAdmin.moveCategory",
+      "path": "/backend/v3/api/plugin_categories/{categoryCode}/move_category"
+    },
+    {
+      "method": "PATCH",
+      "operationId": "pluginsAdmin.updateCategory",
+      "path": "/backend/v3/api/plugin_categories/{categoryCode}"
+    },
+    {
       "method": "PUT",
       "operationId": "pluginsAdmin.updatePlugin",
       "path": "/backend/v3/api/plugins/{pluginKey}"
-    },
-    {
-      "method": "POST",
-      "operationId": "pluginsAdmin.upsertCategory",
-      "path": "/backend/v3/api/plugin_categories"
     }
   ],
   "managedBy": "tools/plugins_sdk_generator_runner.mjs"

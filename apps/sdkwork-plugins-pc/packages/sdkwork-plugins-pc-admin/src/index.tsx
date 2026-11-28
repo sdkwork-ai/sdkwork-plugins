@@ -2,19 +2,24 @@ import { useCallback, useEffect, useId, useMemo, useState, type FormEvent, type 
 
 import { isBlank, trim } from '@sdkwork/utils';
 import type {
+  CreatePluginCategoryCommand,
   PluginArtifactSource,
   PluginCategoryRecord,
   PluginRecord,
+  UpdatePluginCategoryCommand,
 } from '@sdkwork/plugins-backend-sdk';
 
 import {
   createPlugin,
+  createPluginCategory,
   deletePlugin,
+  deletePluginCategory,
   getPluginsAdminDriveSdkClient,
   listPluginCategories,
   listPlugins,
+  movePluginCategory,
   updatePlugin,
-  upsertPluginCategory,
+  updatePluginCategory,
   type PluginsAdminListParams,
 } from './pluginsAdminService.ts';
 import { usePluginsAdminCopy, usePluginsAdminLocale, type PluginsAdminCopy } from './copy/pluginsAdminCopy.ts';
@@ -25,7 +30,7 @@ import {
 import { ArtifactSourceField } from './components/ArtifactSourceField.tsx';
 import { CategorySelect } from './components/CategorySelect.tsx';
 import { RoleMultiSelect } from './components/RoleMultiSelect.tsx';
-import { SurfaceDrawer } from './components/SurfaceOverlay.tsx';
+import { SurfaceDrawer, ConfirmModal } from './components/SurfaceOverlay.tsx';
 
 const IMPLEMENTATION_OPTIONS = [
   'sdkwork-native',
@@ -991,23 +996,28 @@ function PluginEditorDrawer(props: PluginEditorDrawerProps) {
 }
 
 /**
- * (`/backend/v3/api/plugin_categories`): list and upsert categories.
+ * Plugin category registry (`/backend/v3/api/plugin_categories`).
  *
- * The list pages on the server: the table renders exactly the rows the endpoint
- * returns and derives nothing from the whole registry (no parent options, no
- * counts, no client-side overwrite detection — the upsert modal is a free-text
- * form), so the requested `page`/`pageSize` window is the complete view and
- * `pageInfo.totalItems` supplies the size of the registry.
+ * The list pages on the server and owns the whole category lifecycle: create,
+ * edit, enable/disable, reorder and soft delete. Reordering goes through the
+ * server-side move command because the registry order is global — the page only
+ * ever knows its own window, so the backend swaps a category with its
+ * neighbour and renumbers the whole registry.
  */
 export function PluginCategoriesPage() {
   const copy = usePluginsAdminCopy();
   const locale = usePluginsAdminLocale();
   const [records, setRecords] = useState<PluginCategoryRecord[]>([]);
   const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [upsertOpen, setUpsertOpen] = useState(false);
+  const [editor, setEditor] = useState<CategoryEditorState | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<PluginCategoryRecord | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
+  const [keyword, setKeyword] = useState('');
+  /** Debounced keyword; typing must not fire one list request per keystroke. */
+  const [appliedKeyword, setAppliedKeyword] = useState('');
   /** 1-based page requested from the category endpoint. */
   const [page, setPage] = useState(1);
   /** Rows requested per page; the bar offers the shared size options. */
@@ -1015,24 +1025,45 @@ export function PluginCategoriesPage() {
   /** Rows in the registry across every page (`pageInfo.totalItems`). */
   const [totalItems, setTotalItems] = useState(0);
 
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setAppliedKeyword(keyword);
+      setPage(1);
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [keyword]);
+
   const reload = useCallback(() => {
     setReloadToken((token) => token + 1);
+  }, []);
+
+  /** True when the search box narrows the list, so the empty state can say so. */
+  const filtersActive = appliedKeyword.trim().length > 0;
+
+  const clearFilters = useCallback(() => {
+    setKeyword('');
+    setAppliedKeyword('');
+    setPage(1);
   }, []);
 
   useEffect(() => {
     let active = true;
     setLoading(true);
-    listPluginCategories({ page, pageSize })
+    listPluginCategories({
+      page,
+      pageSize,
+      ...(appliedKeyword.trim().length > 0 ? { q: appliedKeyword } : {}),
+    })
       .then((categoryPage) => {
         if (!active) return;
         const total = pageInfoTotalItems(categoryPage.pageInfo);
         setRecords(categoryPage.items);
         setTotalItems(total);
         setError(null);
-        // An upsert that reshapes the registry or a larger page size can leave
-        // the current page past the end of the result set: fall back to the
-        // last populated page. The clamp targets a page the response already
-        // covers, so the follow-up load is in range and cannot loop.
+        // A deletion or a narrowed query can leave the current page past the
+        // end of the result set: fall back to the last populated page. The
+        // clamp targets a page the response already covers, so the follow-up
+        // load is in range and cannot loop.
         const lastPage = lastPageFor(total, pageSize);
         if (page > lastPage) {
           setPage(lastPage);
@@ -1048,7 +1079,7 @@ export function PluginCategoriesPage() {
     return () => {
       active = false;
     };
-  }, [reloadToken, page, pageSize]);
+  }, [reloadToken, page, pageSize, appliedKeyword]);
 
   /**
    * A different page size renumbers every row, so the list restarts at page 1.
@@ -1062,6 +1093,7 @@ export function PluginCategoriesPage() {
     async (action: () => Promise<unknown>, successNotice: string): Promise<boolean> => {
       setError(null);
       setNotice(null);
+      setSaving(true);
       try {
         await action();
         setNotice(successNotice);
@@ -1070,10 +1102,41 @@ export function PluginCategoriesPage() {
       } catch (cause: unknown) {
         setError(errorMessage(cause));
         return false;
+      } finally {
+        setSaving(false);
       }
     },
     [reload],
   );
+
+  const toggleLifecycle = (record: PluginCategoryRecord) => {
+    const nextStatus = record.lifecycleStatus === 'active' ? 'disabled' : 'active';
+    void runAction(
+      () => updatePluginCategory(record.categoryCode, { lifecycleStatus: nextStatus }),
+      copy.categories.notices.statusChanged(record.name, copy.labels.status[nextStatus]),
+    );
+  };
+
+  const moveCategory = (record: PluginCategoryRecord, direction: 'up' | 'down') => {
+    void runAction(
+      () => movePluginCategory(record.categoryCode, direction),
+      copy.categories.notices.moved(record.name),
+    );
+  };
+
+  const confirmDelete = () => {
+    if (!deleteTarget) return;
+    const target = deleteTarget;
+    void runAction(
+      () => deletePluginCategory(target.categoryCode),
+      copy.categories.notices.deleted(target.name),
+    ).then((succeeded) => {
+      if (succeeded) setDeleteTarget(null);
+    });
+  };
+
+  /** Rows before the current page; the move bounds are registry-wide. */
+  const pageOffset = (page - 1) * pageSize;
 
   return (
     <section className="embedded-fill-page">
@@ -1086,7 +1149,8 @@ export function PluginCategoriesPage() {
           <button
             type="button"
             className={PRIMARY_BUTTON_CLASS}
-            onClick={() => setUpsertOpen(true)}
+            disabled={saving}
+            onClick={() => setEditor({ mode: 'create' })}
           >
             {copy.categories.newCategory}
           </button>
@@ -1105,11 +1169,46 @@ export function PluginCategoriesPage() {
       ) : null}
 
       <div className="data-surface">
+        <div className="admin-list-toolbar">
+          <div className="admin-list-toolbar__filters">
+            <label className="admin-field admin-field--search">
+              <span className={LABEL_TEXT_CLASS}>{copy.categories.filterLabel}</span>
+              <input
+                className={INPUT_CLASS}
+                value={keyword}
+                onChange={(event) => setKeyword(event.target.value)}
+                placeholder={copy.categories.filterPlaceholder}
+              />
+            </label>
+          </div>
+          <div className="admin-list-toolbar__actions">
+            <button
+              type="button"
+              className={SECONDARY_BUTTON_CLASS}
+              onClick={reload}
+              disabled={loading || saving}
+            >
+              {copy.categories.refresh}
+            </button>
+          </div>
+        </div>
+
         <div className="table-frame">
           {records.length === 0 ? (
-            <p className="admin-list-state">
-              {loading ? copy.categories.loading : copy.categories.empty}
-            </p>
+            <div className="admin-list-state">
+              <span>
+                {loading
+                  ? copy.categories.loading
+                  : filtersActive
+                    ? copy.categories.emptyFiltered
+                    : copy.categories.empty}
+              </span>
+              {!loading && filtersActive ? (
+                <button type="button" className={SECONDARY_BUTTON_CLASS} onClick={clearFilters}>
+                  {copy.categories.clearFilters}
+                </button>
+              ) : null}
+            </div>
           ) : (
             <table className="admin-list-table">
               <thead>
@@ -1119,31 +1218,89 @@ export function PluginCategoriesPage() {
                   <th>{copy.categories.table.sortOrder}</th>
                   <th>{copy.categories.table.status}</th>
                   <th>{copy.categories.table.updated}</th>
+                  <th className="text-right">{copy.categories.table.actions}</th>
                 </tr>
               </thead>
               <tbody>
-                {records.map((record) => (
-                  <tr key={record.id}>
-                    <td>
-                      <span className="admin-list-table__primary">{record.name}</span>
-                      {record.description ? (
-                        <span className="admin-list-table__secondary">{record.description}</span>
-                      ) : null}
-                    </td>
-                    <td>
-                      <code className="font-mono text-xs">{record.categoryCode}</code>
-                    </td>
-                    <td>{record.sortOrder}</td>
-                    <td>
-                      <Badge tone={statusTone(record.lifecycleStatus)}>
-                        {copy.labels.status[record.lifecycleStatus]}
-                      </Badge>
-                    </td>
-                    <td className="text-xs" title={record.updatedAt}>
-                      {formatTimestamp(record.updatedAt, locale)}
-                    </td>
-                  </tr>
-                ))}
+                {records.map((record, index) => {
+                  const registryIndex = pageOffset + index;
+                  const isFirst = registryIndex === 0;
+                  const isLastRowOfPage = index === records.length - 1;
+                  const isLast = isLastRowOfPage && pageOffset + records.length >= totalItems;
+                  const isActive = record.lifecycleStatus === 'active';
+                  return (
+                    <tr key={record.id}>
+                      <td>
+                        <span className="admin-list-table__primary">{record.name}</span>
+                        {record.description ? (
+                          <span className="admin-list-table__secondary">{record.description}</span>
+                        ) : null}
+                      </td>
+                      <td>
+                        <code className="font-mono text-xs">{record.categoryCode}</code>
+                      </td>
+                      <td className="tabular-nums">{record.sortOrder}</td>
+                      <td>
+                        <Badge tone={statusTone(record.lifecycleStatus)}>
+                          {copy.labels.status[record.lifecycleStatus]}
+                        </Badge>
+                      </td>
+                      <td className="text-xs" title={record.updatedAt}>
+                        {formatTimestamp(record.updatedAt, locale)}
+                      </td>
+                      <td>
+                        <div className="flex flex-wrap justify-end gap-2">
+                          <button
+                            type="button"
+                            className={SECONDARY_BUTTON_CLASS}
+                            disabled={saving}
+                            onClick={() => setEditor({ mode: 'edit', record })}
+                          >
+                            {copy.categories.actions.edit}
+                          </button>
+                          <button
+                            type="button"
+                            className={SECONDARY_BUTTON_CLASS}
+                            disabled={saving}
+                            onClick={() => toggleLifecycle(record)}
+                          >
+                            {isActive
+                              ? copy.categories.actions.disable
+                              : copy.categories.actions.enable}
+                          </button>
+                          <button
+                            type="button"
+                            className={SECONDARY_BUTTON_CLASS}
+                            aria-label={copy.categories.actions.moveUp}
+                            title={copy.categories.actions.moveUp}
+                            disabled={saving || isFirst}
+                            onClick={() => moveCategory(record, 'up')}
+                          >
+                            ↑
+                          </button>
+                          <button
+                            type="button"
+                            className={SECONDARY_BUTTON_CLASS}
+                            aria-label={copy.categories.actions.moveDown}
+                            title={copy.categories.actions.moveDown}
+                            disabled={saving || isLast}
+                            onClick={() => moveCategory(record, 'down')}
+                          >
+                            ↓
+                          </button>
+                          <button
+                            type="button"
+                            className={DANGER_BUTTON_CLASS}
+                            disabled={saving}
+                            onClick={() => setDeleteTarget(record)}
+                          >
+                            {copy.categories.actions.delete}
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           )}
@@ -1156,60 +1313,137 @@ export function PluginCategoriesPage() {
             totalItems={totalItems}
             hasNextPage={page * pageSize < totalItems}
             copy={copy.pagination}
-            disabled={loading}
+            disabled={loading || saving}
             onPageChange={setPage}
             onPageSizeChange={changePageSize}
           />
         ) : null}
       </div>
 
-      {upsertOpen ? (
-        <UpsertCategoryModal
-          onClose={() => setUpsertOpen(false)}
-          onUpsert={async (body) => {
+      {editor?.mode === 'create' ? (
+        <CategoryEditorDrawer
+          mode="create"
+          onClose={() => setEditor(null)}
+          onSubmit={async (body) => {
             const succeeded = await runAction(
-              () => upsertPluginCategory(body),
-              copy.categories.notices.saved(body.name),
+              () => createPluginCategory(body),
+              copy.categories.notices.created(body.name),
             );
             if (succeeded) {
-              setUpsertOpen(false);
+              setEditor(null);
             }
           }}
         />
       ) : null}
+      {editor?.mode === 'edit' ? (
+        <CategoryEditorDrawer
+          mode="edit"
+          record={editor.record}
+          onClose={() => setEditor(null)}
+          onSubmit={async (body) => {
+            const succeeded = await runAction(
+              () => updatePluginCategory(editor.record.categoryCode, body),
+              copy.categories.notices.updated(editor.record.name),
+            );
+            if (succeeded) {
+              setEditor(null);
+            }
+          }}
+        />
+      ) : null}
+
+      <ConfirmModal
+        open={deleteTarget !== null}
+        title={copy.categories.actions.delete}
+        description={
+          deleteTarget ? copy.categories.confirmDelete(deleteTarget.name, deleteTarget.categoryCode) : ''
+        }
+        confirmLabel={copy.categories.actions.delete}
+        cancelLabel={copy.categoryForm.cancel}
+        busy={saving}
+        onConfirm={confirmDelete}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </section>
   );
 }
 
-type UpsertCategoryModalProps = {
-  onClose: () => void;
-  onUpsert: (body: Parameters<typeof upsertPluginCategory>[0]) => Promise<unknown>;
-};
+type CategoryEditorState =
+  | { mode: 'create' }
+  | { mode: 'edit'; record: PluginCategoryRecord };
 
-function UpsertCategoryModal({ onClose, onUpsert }: UpsertCategoryModalProps) {
+type CategoryEditorDrawerProps =
+  | {
+      mode: 'create';
+      onClose: () => void;
+      onSubmit: (body: CreatePluginCategoryCommand) => Promise<unknown>;
+    }
+  | {
+      mode: 'edit';
+      record: PluginCategoryRecord;
+      onClose: () => void;
+      onSubmit: (body: UpdatePluginCategoryCommand) => Promise<unknown>;
+    };
+
+const CATEGORY_CODE_PATTERN = /^[a-z0-9][a-z0-9_-]{1,127}$/;
+const INTEGER_PATTERN = /^-?\d+$/;
+
+/**
+ * Create/edit drawer for one taxonomy node.
+ *
+ * The category code is the registry identity: it is only editable while the
+ * node is being created, and every other field — including the registry
+ * position — is edited in place. Status changes live on the list row so the
+ * operator can enable or disable a category without opening the form.
+ */
+function CategoryEditorDrawer(props: CategoryEditorDrawerProps) {
   const copy = usePluginsAdminCopy();
-  const [categoryCode, setCategoryCode] = useState('');
-  const [name, setName] = useState('');
-  const [description, setDescription] = useState('');
-  const [sortOrder, setSortOrder] = useState('0');
+  const isEdit = props.mode === 'edit';
+  const record = isEdit ? props.record : null;
+  const formId = useId();
+  const [categoryCode, setCategoryCode] = useState(record?.categoryCode ?? '');
+  const [name, setName] = useState(record?.name ?? '');
+  const [description, setDescription] = useState(record?.description ?? '');
+  const [sortOrder, setSortOrder] = useState(record ? String(record.sortOrder) : '');
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const parsedSortOrder = Number.parseInt(sortOrder, 10);
-    if (Number.isNaN(parsedSortOrder)) {
-      setFormError(copy.errors.sortOrderInvalid);
+    const normalizedCode = trim(categoryCode);
+    if (!isEdit && !CATEGORY_CODE_PATTERN.test(normalizedCode)) {
+      setFormError(copy.errors.categoryCodeInvalid);
       return;
+    }
+    const normalizedSortOrder = trim(sortOrder);
+    let parsedSortOrder: number | undefined;
+    if (normalizedSortOrder.length > 0) {
+      if (!INTEGER_PATTERN.test(normalizedSortOrder)) {
+        setFormError(copy.errors.sortOrderInvalid);
+        return;
+      }
+      parsedSortOrder = Number.parseInt(normalizedSortOrder, 10);
+      if (!Number.isFinite(parsedSortOrder)) {
+        setFormError(copy.errors.sortOrderInvalid);
+        return;
+      }
     }
     setSubmitting(true);
     setFormError(null);
-    void onUpsert({
-      categoryCode: trim(categoryCode),
-      name: trim(name),
-      description: isBlank(description) ? undefined : trim(description),
-      sortOrder: parsedSortOrder,
-    })
+    const action = isEdit
+      ? props.onSubmit({
+          name: trim(name),
+          // An empty value clears the description; omitting the field keeps it.
+          description: trim(description),
+          ...(parsedSortOrder === undefined ? {} : { sortOrder: parsedSortOrder }),
+        })
+      : props.onSubmit({
+          categoryCode: normalizedCode,
+          name: trim(name),
+          ...(isBlank(description) ? {} : { description: trim(description) }),
+          ...(parsedSortOrder === undefined ? {} : { sortOrder: parsedSortOrder }),
+        });
+    void action
       .catch((cause: unknown) => {
         setFormError(errorMessage(cause));
       })
@@ -1219,64 +1453,91 @@ function UpsertCategoryModal({ onClose, onUpsert }: UpsertCategoryModalProps) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <form
-        className="w-full max-w-md rounded-lg bg-white p-5 shadow-xl dark:bg-zinc-900"
-        onSubmit={submit}
-      >
-        <h2 className="mb-4 text-base font-semibold text-slate-900 dark:text-zinc-100">{copy.categoryForm.title}</h2>
-        <div className="grid gap-3">
-          <label className="admin-field">
-            <span className={LABEL_TEXT_CLASS}>{copy.categoryForm.fields.categoryCode}</span>
+    <SurfaceDrawer
+      open
+      title={
+        isEdit && record
+          ? copy.categoryForm.editTitle(record.name)
+          : copy.categoryForm.createTitle
+      }
+      description={
+        isEdit && record
+          ? copy.categoryForm.editSubtitle(
+              record.categoryCode,
+              copy.labels.status[record.lifecycleStatus],
+            )
+          : copy.categoryForm.createSubtitle
+      }
+      onClose={() => {
+        if (!submitting) props.onClose();
+      }}
+      footer={
+        <div className="flex items-center justify-end gap-2">
+          <button
+            type="button"
+            className={SECONDARY_BUTTON_CLASS}
+            onClick={props.onClose}
+            disabled={submitting}
+          >
+            {copy.categoryForm.cancel}
+          </button>
+          <button type="submit" form={formId} className={PRIMARY_BUTTON_CLASS} disabled={submitting}>
+            {isEdit ? copy.categoryForm.save : copy.categoryForm.create}
+          </button>
+        </div>
+      }
+    >
+      <form id={formId} onSubmit={submit} className="grid gap-4">
+        {formError ? (
+          <p role="alert" className="text-sm text-red-400">
+            {formError}
+          </p>
+        ) : null}
+        {isEdit && record ? (
+          <Field label={copy.categoryForm.fields.categoryCode}>
+            <input className={INPUT_CLASS} value={record.categoryCode} readOnly />
+            <span className="text-xs">{copy.categoryForm.codeImmutable}</span>
+          </Field>
+        ) : (
+          <Field label={copy.categoryForm.fields.categoryCode}>
             <input
               className={INPUT_CLASS}
               value={categoryCode}
               onChange={(event) => setCategoryCode(event.target.value)}
               placeholder={copy.categoryForm.placeholders.categoryCode}
+              pattern="[a-z0-9][a-z0-9_-]{1,127}"
               required
             />
-          </label>
-          <label className="admin-field">
-            <span className={LABEL_TEXT_CLASS}>{copy.categoryForm.fields.name}</span>
-            <input
-              className={INPUT_CLASS}
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              required
-            />
-          </label>
-          <label className="admin-field">
-            <span className={LABEL_TEXT_CLASS}>{copy.categoryForm.fields.description}</span>
-            <textarea
-              className={INPUT_CLASS}
-              value={description}
-              onChange={(event) => setDescription(event.target.value)}
-              rows={2}
-            />
-          </label>
-          <label className="admin-field">
-            <span className={LABEL_TEXT_CLASS}>{copy.categoryForm.fields.sortOrder}</span>
-            <input
-              className={INPUT_CLASS}
-              value={sortOrder}
-              onChange={(event) => setSortOrder(event.target.value)}
-              inputMode="numeric"
-            />
-          </label>
-        </div>
-        {formError ? (
-          <p className="mt-3 text-sm text-red-600 dark:text-red-400">{formError}</p>
-        ) : null}
-        <div className="mt-4 flex justify-end gap-2">
-          <button type="button" className={SECONDARY_BUTTON_CLASS} onClick={onClose}>
-            {copy.categoryForm.cancel}
-          </button>
-          <button type="submit" className={PRIMARY_BUTTON_CLASS} disabled={submitting}>
-            {copy.categoryForm.save}
-          </button>
-        </div>
+          </Field>
+        )}
+        <Field label={copy.categoryForm.fields.name}>
+          <input
+            className={INPUT_CLASS}
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            required
+          />
+        </Field>
+        <Field label={copy.categoryForm.fields.description}>
+          <textarea
+            className={`${INPUT_CLASS} min-h-20`}
+            value={description}
+            onChange={(event) => setDescription(event.target.value)}
+            rows={3}
+          />
+        </Field>
+        <Field label={copy.categoryForm.fields.sortOrder}>
+          <input
+            className={INPUT_CLASS}
+            value={sortOrder}
+            onChange={(event) => setSortOrder(event.target.value)}
+            placeholder={copy.categoryForm.placeholders.sortOrder}
+            inputMode="numeric"
+          />
+          <span className="text-xs">{copy.categoryForm.sortOrderHint}</span>
+        </Field>
       </form>
-    </div>
+    </SurfaceDrawer>
   );
 }
 

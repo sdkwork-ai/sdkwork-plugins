@@ -31,6 +31,12 @@ const HTTP_ROUTES: &[HttpRoute] = &[
         PERM_MARKETPLACE_READ,
     ),
     plugins_route(
+        HttpMethod::Get,
+        "/app/v3/api/featured_shelves",
+        "plugins.listFeaturedShelves",
+        PERM_MARKETPLACE_READ,
+    ),
+    plugins_route(
         HttpMethod::Put,
         "/app/v3/api/plugin_installations/{hostId}",
         "plugins.syncInstallation",

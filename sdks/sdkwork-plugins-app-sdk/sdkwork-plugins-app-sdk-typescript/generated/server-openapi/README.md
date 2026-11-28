@@ -28,12 +28,9 @@ client.setAccessToken('your-access-token');
 
 // Use the SDK
 const params = {
-  page: 1,
-  page_size: 2,
-  cursor: 'cursor',
-  q: 'q',
+  scope: 'plugin',
 };
-const result = await client.plugins.listCategories(params);
+const result = await client.plugins.listFeaturedShelves(params);
 ```
 
 ## Authentication
@@ -67,14 +64,11 @@ const client = new SdkworkAppClient({
 ### plugins
 
 ```typescript
-// Plugins plugins.listCategories
+// Plugins plugins.listFeaturedShelves
 const params = {
-  page: 1,
-  page_size: 2,
-  cursor: 'cursor',
-  q: 'q',
+  scope: 'plugin',
 };
-const result = await client.plugins.listCategories(params);
+const result = await client.plugins.listFeaturedShelves(params);
 ```
 
 ## Error Handling
@@ -84,12 +78,9 @@ import { SdkworkAppClient, NetworkError, TimeoutError, AuthenticationError } fro
 
 try {
   const params = {
-    page: 1,
-    page_size: 2,
-    cursor: 'cursor',
-    q: 'q',
+    scope: 'plugin',
   };
-  const result = await client.plugins.listCategories(params);
+  const result = await client.plugins.listFeaturedShelves(params);
 } catch (error) {
   if (error instanceof AuthenticationError) {
     console.error('Authentication failed:', error.message);

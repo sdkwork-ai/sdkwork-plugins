@@ -29,7 +29,9 @@ use sdkwork_intelligence_plugins_service::{PluginsRepository, PluginsService};
 use sdkwork_web_core::{HttpRouteManifest, WebRequestContext};
 use sqlx::PgPool;
 
-pub use handlers::{list_categories, list_plugins, retrieve_plugin, sync_installation};
+pub use handlers::{
+    list_categories, list_featured_shelves, list_plugins, retrieve_plugin, sync_installation,
+};
 pub use health::DbReadinessCheck;
 pub use http_route_manifest::app_route_manifest;
 pub use http_support::{resolve_tenant_id, TENANT_HEADER};
@@ -57,6 +59,7 @@ where
         .route(paths::PLUGINS_LIST, get(list_plugins_handler))
         .route(paths::PLUGIN_RETRIEVE, get(retrieve_plugin_handler))
         .route(paths::CATEGORIES_LIST, get(list_categories_handler))
+        .route(paths::FEATURED_SHELVES, get(featured_shelves_handler))
         .route(paths::INSTALLATION_SYNC, put(sync_installation_handler))
 }
 
@@ -179,6 +182,40 @@ where
                 )
                 .await?,
             )
+        }
+        .await,
+    )
+}
+
+/// Query of the featured-shelves route: which catalog's curation to return.
+#[derive(Debug, Default, serde::Deserialize)]
+struct FeaturedScopeQuery {
+    /// A curated catalog scope; the plugins catalog is the default.
+    scope: Option<String>,
+}
+
+/// The curated catalog a featured request asks for: the plugins catalog unless
+/// the caller names another scope.
+fn featured_scope(query: &FeaturedScopeQuery) -> &str {
+    query.scope.as_deref().unwrap_or("plugin")
+}
+
+async fn featured_shelves_handler<R>(
+    ctx: WebRequestContext,
+    State(state): State<AppState<R>>,
+    context: Option<Extension<PluginsAppRequestContext>>,
+    Query(query): Query<FeaturedScopeQuery>,
+) -> Response
+where
+    R: PluginsRepository + Send + Sync,
+{
+    response::finish_api_json(
+        &ctx,
+        async {
+            let tenant_id =
+                resolve_request_tenant_id(&ctx, context.as_ref(), state.default_tenant_id);
+            let scope = featured_scope(&query);
+            ok_json(handlers::list_featured_shelves(state.service.as_ref(), tenant_id, scope).await?)
         }
         .await,
     )
@@ -330,4 +367,18 @@ where
     R: PluginsRepository + Clone + Send + Sync + 'static,
 {
     build_router_with_web_framework_from_env(service, default_tenant_id, pool).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn featured_shelves_default_to_the_plugins_catalog() {
+        assert_eq!(featured_scope(&FeaturedScopeQuery::default()), "plugin");
+        assert_eq!(
+            featured_scope(&FeaturedScopeQuery { scope: Some("skill".to_string()) }),
+            "skill"
+        );
+    }
 }

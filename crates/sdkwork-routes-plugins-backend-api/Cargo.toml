@@ -14,6 +14,7 @@ name = "sdkwork_routes_plugins_backend_api"
 path = "src/lib.rs"
 
 [dependencies]
+sdkwork-featured-contract = { workspace = true }
 axum = { workspace = true }
 sdkwork-iam-web-adapter = { workspace = true }
 sdkwork-intelligence-plugins-service = { workspace = true }

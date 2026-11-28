@@ -24,6 +24,10 @@ const CATALOG_COMPLETENESS_MIGRATION: &str =
     include_str!("../../../database/migrations/postgres/0005_plugin_catalog_completeness.up.sql");
 const INSTALLATION_MIGRATION: &str =
     include_str!("../../../database/migrations/postgres/0006_plugin_installation_sync.up.sql");
+const FEATURED_MIGRATION: &str =
+    include_str!("../../../database/migrations/postgres/0008_featured_curation.up.sql");
+const FEATURED_SEED: &str =
+    include_str!("../../../database/seeds/common/004_featured_shelves.sql");
 
 /// The dsh-market payload and the locale display sets are tens of megabytes,
 /// so the catalog test reads them from the repository at run time instead of
@@ -1267,5 +1271,99 @@ async fn persists_installation_snapshots_and_reuses_the_record_id() {
     .execute(&admin)
     .await
     .expect("drop installation test schema");
+    admin.close().await;
+}
+
+/// Curation is read by scope: a collection keeps its members in curation order,
+/// a single placement keeps one, and the opt-out flag that excludes a member from
+/// a one-click install survives the round trip.
+#[tokio::test]
+async fn lists_curated_shelves_by_scope() {
+    let url = match std::env::var("SDKWORK_PLUGINS_POSTGRES_URL") {
+        Ok(value) if !value.trim().is_empty() => value,
+        _ => return,
+    };
+    let admin = connect(&url).await;
+    let schema = format!(
+        "plugins_featured_shelves_{}_{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .expect("time")
+            .as_nanos()
+    );
+    create_schema(&admin, &schema).await;
+    let pool = connect(&url).await;
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "SET search_path TO \"{schema}\""
+    )))
+    .execute(&pool)
+    .await
+    .expect("set featured test search path");
+    sqlx::raw_sql(BASELINE)
+        .execute(&pool)
+        .await
+        .expect("apply plugin baseline");
+    sqlx::raw_sql(SEED)
+        .execute(&pool)
+        .await
+        .expect("seed plugin categories");
+    sqlx::raw_sql(FEATURED_MIGRATION)
+        .execute(&pool)
+        .await
+        .expect("apply the featured curation migration");
+    sqlx::raw_sql(PLUGIN_SEED)
+        .execute(&pool)
+        .await
+        .expect("seed plugin catalog");
+    sqlx::raw_sql(FEATURED_SEED)
+        .execute(&pool)
+        .await
+        .expect("seed featured shelves");
+
+    let generator = Arc::new(SnowflakeIdGenerator::new(734).expect("create generator"));
+    let service = PluginsService::new(SqlxPluginsRepository::new(pool.clone(), generator));
+
+    let shelves = service
+        .list_featured_shelves(100001, "plugin")
+        .await
+        .expect("list plugin shelves");
+    assert_eq!(shelves.len(), 2, "the seed places two plugin shelves");
+
+    let collection = &shelves[0];
+    assert_eq!(collection.shelf_code, "editor-picks");
+    assert_eq!(collection.kind, "collection");
+    assert_eq!(collection.scope, "plugin");
+    assert_eq!(collection.title, "编辑器精选");
+    assert_eq!(
+        collection.items.iter().map(|item| item.item_key.as_str()).collect::<Vec<_>>(),
+        vec!["code-reviewer", "document-parser", "sql-console"],
+        "members keep curation order"
+    );
+    assert!(collection.items.iter().all(|item| item.install_with_collection));
+
+    let single = &shelves[1];
+    assert_eq!(single.shelf_code, "web-search");
+    assert_eq!(single.kind, "item");
+    assert_eq!(single.items.len(), 1);
+    assert_eq!(single.items[0].item_key, "web-search");
+
+    // A scope with no curation answers nothing rather than borrowing another's.
+    let skills = service
+        .list_featured_shelves(100001, "skill")
+        .await
+        .expect("list skill shelves");
+    assert!(skills.is_empty());
+
+    // An unknown scope is a caller mistake, not an empty shelf.
+    assert!(service.list_featured_shelves(100001, "widget").await.is_err());
+
+    pool.close().await;
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "DROP SCHEMA \"{schema}\" CASCADE"
+    )))
+    .execute(&admin)
+    .await
+    .expect("drop featured test schema");
     admin.close().await;
 }

@@ -1,12 +1,17 @@
 import {
   SdkworkBackendClient,
+  type CreatePluginCategoryCommand,
   type CreatePluginCommand,
+  type FeaturedShelfRecord,
+  type MovePluginCategoryCommand,
   type PluginCategoryRecord,
   type PluginRecord,
+  type UpdatePluginCategoryCommand,
   type UpdatePluginCommand,
-  type UpsertPluginCategoryCommand,
+  type UpsertFeaturedShelfCommand,
 } from '@sdkwork/plugins-backend-sdk';
 import type { SdkworkDriveAppClient } from '@sdkwork/drive-app-sdk';
+import type { SdkworkPluginsAppClient as SdkworkCatalogSdkClient } from '@sdkwork/plugins-app-sdk';
 
 import { resolvePluginsAdminCopy } from './copy/pluginsAdminCopy.ts';
 
@@ -29,11 +34,15 @@ export type PluginsAdminCategoryPage = Awaited<
 >;
 
 export type {
+  CreatePluginCategoryCommand,
   CreatePluginCommand,
+  FeaturedShelfRecord,
+  MovePluginCategoryCommand,
   PluginCategoryRecord,
   PluginRecord,
+  UpdatePluginCategoryCommand,
   UpdatePluginCommand,
-  UpsertPluginCategoryCommand,
+  UpsertFeaturedShelfCommand,
 };
 
 /**
@@ -47,6 +56,12 @@ export interface PluginsAdminRuntime {
   getBackendSdkClient: () => SdkworkBackendClient;
   /** Drive client used by the three-mode artifact source editor. */
   getDriveSdkClient: () => SdkworkDriveAppClient;
+  /**
+   * Catalog client, used to read the curated shelves the catalog serves. Writes
+   * stay on the backend client; a host that does not bind this port simply
+   * cannot list shelves.
+   */
+  getCatalogSdkClient?: () => SdkworkCatalogSdkClient;
   /**
    * Optional target space for uploaded plugin archives. When omitted, the
    * upload service uses the first active space visible to the operator.
@@ -85,10 +100,112 @@ export async function listPluginCategories(
   return getPluginsAdminBackendSdkClient().pluginsAdmin.listCategories(params);
 }
 
-export async function upsertPluginCategory(
-  body: UpsertPluginCategoryCommand,
+export async function createPluginCategory(
+  body: CreatePluginCategoryCommand,
 ): Promise<PluginCategoryRecord> {
-  return getPluginsAdminBackendSdkClient().pluginsAdmin.upsertCategory(body);
+  return getPluginsAdminBackendSdkClient().pluginsAdmin.createCategory(body);
+}
+
+export async function updatePluginCategory(
+  categoryCode: string,
+  body: UpdatePluginCategoryCommand,
+): Promise<PluginCategoryRecord> {
+  return getPluginsAdminBackendSdkClient().pluginsAdmin.updateCategory(categoryCode, body);
+}
+
+export async function deletePluginCategory(categoryCode: string): Promise<void> {
+  await getPluginsAdminBackendSdkClient().pluginsAdmin.deleteCategory(categoryCode);
+}
+
+/** One curated shelf as the catalog serves it. */
+export interface PluginsAdminFeaturedShelf {
+  shelfCode: string;
+  scope: 'plugin' | 'skill' | 'mcp' | 'expert';
+  kind: 'item' | 'collection';
+  title: string;
+  description?: string;
+  artworkUrl?: string;
+  sortOrder: number;
+  items: {
+    itemKey: string;
+    sortOrder: number;
+    installWithCollection: boolean;
+    displayName?: string;
+    displayDescription?: string;
+  }[];
+}
+
+/**
+ * The curated shelves of one scope.
+ *
+ * Curation is read from the catalog, which is what a visitor sees, so the admin
+ * list and the cover page can never disagree. A host that has not bound a
+ * catalog client answers an empty list instead of failing the page.
+ */
+export async function listFeaturedShelves(
+  scope: 'plugin' | 'skill' | 'mcp' | 'expert' = 'plugin',
+): Promise<PluginsAdminFeaturedShelf[]> {
+  const client = runtime?.getCatalogSdkClient?.();
+  if (client === undefined) return [];
+  const page = await client.plugins.listFeaturedShelves({ scope });
+  return (page.items ?? []).map(shelf => ({
+    shelfCode: shelf.shelfCode,
+    scope: shelf.scope,
+    kind: shelf.kind === 'collection' ? 'collection' : 'item',
+    title: shelf.title,
+    ...(shelf.description == null ? {} : { description: shelf.description }),
+    ...(shelf.artworkUrl == null ? {} : { artworkUrl: shelf.artworkUrl }),
+    sortOrder: shelf.sortOrder,
+    items: shelf.items.map(item => ({
+      itemKey: item.itemKey,
+      sortOrder: item.sortOrder,
+      installWithCollection: item.installWithCollection,
+      ...(item.displayName == null ? {} : { displayName: item.displayName }),
+      ...(item.displayDescription == null ? {} : { displayDescription: item.displayDescription }),
+    })),
+  }));
+}
+
+/**
+ * Place or replace one curated shelf.
+ *
+ * The request carries the shelf's whole member set, so the call is idempotent:
+ * a member no longer listed is removed by the same request that edits the rest.
+ */
+export async function upsertFeaturedShelf(
+  scope: 'plugin' | 'skill' | 'mcp' | 'expert',
+  shelfCode: string,
+  body: UpsertFeaturedShelfCommand,
+): Promise<FeaturedShelfRecord> {
+  const stored = await getPluginsAdminBackendSdkClient()
+    .pluginsAdmin.featuredShelves.upsert(scope, shelfCode, body);
+  if (stored?.item === undefined) {
+    throw new Error(`featured shelf ${scope}/${shelfCode} came back empty`);
+  }
+  return stored.item;
+}
+
+/** Remove one curated shelf and its members. */
+export async function deleteFeaturedShelf(
+  scope: 'plugin' | 'skill' | 'mcp' | 'expert',
+  shelfCode: string,
+): Promise<void> {
+  await getPluginsAdminBackendSdkClient()
+    .pluginsAdmin.featuredShelves.delete(scope, shelfCode);
+}
+
+/**
+ * Moves one category one position up or down in the registry order.
+ *
+ * The move is a server-side command: the page only knows its own window, so
+ * the backend owns the neighbour lookup and the registry renumbering.
+ */
+export async function movePluginCategory(
+  categoryCode: string,
+  direction: 'up' | 'down',
+): Promise<void> {
+  const body: MovePluginCategoryCommand = { direction };
+  await getPluginsAdminBackendSdkClient().pluginsAdmin.moveCategory(categoryCode, body);
 }
 
 export async function listPlugins(

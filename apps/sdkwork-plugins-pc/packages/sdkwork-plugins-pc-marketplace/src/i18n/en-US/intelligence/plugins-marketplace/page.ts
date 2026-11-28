@@ -57,4 +57,11 @@ export const marketplaceMessages = {
   previousImage: 'Previous image',
   nextImage: 'Next image',
   imageCounter: (current: number, total: number) => `${current} / ${total}`,
+  featuredInstall: 'Install',
+  featuredInstalling: 'Installing…',
+  featuredInstalled: 'Installed',
+  featuredInstallAll: 'Install all',
+  featuredInstallingAll: 'Installing…',
+  featuredItemCount: (count: number) => `${count} plugins`,
+  featuredOpenCollection: (title: string) => `Open the ${title} list`,
 } as const;
