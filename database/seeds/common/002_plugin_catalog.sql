@@ -33,7 +33,8 @@ INSERT INTO ai_plugin (
     manifest_json,
     install_status,
     lifecycle_status,
-    tags_json
+    tags_json,
+    role_restricted
 )
 VALUES
     (
@@ -59,7 +60,8 @@ VALUES
         '{"authorName":"SDKWork","capabilities":["改动审查","风险清单","修复建议"],"apiSchemaType":"OpenAPI","version":"1.2.0","rating":4.7,"downloadsCount":3200}'::jsonb,
         'available',
         1,
-        '["code","review","quality"]'::jsonb
+        '["code","review","quality"]'::jsonb,
+        FALSE
     ),
     (
         9310000000002,
@@ -84,7 +86,8 @@ VALUES
         '{"authorName":"SDKWork","capabilities":["实时检索","来源引用","新闻聚合"],"apiSchemaType":"OpenAPI","version":"1.4.1","rating":4.6,"downloadsCount":5200}'::jsonb,
         'available',
         1,
-        '["search","retrieval","news"]'::jsonb
+        '["search","retrieval","news"]'::jsonb,
+        FALSE
     ),
     (
         9310000000003,
@@ -109,7 +112,8 @@ VALUES
         '{"authorName":"SDKWork","capabilities":["PDF 解析","Office 解析","结构化提取"],"apiSchemaType":"OpenAPI","version":"2.0.1","rating":4.6,"downloadsCount":4300}'::jsonb,
         'available',
         1,
-        '["document","pdf","office"]'::jsonb
+        '["document","pdf","office"]'::jsonb,
+        FALSE
     ),
     (
         9310000000004,
@@ -134,7 +138,8 @@ VALUES
         '{"authorName":"SDKWork","capabilities":["SQL 查询","结果导出","只读校验"],"apiSchemaType":"OpenAPI","version":"1.3.0","rating":4.5,"downloadsCount":3100}'::jsonb,
         'available',
         1,
-        '["database","sql","export"]'::jsonb
+        '["database","sql","export"]'::jsonb,
+        FALSE
     ),
     (
         9310000000005,
@@ -159,7 +164,8 @@ VALUES
         '{"authorName":"SDKWork","capabilities":["OCR 识别","表格还原","多语言"],"apiSchemaType":"OpenAPI","version":"1.1.3","rating":4.4,"downloadsCount":2800}'::jsonb,
         'available',
         1,
-        '["image","ocr","vision"]'::jsonb
+        '["image","ocr","vision"]'::jsonb,
+        FALSE
     ),
     (
         9310000000006,
@@ -184,7 +190,8 @@ VALUES
         '{"authorName":"SDKWork","capabilities":["支付收款","订阅管理","退款处理"],"apiSchemaType":"OpenAPI","version":"1.0.8","rating":4.6,"downloadsCount":1900}'::jsonb,
         'available',
         1,
-        '["payment","billing","commerce"]'::jsonb
+        '["payment","billing","commerce"]'::jsonb,
+        FALSE
     ),
     (
         9310000000007,
@@ -210,7 +217,7 @@ VALUES
         'available',
         1,
         '["release","changelog","git"]'::jsonb,
-        '["org_operations"]'::jsonb
+        TRUE
     ),
     (
         9310000000008,
@@ -236,9 +243,35 @@ VALUES
         'available',
         1,
         '["legal","contract","audit"]'::jsonb,
-        '["org_admin","org_auditor"]'::jsonb
+        TRUE
     )
 ON CONFLICT (tenant_id, plugin_key) DO NOTHING;
+
+-- Role scope used to live in `ai_plugin.allowed_role_codes_json`; migration
+-- `0009_role_visibility_policy` normalized it into `plugin_visibility_grant`
+-- and dropped the column. The two restricted entries above therefore seed
+-- their grants here instead of as a trailing array on the VALUES row. Rows that
+-- already exist (ON CONFLICT DO NOTHING) still get their grants, so a catalog
+-- seeded before this split converges on re-seed. The tenant switch in
+-- `plugin_visibility_policy` stays off, so a fresh deployment shows the whole
+-- catalog while the admin role scope remains observable.
+INSERT INTO plugin_visibility_grant (tenant_id, resource_id, role_code)
+SELECT plugin.tenant_id, plugin.id, grant_row.role_code
+FROM (VALUES
+    ('release-notes', 'org_operations'),
+    ('contract-audit', 'org_admin'),
+    ('contract-audit', 'org_auditor')
+) AS grant_row(plugin_key, role_code)
+JOIN ai_plugin AS plugin
+  ON plugin.tenant_id = 100001
+ AND plugin.plugin_key = grant_row.plugin_key
+ON CONFLICT (tenant_id, resource_id, role_code) DO NOTHING;
+
+UPDATE ai_plugin AS plugin
+SET role_restricted = TRUE
+WHERE plugin.tenant_id = 100001
+  AND plugin.plugin_key IN ('release-notes', 'contract-audit')
+  AND plugin.role_restricted = FALSE;
 
 -- Deployments seeded before featured placement covered four entries gain the
 -- extra placements. Only a row nobody curated moves: a featured row, or one
