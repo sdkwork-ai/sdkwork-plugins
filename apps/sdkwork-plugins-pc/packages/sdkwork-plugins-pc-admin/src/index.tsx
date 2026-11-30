@@ -34,6 +34,7 @@ import { ArtifactSourceField } from './components/ArtifactSourceField.tsx';
 import { CategorySelect } from './components/CategorySelect.tsx';
 import { RoleMultiSelect } from './components/RoleMultiSelect.tsx';
 import { SurfaceDrawer, ConfirmModal } from './components/SurfaceOverlay.tsx';
+import { PluginsFeaturedPage } from './pages/PluginsFeaturedPage.tsx';
 
 const IMPLEMENTATION_OPTIONS = [
   'sdkwork-native',
@@ -51,9 +52,13 @@ const VISIBILITY_OPTIONS = ['private', 'organization', 'tenant', 'public'] as co
 const INSTALL_STATUS_OPTIONS = ['available', 'installed', 'disabled'] as const;
 const LIFECYCLE_TARGETS = ['draft', 'active', 'disabled', 'archived'] as const;
 
+/** Views offered by the plugin management page itself. */
+const PLUGINS_PAGE_SECTIONS = ['catalog', 'featured'] as const;
+
 type ImplementationOption = (typeof IMPLEMENTATION_OPTIONS)[number];
 type VisibilityOption = (typeof VISIBILITY_OPTIONS)[number];
 type LifecycleTarget = (typeof LIFECYCLE_TARGETS)[number];
+type PluginsPageSection = (typeof PLUGINS_PAGE_SECTIONS)[number];
 
 type TransitionLabelKey = 'activate' | 'disable' | 'archive';
 
@@ -261,6 +266,8 @@ export interface PluginsPageProps {
    * scope the host cannot name would silently empty the table.
    */
   roleCodes?: readonly string[];
+  /** Tenant IAM role catalog; the picker falls back to the built-in set. */
+  assignableRoles?: readonly { code: string; label: string }[];
 }
 
 type RoleScope = 'all' | 'mine';
@@ -300,9 +307,18 @@ function activeCategoryOptions(
   return options;
 }
 
-export function PluginsPage({ roleCodes = [] }: PluginsPageProps = {}) {
+export function PluginsPage({
+  roleCodes = [],
+  assignableRoles,
+}: PluginsPageProps = {}) {
   const copy = usePluginsAdminCopy();
   const locale = usePluginsAdminLocale();
+  /**
+   * Which view the page shows. The catalog stays the default; the featured
+   * view is embedded here so curation is reachable from the management page
+   * itself, while the standalone featured route keeps its own entry point.
+   */
+  const [section, setSection] = useState<PluginsPageSection>('catalog');
   const [records, setRecords] = useState<PluginRecord[]>([]);
   const [categories, setCategories] = useState<PluginCategoryRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -491,8 +507,51 @@ export function PluginsPage({ roleCodes = [] }: PluginsPageProps = {}) {
     [runAction, copy],
   );
 
+  /**
+   * Page-level view switch.
+   *
+   * It is a segmented switch rather than a routed tab: the standalone featured
+   * route still exists, and this control only swaps the content of the
+   * management page without touching the catalog state above.
+   */
+  const sectionSwitch = (
+    <div className="flex flex-wrap items-center gap-3">
+      <div
+        className="admin-segmented"
+        role="group"
+        aria-label={copy.plugins.sections.label}
+      >
+        {PLUGINS_PAGE_SECTIONS.map((option) => (
+          <button
+            key={option}
+            type="button"
+            className="admin-segmented__item"
+            aria-pressed={section === option}
+            onClick={() => setSection(option)}
+          >
+            {option === 'catalog'
+              ? copy.plugins.sections.catalog
+              : copy.plugins.sections.featured}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+
+  if (section === 'featured') {
+    return (
+      <section className="embedded-fill-page">
+        {sectionSwitch}
+        <div className="flex min-h-0 flex-1 flex-col">
+          <PluginsFeaturedPage assignableRoles={assignableRoles} />
+        </div>
+      </section>
+    );
+  }
+
   return (
     <section className="embedded-fill-page">
+      {sectionSwitch}
       <header className="admin-page-header">
         <div>
           <h1 className="admin-page-header__title">{copy.plugins.title}</h1>
@@ -758,6 +817,7 @@ export function PluginsPage({ roleCodes = [] }: PluginsPageProps = {}) {
         <PluginEditorDrawer
           mode="create"
           categories={categories}
+          assignableRoles={assignableRoles}
           onClose={() => setCreateOpen(false)}
           onSubmit={async (body) => {
             const succeeded = await runAction(
@@ -775,6 +835,7 @@ export function PluginsPage({ roleCodes = [] }: PluginsPageProps = {}) {
           mode="edit"
           record={editTarget}
           categories={categories}
+          assignableRoles={assignableRoles}
           onClose={() => setEditTarget(null)}
           onSubmit={async (body) => {
             const succeeded = await runAction(
@@ -791,7 +852,7 @@ export function PluginsPage({ roleCodes = [] }: PluginsPageProps = {}) {
   );
 }
 
-type PluginEditorDrawerProps =
+type PluginEditorDrawerProps = (
   | {
       mode: 'create';
       categories: PluginCategoryRecord[];
@@ -804,7 +865,11 @@ type PluginEditorDrawerProps =
       categories: PluginCategoryRecord[];
       onClose: () => void;
       onSubmit: (body: Parameters<typeof updatePlugin>[1]) => Promise<unknown>;
-    };
+    }
+) & {
+  /** Tenant IAM role catalog supplied by the host. */
+  assignableRoles?: readonly { code: string; label: string }[];
+};
 
 /**
  * Create/edit drawer shared by both plugin mutations.
@@ -1049,6 +1114,7 @@ function PluginEditorDrawer(props: PluginEditorDrawerProps) {
         <RoleMultiSelect
           value={allowedRoleCodes}
           onChange={setAllowedRoleCodes}
+          roles={props.assignableRoles}
           disabled={submitting}
         />
         <ArtifactSourceField
@@ -1623,3 +1689,7 @@ export {
   usePluginsAdminLocale,
   type PluginsAdminCopy,
 } from './copy/pluginsAdminCopy.ts';
+
+export { PluginsFeaturedPage };
+
+export type { PluginsFeaturedPageProps } from './pages/PluginsFeaturedPage.tsx';

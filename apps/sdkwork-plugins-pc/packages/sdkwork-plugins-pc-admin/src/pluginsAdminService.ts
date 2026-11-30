@@ -140,6 +140,23 @@ export interface PluginsAdminFeaturedShelf {
   description?: string;
   artworkUrl?: string;
   sortOrder: number;
+  /**
+   * Visibility the shelf is stored with.
+   *
+   * The shared shelf record has no visibility field yet, so a catalog read
+   * cannot report it and this is the platform default (`public`). A host that
+   * starts serving the field gets the stored value without a page change.
+   */
+  visibility: 'private' | 'organization' | 'tenant' | 'public';
+  /** Allowed role codes; an empty list means every role. */
+  allowedRoleCodes: string[];
+  /**
+   * Whether the catalog read carried the shelf's visibility and role grants.
+   *
+   * When false, `visibility` and `allowedRoleCodes` are defaults: the admin page
+   * says so instead of presenting them as stored curation.
+   */
+  accessReported: boolean;
   items: {
     itemKey: string;
     sortOrder: number;
@@ -162,22 +179,39 @@ export async function listFeaturedShelves(
   const client = runtime?.getCatalogSdkClient?.();
   if (client === undefined) return [];
   const page = await client.plugins.listFeaturedShelves({ scope });
-  return (page.items ?? []).map(shelf => ({
-    shelfCode: shelf.shelfCode,
-    scope: shelf.scope,
-    kind: shelf.kind === 'collection' ? 'collection' : 'item',
-    title: shelf.title,
-    ...(shelf.description == null ? {} : { description: shelf.description }),
-    ...(shelf.artworkUrl == null ? {} : { artworkUrl: shelf.artworkUrl }),
-    sortOrder: shelf.sortOrder,
-    items: shelf.items.map(item => ({
-      itemKey: item.itemKey,
-      sortOrder: item.sortOrder,
-      installWithCollection: item.installWithCollection,
-      ...(item.displayName == null ? {} : { displayName: item.displayName }),
-      ...(item.displayDescription == null ? {} : { displayDescription: item.displayDescription }),
-    })),
-  }));
+  return (page.items ?? []).map(shelf => {
+    // The generated catalog record does not type the two access fields, but a
+    // backend may already send them. Read them through a guarded widening so
+    // the page shows stored curation the moment the record publishes it.
+    const stored = shelf as typeof shelf & {
+      visibility?: unknown;
+      allowedRoleCodes?: unknown;
+    };
+    const visibility = isFeaturedVisibility(stored.visibility) ? stored.visibility : 'public';
+    const allowedRoleCodes = isStringArray(stored.allowedRoleCodes)
+      ? [...stored.allowedRoleCodes]
+      : [];
+    return {
+      shelfCode: shelf.shelfCode,
+      scope: shelf.scope,
+      kind: shelf.kind === 'collection' ? 'collection' : 'item',
+      title: shelf.title,
+      ...(shelf.description == null ? {} : { description: shelf.description }),
+      ...(shelf.artworkUrl == null ? {} : { artworkUrl: shelf.artworkUrl }),
+      sortOrder: shelf.sortOrder,
+      visibility,
+      allowedRoleCodes,
+      accessReported:
+        isFeaturedVisibility(stored.visibility) && isStringArray(stored.allowedRoleCodes),
+      items: shelf.items.map(item => ({
+        itemKey: item.itemKey,
+        sortOrder: item.sortOrder,
+        installWithCollection: item.installWithCollection,
+        ...(item.displayName == null ? {} : { displayName: item.displayName }),
+        ...(item.displayDescription == null ? {} : { displayDescription: item.displayDescription }),
+      })),
+    };
+  });
 }
 
 /**
@@ -241,4 +275,19 @@ export async function updatePlugin(
 
 export async function deletePlugin(pluginKey: string): Promise<void> {
   return getPluginsAdminBackendSdkClient().pluginsAdmin.deletePlugin(pluginKey);
+}
+
+function isFeaturedVisibility(
+  value: unknown,
+): value is 'private' | 'organization' | 'tenant' | 'public' {
+  return (
+    value === 'private' ||
+    value === 'organization' ||
+    value === 'tenant' ||
+    value === 'public'
+  );
+}
+
+function isStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((item: unknown) => typeof item === 'string');
 }

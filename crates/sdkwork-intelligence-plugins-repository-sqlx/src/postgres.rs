@@ -51,7 +51,7 @@ macro_rules! plugin_columns {
          category_id, category_code, version_label, provider, implementation_type, visibility, \
          manifest_json, source_json, marketplace_metadata_json, install_status, lifecycle_status, tags_json, \
          COALESCE((\
-             SELECT jsonb_agg(vg.role_code ORDER BY vg.role_code)::text \
+             SELECT jsonb_agg(vg.role_code ORDER BY vg.role_code) \
              FROM plugin_visibility_grant vg \
              WHERE vg.tenant_id = ai_plugin.tenant_id AND vg.resource_id = ai_plugin.id\
          ), '[]') AS allowed_role_codes_json, \

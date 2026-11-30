@@ -26,6 +26,8 @@ const INSTALLATION_MIGRATION: &str =
     include_str!("../../../database/migrations/postgres/0006_plugin_installation_sync.up.sql");
 const FEATURED_MIGRATION: &str =
     include_str!("../../../database/migrations/postgres/0008_featured_curation.up.sql");
+const VISIBILITY_MIGRATION: &str =
+    include_str!("../../../database/migrations/postgres/0009_role_visibility_policy.up.sql");
 const FEATURED_SEED: &str =
     include_str!("../../../database/seeds/common/004_featured_shelves.sql");
 
@@ -549,6 +551,7 @@ async fn round_trips_plugin_artifact_source() {
         .execute(&pool)
         .await
         .expect("apply plugin baseline");
+    apply_sql(&pool, VISIBILITY_MIGRATION, "apply role visibility migration").await;
 
     let generator = Arc::new(SnowflakeIdGenerator::new(731).expect("create generator"));
     let service = PluginsService::new(SqlxPluginsRepository::new(pool.clone(), generator));
@@ -652,6 +655,7 @@ async fn seeds_the_complete_dsh_market_catalog_idempotently() {
             CATALOG_COMPLETENESS_MIGRATION,
             "apply catalog completeness migration",
         ),
+        (VISIBILITY_MIGRATION, "apply role visibility migration"),
     ] {
         apply_sql(&pool, sql, purpose).await;
     }
@@ -779,6 +783,7 @@ async fn hydrates_catalog_record_children_and_install_targets() {
         .execute(&pool)
         .await
         .expect("apply plugin baseline");
+    apply_sql(&pool, VISIBILITY_MIGRATION, "apply role visibility migration").await;
 
     let generator = Arc::new(SnowflakeIdGenerator::new(732).expect("create generator"));
     let service = PluginsService::new(SqlxPluginsRepository::new(pool.clone(), generator));
@@ -1171,6 +1176,7 @@ async fn persists_installation_snapshots_and_reuses_the_record_id() {
         .execute(&pool)
         .await
         .expect("reapply installation migration idempotently");
+    apply_sql(&pool, VISIBILITY_MIGRATION, "apply role visibility migration").await;
 
     let generator = Arc::new(SnowflakeIdGenerator::new(733).expect("create generator"));
     let service = PluginsService::new(SqlxPluginsRepository::new(pool.clone(), generator));

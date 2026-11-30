@@ -33,8 +33,7 @@ INSERT INTO ai_plugin (
     manifest_json,
     install_status,
     lifecycle_status,
-    tags_json,
-    allowed_role_codes_json
+    tags_json
 )
 VALUES
     (
@@ -60,8 +59,7 @@ VALUES
         '{"authorName":"SDKWork","capabilities":["改动审查","风险清单","修复建议"],"apiSchemaType":"OpenAPI","version":"1.2.0","rating":4.7,"downloadsCount":3200}'::jsonb,
         'available',
         1,
-        '["code","review","quality"]'::jsonb,
-        '[]'::jsonb
+        '["code","review","quality"]'::jsonb
     ),
     (
         9310000000002,
@@ -86,8 +84,7 @@ VALUES
         '{"authorName":"SDKWork","capabilities":["实时检索","来源引用","新闻聚合"],"apiSchemaType":"OpenAPI","version":"1.4.1","rating":4.6,"downloadsCount":5200}'::jsonb,
         'available',
         1,
-        '["search","retrieval","news"]'::jsonb,
-        '[]'::jsonb
+        '["search","retrieval","news"]'::jsonb
     ),
     (
         9310000000003,
@@ -112,8 +109,7 @@ VALUES
         '{"authorName":"SDKWork","capabilities":["PDF 解析","Office 解析","结构化提取"],"apiSchemaType":"OpenAPI","version":"2.0.1","rating":4.6,"downloadsCount":4300}'::jsonb,
         'available',
         1,
-        '["document","pdf","office"]'::jsonb,
-        '[]'::jsonb
+        '["document","pdf","office"]'::jsonb
     ),
     (
         9310000000004,
@@ -138,8 +134,7 @@ VALUES
         '{"authorName":"SDKWork","capabilities":["SQL 查询","结果导出","只读校验"],"apiSchemaType":"OpenAPI","version":"1.3.0","rating":4.5,"downloadsCount":3100}'::jsonb,
         'available',
         1,
-        '["database","sql","export"]'::jsonb,
-        '[]'::jsonb
+        '["database","sql","export"]'::jsonb
     ),
     (
         9310000000005,
@@ -164,8 +159,7 @@ VALUES
         '{"authorName":"SDKWork","capabilities":["OCR 识别","表格还原","多语言"],"apiSchemaType":"OpenAPI","version":"1.1.3","rating":4.4,"downloadsCount":2800}'::jsonb,
         'available',
         1,
-        '["image","ocr","vision"]'::jsonb,
-        '[]'::jsonb
+        '["image","ocr","vision"]'::jsonb
     ),
     (
         9310000000006,
@@ -190,8 +184,7 @@ VALUES
         '{"authorName":"SDKWork","capabilities":["支付收款","订阅管理","退款处理"],"apiSchemaType":"OpenAPI","version":"1.0.8","rating":4.6,"downloadsCount":1900}'::jsonb,
         'available',
         1,
-        '["payment","billing","commerce"]'::jsonb,
-        '[]'::jsonb
+        '["payment","billing","commerce"]'::jsonb
     ),
     (
         9310000000007,
