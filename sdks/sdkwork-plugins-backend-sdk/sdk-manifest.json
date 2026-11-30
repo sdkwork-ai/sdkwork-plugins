@@ -58,12 +58,12 @@
     {
       "method": "DELETE",
       "operationId": "pluginsAdmin.featuredShelves.delete",
-      "path": "/backend/v3/api/featured_shelves/{scope}/{shelfCode}"
+      "path": "/backend/v3/api/plugins/featured_shelves/{scope}/{shelfCode}"
     },
     {
       "method": "PUT",
       "operationId": "pluginsAdmin.featuredShelves.upsert",
-      "path": "/backend/v3/api/featured_shelves/{scope}/{shelfCode}"
+      "path": "/backend/v3/api/plugins/featured_shelves/{scope}/{shelfCode}"
     },
     {
       "method": "GET",

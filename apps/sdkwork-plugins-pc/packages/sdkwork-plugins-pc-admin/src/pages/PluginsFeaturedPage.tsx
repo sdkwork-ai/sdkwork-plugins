@@ -140,7 +140,7 @@ export interface PluginsFeaturedPageProps {
 }
 
 /**
- * Featured curation (`/backend/v3/api/featured_shelves` and the catalog read).
+ * Featured curation (`/backend/v3/api/plugins/featured_shelves` and the catalog read).
  *
  * A shelf is either a single placement (`kind=item`, exactly one member) or a
  * collection (`kind=collection`, one or more members shown in curation order).

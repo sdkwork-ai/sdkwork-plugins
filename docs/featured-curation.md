@@ -19,8 +19,8 @@ never foreign keys: the catalog resolves them.
 | Surface | Route | Permission |
 | --- | --- | --- |
 | Catalog | `GET /app/v3/api/featured_shelves?scope=plugin` | `plugins.marketplace.read` |
-| Admin | `PUT /backend/v3/api/featured_shelves/{scope}/{shelfCode}` | `plugins.admin.featured.manage` |
-| Admin | `DELETE /backend/v3/api/featured_shelves/{scope}/{shelfCode}` | `plugins.admin.featured.manage` |
+| Admin | `PUT /backend/v3/api/plugins/featured_shelves/{scope}/{shelfCode}` | `plugins.admin.featured.manage` |
+| Admin | `DELETE /backend/v3/api/plugins/featured_shelves/{scope}/{shelfCode}` | `plugins.admin.featured.manage` |
 
 `PUT` carries the shelf's whole member set, so the same request edits copy,
 order and membership, and the write is one transaction: it either lands

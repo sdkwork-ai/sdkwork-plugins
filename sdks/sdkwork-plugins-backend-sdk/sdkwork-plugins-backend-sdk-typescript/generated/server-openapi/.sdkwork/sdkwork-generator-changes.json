@@ -9,18 +9,11 @@
     "protocol": "http",
     "packageName": "sdkwork-plugins-backend-sdk-generated-typescript"
   },
-  "changeFingerprint": "008e45e1935993017fb36d66e62f87f8d5a54546775623d0ba9eb0e9a823ed98",
+  "changeFingerprint": "e18f83b36decc35636bcca2d600a6b71ee7c02ce8073102efde4d5518ccc6329",
   "changes": {
-    "createdGeneratedFiles": [
-      "src/types/plugins-admin-get-visibility-policy-response.ts",
-      "src/types/plugins-admin-update-visibility-policy-response.ts",
-      "src/types/update-visibility-policy-command.ts",
-      "src/types/visibility-policy-record.ts"
-    ],
+    "createdGeneratedFiles": [],
     "updatedGeneratedFiles": [
-      "README.md",
-      "src/api/plugins-admin.ts",
-      "src/types/index.ts"
+      "src/api/plugins-admin.ts"
     ],
     "unchangedGeneratedFiles": [
       "bin/publish-core.mjs",
@@ -31,6 +24,7 @@
       "CHANGELOG.md",
       "LICENSE",
       "package.json",
+      "README.md",
       "sdkwork-sdk.json",
       "src/api/base.ts",
       "src/api/index.ts",
@@ -47,6 +41,7 @@
       "src/types/featured-shelf-member-command.ts",
       "src/types/featured-shelf-record.ts",
       "src/types/field-error.ts",
+      "src/types/index.ts",
       "src/types/move-plugin-category-command.ts",
       "src/types/page-info.ts",
       "src/types/plugin-artifact-drive-directory-source.ts",
@@ -63,128 +58,58 @@
       "src/types/plugins-admin-create-category-response201.ts",
       "src/types/plugins-admin-create-response201.ts",
       "src/types/plugins-admin-featured-shelves-upsert-response.ts",
+      "src/types/plugins-admin-get-visibility-policy-response.ts",
       "src/types/plugins-admin-list-categories-response.ts",
       "src/types/plugins-admin-list-response.ts",
       "src/types/plugins-admin-move-category-response.ts",
       "src/types/plugins-admin-update-category-response.ts",
       "src/types/plugins-admin-update-response.ts",
+      "src/types/plugins-admin-update-visibility-policy-response.ts",
       "src/types/problem-detail.ts",
       "src/types/sdk-work-api-response.ts",
       "src/types/sdk-work-command-data.ts",
       "src/types/sdk-work-platform-error-code.ts",
       "src/types/update-plugin-category-command.ts",
       "src/types/update-plugin-command.ts",
+      "src/types/update-visibility-policy-command.ts",
       "src/types/upsert-featured-shelf-command.ts",
+      "src/types/visibility-policy-record.ts",
       "tsconfig.json"
     ],
-    "deletedGeneratedFiles": [
-      "src/api/plugins-admin.d.ts",
-      "src/types/create-plugin-category-command.d.ts",
-      "src/types/featured-shelf-item-record.d.ts",
-      "src/types/featured-shelf-member-command.d.ts",
-      "src/types/featured-shelf-record.d.ts",
-      "src/types/index.d.ts",
-      "src/types/move-plugin-category-command.d.ts",
-      "src/types/plugin-category-record.d.ts",
-      "src/types/plugin-marketplace-commit.d.ts",
-      "src/types/plugin-marketplace-metadata.d.ts",
-      "src/types/plugin-marketplace-release.d.ts",
-      "src/types/plugins-admin-create-category-response201.d.ts",
-      "src/types/plugins-admin-featured-shelves-upsert-response.d.ts",
-      "src/types/plugins-admin-move-category-response.d.ts",
-      "src/types/plugins-admin-update-category-response.d.ts",
-      "src/types/sdk-work-command-data.d.ts",
-      "src/types/update-plugin-category-command.d.ts",
-      "src/types/upsert-featured-shelf-command.d.ts"
-    ],
+    "deletedGeneratedFiles": [],
     "scaffoldedFiles": [],
     "preservedScaffoldFiles": [
       "custom/build-runtime.mjs",
       "custom/README.md"
     ],
-    "backedUpFiles": [
-      "src/api/plugins-admin.d.ts",
-      "src/types/create-plugin-category-command.d.ts",
-      "src/types/featured-shelf-item-record.d.ts",
-      "src/types/featured-shelf-member-command.d.ts",
-      "src/types/featured-shelf-record.d.ts",
-      "src/types/index.d.ts",
-      "src/types/move-plugin-category-command.d.ts",
-      "src/types/plugin-category-record.d.ts",
-      "src/types/plugin-marketplace-commit.d.ts",
-      "src/types/plugin-marketplace-metadata.d.ts",
-      "src/types/plugin-marketplace-release.d.ts",
-      "src/types/plugins-admin-create-category-response201.d.ts",
-      "src/types/plugins-admin-featured-shelves-upsert-response.d.ts",
-      "src/types/plugins-admin-move-category-response.d.ts",
-      "src/types/plugins-admin-update-category-response.d.ts",
-      "src/types/sdk-work-command-data.d.ts",
-      "src/types/update-plugin-category-command.d.ts",
-      "src/types/upsert-featured-shelf-command.d.ts"
-    ]
+    "backedUpFiles": []
   },
   "impact": {
     "schemaVersion": 1,
     "areas": [
-      "api-surface",
-      "models",
-      "documentation"
+      "api-surface"
     ],
     "details": [
       {
         "area": "api-surface",
         "paths": [
-          "src/api/plugins-admin.d.ts",
           "src/api/plugins-admin.ts"
-        ]
-      },
-      {
-        "area": "models",
-        "paths": [
-          "src/types/create-plugin-category-command.d.ts",
-          "src/types/featured-shelf-item-record.d.ts",
-          "src/types/featured-shelf-member-command.d.ts",
-          "src/types/featured-shelf-record.d.ts",
-          "src/types/index.d.ts",
-          "src/types/index.ts",
-          "src/types/move-plugin-category-command.d.ts",
-          "src/types/plugin-category-record.d.ts",
-          "src/types/plugin-marketplace-commit.d.ts",
-          "src/types/plugin-marketplace-metadata.d.ts",
-          "src/types/plugin-marketplace-release.d.ts",
-          "src/types/plugins-admin-create-category-response201.d.ts",
-          "src/types/plugins-admin-featured-shelves-upsert-response.d.ts",
-          "src/types/plugins-admin-get-visibility-policy-response.ts",
-          "src/types/plugins-admin-move-category-response.d.ts",
-          "src/types/plugins-admin-update-category-response.d.ts",
-          "src/types/plugins-admin-update-visibility-policy-response.ts",
-          "src/types/sdk-work-command-data.d.ts",
-          "src/types/update-plugin-category-command.d.ts",
-          "src/types/update-visibility-policy-command.ts",
-          "src/types/upsert-featured-shelf-command.d.ts",
-          "src/types/visibility-policy-record.ts"
-        ]
-      },
-      {
-        "area": "documentation",
-        "paths": [
-          "README.md"
         ]
       }
     ],
     "requiresVerification": true,
-    "summary": "Detected impact areas: api-surface, models, documentation. Verification is required."
+    "summary": "Detected impact areas: api-surface. Verification is required."
   },
   "verificationPlan": {
     "shouldRun": true,
     "runPhase": "now",
-    "summary": "Detected impact areas: api-surface, models, documentation. Verification is required. Run the required verification commands now against the generated SDK output.",
+    "summary": "Detected impact areas: api-surface. Verification is required. Run the required verification commands now against the generated SDK output.",
     "steps": [
       {
         "id": "check",
         "title": "Unified package check",
         "required": true,
-        "rationale": "Validate the generated package with the unified publish helper. Triggered by: api-surface, models, documentation.",
+        "rationale": "Validate the generated package with the unified publish helper. Triggered by: api-surface.",
         "workingDirectory": "D:\\sdkwork-space\\sdkwork-plugins\\sdks\\sdkwork-plugins-backend-sdk\\sdkwork-plugins-backend-sdk-typescript\\generated\\server-openapi",
         "command": "node",
         "args": [
@@ -202,7 +127,7 @@
         "id": "build",
         "title": "Unified package build",
         "required": true,
-        "rationale": "Run the full package build because this language uses a lighter check path than the final build. Triggered by: api-surface, models, documentation.",
+        "rationale": "Run the full package build because this language uses a lighter check path than the final build. Triggered by: api-surface.",
         "workingDirectory": "D:\\sdkwork-space\\sdkwork-plugins\\sdks\\sdkwork-plugins-backend-sdk\\sdkwork-plugins-backend-sdk-typescript\\generated\\server-openapi",
         "command": "node",
         "args": [
@@ -220,15 +145,12 @@
   },
   "executionDecision": {
     "schemaVersion": 1,
-    "riskLevel": "high",
+    "riskLevel": "medium",
     "nextAction": "verify",
     "requiresManualReview": false,
     "applyRequiresExpectedFingerprint": false,
     "summary": "Changes have been applied. Run the required verification plan now.",
     "reasons": [
-      "backed-up-generated-files",
-      "deleted-generated-files",
-      "manual-review-required",
       "verification-required"
     ]
   },

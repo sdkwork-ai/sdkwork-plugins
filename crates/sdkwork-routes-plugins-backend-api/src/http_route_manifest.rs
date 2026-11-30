@@ -28,13 +28,13 @@ const fn abuse_sensitive_admin_route(
 const HTTP_ROUTES: &[HttpRoute] = &[
     admin_route(
         HttpMethod::Put,
-        "/backend/v3/api/featured_shelves/{scope}/{shelfCode}",
+        "/backend/v3/api/plugins/featured_shelves/{scope}/{shelfCode}",
         "pluginsAdmin.featuredShelves.upsert",
         PERM_ADMIN_FEATURED_MANAGE,
     ),
     admin_route(
         HttpMethod::Delete,
-        "/backend/v3/api/featured_shelves/{scope}/{shelfCode}",
+        "/backend/v3/api/plugins/featured_shelves/{scope}/{shelfCode}",
         "pluginsAdmin.featuredShelves.delete",
         PERM_ADMIN_FEATURED_MANAGE,
     ),
@@ -162,5 +162,54 @@ mod tests {
                 "{method} {path}"
             );
         }
+    }
+
+    /// The featured-shelf write routes belong to the plugin catalog segment,
+    /// and keep the operation ids and permissions they already declared.
+    #[test]
+    fn featured_shelf_routes_keep_their_contract_under_the_plugins_segment() {
+        let manifest = backend_route_manifest();
+        for (method, path, operation_id, permission) in [
+            (
+                "PUT",
+                "/backend/v3/api/plugins/featured_shelves/plugin/featured-picks",
+                "pluginsAdmin.featuredShelves.upsert",
+                PERM_ADMIN_FEATURED_MANAGE,
+            ),
+            (
+                "DELETE",
+                "/backend/v3/api/plugins/featured_shelves/plugin/featured-picks",
+                "pluginsAdmin.featuredShelves.delete",
+                PERM_ADMIN_FEATURED_MANAGE,
+            ),
+        ] {
+            let route = manifest
+                .match_route(method, path)
+                .unwrap_or_else(|| panic!("{method} {path} must be registered"));
+            assert_eq!(operation_id, route.operation_id, "{method} {path}");
+            assert_eq!(
+                Some(permission),
+                route.required_permission,
+                "{method} {path}"
+            );
+        }
+    }
+
+    /// The path constants mirror the manifest, so a future GET route cannot
+    /// fall back to the catalog-wide shared prefix.
+    #[test]
+    fn featured_shelf_path_constants_are_prefixed_with_the_plugins_segment() {
+        assert_eq!(
+            "/backend/v3/api/plugins/featured_shelves",
+            crate::paths::ADMIN_FEATURED_SHELVES_LIST
+        );
+        assert_eq!(
+            "/backend/v3/api/plugins/featured_shelves/{scope}/{shelfCode}",
+            crate::paths::ADMIN_FEATURED_SHELF_UPSERT
+        );
+        assert_eq!(
+            "/backend/v3/api/plugins/featured_shelves/{scope}/{shelfCode}",
+            crate::paths::ADMIN_FEATURED_SHELF_DELETE
+        );
     }
 }

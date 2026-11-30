@@ -1072,7 +1072,7 @@
         "x-sdkwork-permission": "plugins.admin.plugin.manage"
       }
     },
-    "/backend/v3/api/featured_shelves/{scope}/{shelfCode}": {
+    "/backend/v3/api/plugins/featured_shelves/{scope}/{shelfCode}": {
       "put": {
         "tags": [
           "pluginsAdmin"

@@ -14,7 +14,9 @@ pub const ADMIN_PLUGIN_CREATE: &str = "/backend/v3/api/plugins";
 pub const ADMIN_PLUGIN_UPDATE: &str = "/backend/v3/api/plugins/{pluginKey}";
 pub const ADMIN_PLUGIN_DELETE: &str = "/backend/v3/api/plugins/{pluginKey}";
 
-pub const ADMIN_FEATURED_SHELVES_LIST: &str = "/backend/v3/api/featured_shelves";
-pub const ADMIN_FEATURED_SHELF_UPSERT: &str = "/backend/v3/api/featured_shelves/{scope}/{shelfCode}";
-pub const ADMIN_FEATURED_SHELF_DELETE: &str = "/backend/v3/api/featured_shelves/{scope}/{shelfCode}";
+pub const ADMIN_FEATURED_SHELVES_LIST: &str = "/backend/v3/api/plugins/featured_shelves";
+pub const ADMIN_FEATURED_SHELF_UPSERT: &str =
+    "/backend/v3/api/plugins/featured_shelves/{scope}/{shelfCode}";
+pub const ADMIN_FEATURED_SHELF_DELETE: &str =
+    "/backend/v3/api/plugins/featured_shelves/{scope}/{shelfCode}";
 pub const ADMIN_VISIBILITY_POLICY: &str = "/backend/v3/api/plugins/visibility_policy";

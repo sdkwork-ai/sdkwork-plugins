@@ -64,7 +64,7 @@
     },
     {
       "path": "src/api/plugins-admin.ts",
-      "sha256": "70d3be145b7113177df02f016f628118a8825b6fa259b8eb8b325b820e2f633a"
+      "sha256": "253203b48d64b31a786499549b49710a9599bc641e62dd04297c89a939bccf0c"
     },
     {
       "path": "src/auth/index.ts",
