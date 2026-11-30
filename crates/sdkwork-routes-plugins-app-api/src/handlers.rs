@@ -3,16 +3,49 @@ use sdkwork_plugins_contract::{
 };
 use sdkwork_featured_contract::{FeaturedShelfRecord};
 use sdkwork_utils_rust::{SdkWorkPageData, SdkWorkResourceData};
+use sdkwork_utils_rust::data_visibility::{
+    VisibilityFilter, VisibilityPolicy, VisibilityPolicyCache, VisibilityViewer,
+};
+use std::sync::OnceLock;
 
 use crate::list_query::SdkWorkListQuery;
 use crate::response::{ApiProblem, ApiResult, item_data, page_data_from_total};
 
-pub async fn list_plugins<R: sdkwork_intelligence_plugins_service::PluginsRepository>(
+async fn catalog_visibility<R: sdkwork_intelligence_plugins_service::PluginsRepository>(
+    service: &sdkwork_intelligence_plugins_service::PluginsService<R>,
+    tenant_id: u64,
+    viewer_role_codes: &[String],
+) -> ApiResult<VisibilityFilter> {
+    fn policy_cache() -> &'static VisibilityPolicyCache {
+        static POLICY_CACHE: OnceLock<VisibilityPolicyCache> = OnceLock::new();
+        POLICY_CACHE.get_or_init(|| VisibilityPolicyCache::new(30, 4096))
+    }
+    let cache = policy_cache();
+    let policy = match cache.get("plugins", tenant_id) {
+        Some(policy) => policy,
+        None => {
+            let record = service.get_visibility_policy(tenant_id).await?;
+            let policy = VisibilityPolicy {
+                role_restriction_enabled: record.role_restriction_enabled,
+                version: record.version,
+            };
+            cache.insert("plugins", tenant_id, policy.clone());
+            policy
+        }
+    };
+    Ok(VisibilityFilter::new(
+        &policy,
+        VisibilityViewer::new(viewer_role_codes.iter().cloned()),
+    ))
+}
+
+pub async fn list_plugins_with_roles<R: sdkwork_intelligence_plugins_service::PluginsRepository>(
     service: &sdkwork_intelligence_plugins_service::PluginsService<R>,
     tenant_id: u64,
     organization_id: u64,
     user_id: u64,
     query: &SdkWorkListQuery,
+    viewer_role_codes: &[String],
 ) -> ApiResult<SdkWorkPageData<PluginRecord>> {
     query.validate()?;
     // The marketplace lists what a visitor can install: only active plugins
@@ -20,6 +53,7 @@ pub async fn list_plugins<R: sdkwork_intelligence_plugins_service::PluginsReposi
     // filter and keyword before it cuts the page, so `totalItems` is the
     // visible catalogue size.
     let (limit, offset) = page_window(query);
+    let visibility = catalog_visibility(service, tenant_id, viewer_role_codes).await?;
     let (items, total) = service
         .list_catalog_plugins_page(
             tenant_id,
@@ -31,6 +65,7 @@ pub async fn list_plugins<R: sdkwork_intelligence_plugins_service::PluginsReposi
             query.search_keyword(),
             limit,
             offset,
+            &visibility,
         )
         .await?;
     Ok(page_data_from_total(items, total, query))
@@ -62,18 +97,20 @@ pub async fn list_featured_shelves<R: sdkwork_intelligence_plugins_service::Plug
     })
 }
 
-pub async fn retrieve_plugin<R: sdkwork_intelligence_plugins_service::PluginsRepository>(
+pub async fn retrieve_plugin_with_roles<R: sdkwork_intelligence_plugins_service::PluginsRepository>(
     service: &sdkwork_intelligence_plugins_service::PluginsService<R>,
     tenant_id: u64,
     organization_id: u64,
     user_id: u64,
     plugin_key: &str,
+    viewer_role_codes: &[String],
 ) -> ApiResult<SdkWorkResourceData<PluginRecord>> {
     // The marketplace retrieves only what it would list: an unpublished or
     // out-of-scope plugin must not be readable by its key either, so the store
     // query carries the same lifecycle and visibility gate as the list.
+    let visibility = catalog_visibility(service, tenant_id, viewer_role_codes).await?;
     let Some(record) = service
-        .get_catalog_plugin(tenant_id, organization_id, user_id, plugin_key)
+        .get_catalog_plugin_for_viewer(tenant_id, organization_id, user_id, plugin_key, &visibility)
         .await?
     else {
         return Err(ApiProblem::not_found(format!(
@@ -106,6 +143,44 @@ pub async fn list_categories<R: sdkwork_intelligence_plugins_service::PluginsRep
     Ok(page_data_from_total(items, total, query))
 }
 
+pub async fn sync_installation_with_roles<R: sdkwork_intelligence_plugins_service::PluginsRepository>(
+    service: &sdkwork_intelligence_plugins_service::PluginsService<R>,
+    tenant_id: u64,
+    organization_id: u64,
+    user_id: u64,
+    host_id: &str,
+    command: PluginInstallationSyncCommand,
+    viewer_role_codes: &[String],
+) -> ApiResult<sdkwork_utils_rust::SdkWorkResourceData<sdkwork_plugins_contract::PluginInstallationRecord>> {
+    let visibility = catalog_visibility(service, tenant_id, viewer_role_codes).await?;
+    let record = service
+        .sync_installation_for_viewer(tenant_id, organization_id, user_id, host_id, command, &visibility)
+        .await?;
+    Ok(item_data(record))
+}
+
+/// Compatibility wrapper for callers without a viewer role scope (tests and
+/// internal previews). The HTTP surface always calls the `_with_roles` form.
+pub async fn list_plugins<R: sdkwork_intelligence_plugins_service::PluginsRepository>(
+    service: &sdkwork_intelligence_plugins_service::PluginsService<R>,
+    tenant_id: u64,
+    organization_id: u64,
+    user_id: u64,
+    query: &SdkWorkListQuery,
+) -> ApiResult<SdkWorkPageData<PluginRecord>> {
+    list_plugins_with_roles(service, tenant_id, organization_id, user_id, query, &[]).await
+}
+
+pub async fn retrieve_plugin<R: sdkwork_intelligence_plugins_service::PluginsRepository>(
+    service: &sdkwork_intelligence_plugins_service::PluginsService<R>,
+    tenant_id: u64,
+    organization_id: u64,
+    user_id: u64,
+    plugin_key: &str,
+) -> ApiResult<SdkWorkResourceData<PluginRecord>> {
+    retrieve_plugin_with_roles(service, tenant_id, organization_id, user_id, plugin_key, &[]).await
+}
+
 pub async fn sync_installation<R: sdkwork_intelligence_plugins_service::PluginsRepository>(
     service: &sdkwork_intelligence_plugins_service::PluginsService<R>,
     tenant_id: u64,
@@ -114,10 +189,16 @@ pub async fn sync_installation<R: sdkwork_intelligence_plugins_service::PluginsR
     host_id: &str,
     command: PluginInstallationSyncCommand,
 ) -> ApiResult<sdkwork_utils_rust::SdkWorkResourceData<sdkwork_plugins_contract::PluginInstallationRecord>> {
-    let record = service
-        .sync_installation(tenant_id, organization_id, user_id, host_id, command)
-        .await?;
-    Ok(item_data(record))
+    sync_installation_with_roles(
+        service,
+        tenant_id,
+        organization_id,
+        user_id,
+        host_id,
+        command,
+        &[],
+    )
+    .await
 }
 
 /// `(limit, offset)` window handed to the store paged query.

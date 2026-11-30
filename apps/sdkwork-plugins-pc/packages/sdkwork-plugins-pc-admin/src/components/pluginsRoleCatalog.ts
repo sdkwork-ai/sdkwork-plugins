@@ -19,8 +19,6 @@ export const PLUGIN_ASSIGNABLE_ROLES: readonly PluginAssignableRole[] = [
   { code: 'org_operations', label: 'Organization operations' },
   { code: 'platform_system_admin', label: 'Platform system admin' },
   { code: 'platform_super_admin', label: 'Platform super admin' },
-  { code: 'skills_admin_operator', label: 'Skills admin operator' },
-  { code: 'skills_marketplace_user', label: 'Skills marketplace user' },
 ];
 
 const ROLE_CODE_PATTERN = /^[a-z][a-z0-9_.-]{0,127}$/;

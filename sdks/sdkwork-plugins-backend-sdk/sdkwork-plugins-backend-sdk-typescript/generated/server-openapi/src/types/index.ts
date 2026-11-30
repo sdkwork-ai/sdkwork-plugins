@@ -25,6 +25,8 @@ export type { FeaturedShelfMemberCommand } from './featured-shelf-member-command
 export type { UpsertFeaturedShelfCommand } from './upsert-featured-shelf-command';
 export type { FeaturedShelfItemRecord } from './featured-shelf-item-record';
 export type { FeaturedShelfRecord } from './featured-shelf-record';
+export type { VisibilityPolicyRecord } from './visibility-policy-record';
+export type { UpdateVisibilityPolicyCommand } from './update-visibility-policy-command';
 export type { PluginsAdminListCategoriesResponse } from './plugins-admin-list-categories-response';
 export type { PluginsAdminCreateCategoryResponse201 } from './plugins-admin-create-category-response201';
 export type { PluginsAdminUpdateCategoryResponse } from './plugins-admin-update-category-response';
@@ -33,3 +35,5 @@ export type { PluginsAdminListResponse } from './plugins-admin-list-response';
 export type { PluginsAdminCreateResponse201 } from './plugins-admin-create-response201';
 export type { PluginsAdminUpdateResponse } from './plugins-admin-update-response';
 export type { PluginsAdminFeaturedShelvesUpsertResponse } from './plugins-admin-featured-shelves-upsert-response';
+export type { PluginsAdminGetVisibilityPolicyResponse } from './plugins-admin-get-visibility-policy-response';
+export type { PluginsAdminUpdateVisibilityPolicyResponse } from './plugins-admin-update-visibility-policy-response';

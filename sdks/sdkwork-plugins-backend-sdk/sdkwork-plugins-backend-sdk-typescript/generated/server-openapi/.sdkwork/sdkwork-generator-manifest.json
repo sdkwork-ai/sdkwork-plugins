@@ -44,7 +44,7 @@
     },
     {
       "path": "README.md",
-      "sha256": "6497cbba3888e8d1189c2015d7761c7f470df11dc00a4d38eb84244ec65d9002"
+      "sha256": "fa2ff6ffdef2cc440e8335f2d8d9eb910c9f5cbc52966d6d8f46d79cc224968d"
     },
     {
       "path": "sdkwork-sdk.json",
@@ -64,7 +64,7 @@
     },
     {
       "path": "src/api/plugins-admin.ts",
-      "sha256": "1518a028519a7876ce077d6cc667d89756939363b5e9470c4aa0214336d216fb"
+      "sha256": "70d3be145b7113177df02f016f628118a8825b6fa259b8eb8b325b820e2f633a"
     },
     {
       "path": "src/auth/index.ts",
@@ -116,7 +116,7 @@
     },
     {
       "path": "src/types/index.ts",
-      "sha256": "ec23f3e12eec4914902c9c290b1bf93452b653a4e6a0a417862f002529191fc3"
+      "sha256": "9324fbd599340f67d47e87474c7b4f110ce4d1f37398d3a67660042434a54ccb"
     },
     {
       "path": "src/types/move-plugin-category-command.ts",
@@ -183,6 +183,10 @@
       "sha256": "463739f95870a12bfd5d2252c67ed0812874b131b7b7940018d991e6fa9c7703"
     },
     {
+      "path": "src/types/plugins-admin-get-visibility-policy-response.ts",
+      "sha256": "3c736b1ce53718067730749769feff4a0aec90f69b77493eb2aebab81100f33f"
+    },
+    {
       "path": "src/types/plugins-admin-list-categories-response.ts",
       "sha256": "26c9fad9b48fb97cd8b495de4325e8fea76e647875cffcb46ae8634a37febd1d"
     },
@@ -201,6 +205,10 @@
     {
       "path": "src/types/plugins-admin-update-response.ts",
       "sha256": "bcf139c8c476abba0c8d92f6ca00f993e47d21e78d9e27c4569cea1cf9a267c5"
+    },
+    {
+      "path": "src/types/plugins-admin-update-visibility-policy-response.ts",
+      "sha256": "8f772e5a1a52c3387c18208bce285c58deb52667afdf60444504caa4ebfccc98"
     },
     {
       "path": "src/types/problem-detail.ts",
@@ -227,8 +235,16 @@
       "sha256": "0a2baf0ee2605be1e9b2de60d21659be4d5e96b390f01252caf0c2dba93c39bc"
     },
     {
+      "path": "src/types/update-visibility-policy-command.ts",
+      "sha256": "afafd3ecf60f802fada11f4ac8aad3a93cc697fd2c202127e954e69d0204f024"
+    },
+    {
       "path": "src/types/upsert-featured-shelf-command.ts",
       "sha256": "cb5747fe0f852849bfbfd56720308386604e32c2441371ed68a65f27dcbfffc4"
+    },
+    {
+      "path": "src/types/visibility-policy-record.ts",
+      "sha256": "680145608e4c4d4a9ed4d7fdf591a595e745e23ccc8e5cba90ee0a60cd3c9f18"
     },
     {
       "path": "tsconfig.json",

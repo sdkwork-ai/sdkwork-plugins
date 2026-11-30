@@ -7,6 +7,7 @@ import type {
   PluginCategoryRecord,
   PluginRecord,
   UpdatePluginCategoryCommand,
+  VisibilityPolicyRecord,
 } from '@sdkwork/plugins-backend-sdk';
 
 import {
@@ -15,11 +16,13 @@ import {
   deletePlugin,
   deletePluginCategory,
   getPluginsAdminDriveSdkClient,
+  getVisibilityPolicy,
   listPluginCategories,
   listPlugins,
   movePluginCategory,
   updatePlugin,
   updatePluginCategory,
+  updateVisibilityPolicy,
   type PluginsAdminListParams,
 } from './pluginsAdminService.ts';
 import { usePluginsAdminCopy, usePluginsAdminLocale, type PluginsAdminCopy } from './copy/pluginsAdminCopy.ts';
@@ -325,6 +328,40 @@ export function PluginsPage({ roleCodes = [] }: PluginsPageProps = {}) {
   const [pageSize, setPageSize] = useState(DEFAULT_ADMIN_LIST_PAGE_SIZE);
   /** Rows matching the active query across every page (`pageInfo.totalItems`). */
   const [totalItems, setTotalItems] = useState(0);
+  const [policy, setPolicy] = useState<VisibilityPolicyRecord | null>(null);
+  const [policySaving, setPolicySaving] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    getVisibilityPolicy()
+      .then((record) => {
+        if (active) setPolicy(record);
+      })
+      .catch((cause: unknown) => {
+        if (active) setError(cause instanceof Error ? cause.message : String(cause));
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function toggleRoleRestriction(enabled: boolean) {
+    if (!policy) return;
+    setPolicySaving(true);
+    setError(null);
+    try {
+      setPolicy(
+        await updateVisibilityPolicy({
+          roleRestrictionEnabled: enabled,
+          expectedVersion: policy.version,
+        }),
+      );
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setPolicySaving(false);
+    }
+  }
 
   /**
    * The applied keyword is the one that reaches the list endpoint, so the page
@@ -483,6 +520,38 @@ export function PluginsPage({ roleCodes = [] }: PluginsPageProps = {}) {
         </div>
       ) : null}
 
+      <div className="rounded-lg border border-slate-200 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-900">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-semibold text-slate-900 dark:text-zinc-100">
+              {copy.plugins.visibilityPolicy.title}
+            </h2>
+            <p className="mt-1 text-xs text-slate-500 dark:text-zinc-400">
+              {!policy
+                ? copy.plugins.visibilityPolicy.loading
+                : policy.roleRestrictionEnabled
+                  ? copy.plugins.visibilityPolicy.on
+                  : copy.plugins.visibilityPolicy.off}
+            </p>
+          </div>
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={policy?.roleRestrictionEnabled ?? false}
+              disabled={!policy || policySaving}
+              onChange={(event) => {
+                void toggleRoleRestriction(event.target.checked);
+              }}
+            />
+            <span>
+              {policySaving
+                ? copy.plugins.visibilityPolicy.saving
+                : copy.plugins.visibilityPolicy.toggle}
+            </span>
+          </label>
+        </div>
+      </div>
+
       <div className="data-surface">
         <div className="admin-list-toolbar">
           <div className="admin-list-toolbar__filters">
@@ -580,6 +649,7 @@ export function PluginsPage({ roleCodes = [] }: PluginsPageProps = {}) {
                   <th>{copy.plugins.table.category}</th>
                   <th>{copy.plugins.table.implementation}</th>
                   <th>{copy.plugins.table.visibility}</th>
+                  <th>{copy.plugins.table.roles}</th>
                   <th>{copy.plugins.table.status}</th>
                   <th>{copy.plugins.table.install}</th>
                   <th>{copy.plugins.table.version}</th>
@@ -593,6 +663,11 @@ export function PluginsPage({ roleCodes = [] }: PluginsPageProps = {}) {
                     <td>
                       <span className="admin-list-table__primary">{record.name}</span>
                       <span className="admin-list-table__secondary font-mono">{record.pluginKey}</span>
+                    </td>
+                    <td>
+                      {record.allowedRoleCodes.length === 0
+                        ? copy.roles.allRoles
+                        : record.allowedRoleCodes.join(', ')}
                     </td>
                     <td>
                       {categoryLabel(categories, record.categoryCode, copy.pluginForm.uncategorized)}

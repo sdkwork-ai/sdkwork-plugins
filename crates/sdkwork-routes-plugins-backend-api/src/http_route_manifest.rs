@@ -81,6 +81,18 @@ const HTTP_ROUTES: &[HttpRoute] = &[
         PERM_ADMIN_PLUGIN_MANAGE,
     ),
     admin_route(
+        HttpMethod::Get,
+        "/backend/v3/api/plugins/visibility_policy",
+        "pluginsAdmin.getVisibilityPolicy",
+        PERM_ADMIN_PLUGIN_MANAGE,
+    ),
+    abuse_sensitive_admin_route(
+        HttpMethod::Put,
+        "/backend/v3/api/plugins/visibility_policy",
+        "pluginsAdmin.updateVisibilityPolicy",
+        PERM_ADMIN_PLUGIN_MANAGE,
+    ),
+    admin_route(
         HttpMethod::Put,
         "/backend/v3/api/plugins/{pluginKey}",
         "pluginsAdmin.updatePlugin",

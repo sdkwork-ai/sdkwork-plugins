@@ -30,7 +30,8 @@ use sdkwork_web_core::{HttpRouteManifest, WebRequestContext};
 use sqlx::PgPool;
 
 pub use handlers::{
-    list_categories, list_featured_shelves, list_plugins, retrieve_plugin, sync_installation,
+    list_categories, list_featured_shelves, list_plugins_with_roles,
+    retrieve_plugin_with_roles, sync_installation_with_roles,
 };
 pub use health::DbReadinessCheck;
 pub use http_route_manifest::app_route_manifest;
@@ -125,6 +126,15 @@ fn resolve_request_scope(context: Option<&Extension<PluginsAppRequestContext>>) 
     (organization_id, user_id)
 }
 
+/// Role codes of the authenticated viewer; empty when no context was injected.
+fn resolve_viewer_role_codes(
+    context: Option<&Extension<PluginsAppRequestContext>>,
+) -> Vec<String> {
+    context
+        .map(|extension| extension.0.viewer_role_codes.clone())
+        .unwrap_or_default()
+}
+
 async fn list_plugins_handler<R>(
     ctx: WebRequestContext,
     State(state): State<AppState<R>>,
@@ -141,13 +151,15 @@ where
             let tenant_id =
                 resolve_request_tenant_id(&ctx, context.as_ref(), state.default_tenant_id);
             let (organization_id, user_id) = resolve_request_scope(context.as_ref());
+            let viewer_role_codes = resolve_viewer_role_codes(context.as_ref());
             ok_json(
-                handlers::list_plugins(
+                handlers::list_plugins_with_roles(
                     state.service.as_ref(),
                     tenant_id,
                     organization_id,
                     user_id,
                     &query,
+                    &viewer_role_codes,
                 )
                 .await?,
             )
@@ -172,13 +184,15 @@ where
             let tenant_id =
                 resolve_request_tenant_id(&ctx, context.as_ref(), state.default_tenant_id);
             let (organization_id, user_id) = resolve_request_scope(context.as_ref());
+            let viewer_role_codes = resolve_viewer_role_codes(context.as_ref());
             ok_json(
-                handlers::retrieve_plugin(
+                handlers::retrieve_plugin_with_roles(
                     state.service.as_ref(),
                     tenant_id,
                     organization_id,
                     user_id,
                     plugin_key.as_str(),
+                    &viewer_role_codes,
                 )
                 .await?,
             )
@@ -258,13 +272,15 @@ where
             let tenant_id =
                 resolve_request_tenant_id(&ctx, context.as_ref(), state.default_tenant_id);
             let (organization_id, user_id) = resolve_request_scope(context.as_ref());
-            ok_json(handlers::sync_installation(
+            let viewer_role_codes = resolve_viewer_role_codes(context.as_ref());
+            ok_json(handlers::sync_installation_with_roles(
                 state.service.as_ref(),
                 tenant_id,
                 organization_id,
                 user_id,
                 &host_id,
                 command,
+                &viewer_role_codes,
             )
             .await?)
         }

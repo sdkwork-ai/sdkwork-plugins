@@ -10,9 +10,10 @@ use async_trait::async_trait;
 use sdkwork_id_core::SnowflakeIdGenerator;
 use sdkwork_intelligence_plugins_service::{PluginCatalogSort, PluginsRepository, PluginsResult};
 use sdkwork_plugins_contract::{
-    PluginCategoryRecord, PluginInstallationRecord, PluginRecord,
+    PluginCategoryRecord, PluginInstallationRecord, PluginRecord, VisibilityPolicyRecord,
 };
 use sdkwork_utils_rust::CatalogViewFilter;
+use sdkwork_utils_rust::data_visibility::VisibilityFilter;
 use sqlx::PgPool;
 
 /// PostgreSQL-backed plugins repository over the `ai_plugin_category` and
@@ -189,8 +190,16 @@ impl PluginsRepository for SqlxPluginsRepository {
         tenant_id: u64,
         organization_id: u64,
         user_id: u64,
+        visibility: &VisibilityFilter,
     ) -> PluginsResult<Vec<PluginRecord>> {
-        postgres::list_catalog_plugins(&self.pool, tenant_id, organization_id, user_id).await
+        postgres::list_catalog_plugins(
+            &self.pool,
+            tenant_id,
+            organization_id,
+            user_id,
+            visibility,
+        )
+        .await
     }
 
     async fn list_catalog_plugins_page(
@@ -204,6 +213,7 @@ impl PluginsRepository for SqlxPluginsRepository {
         keyword: Option<&str>,
         limit: i64,
         offset: i64,
+        visibility: &VisibilityFilter,
     ) -> PluginsResult<(Vec<PluginRecord>, i64)> {
         postgres::list_catalog_plugins_page(
             &self.pool,
@@ -216,6 +226,7 @@ impl PluginsRepository for SqlxPluginsRepository {
             keyword,
             limit,
             offset,
+            visibility,
         )
         .await
     }
@@ -226,9 +237,41 @@ impl PluginsRepository for SqlxPluginsRepository {
         organization_id: u64,
         user_id: u64,
         plugin_key: &str,
+        visibility: &VisibilityFilter,
     ) -> PluginsResult<Option<PluginRecord>> {
-        postgres::get_catalog_plugin(&self.pool, tenant_id, organization_id, user_id, plugin_key)
-            .await
+        postgres::get_catalog_plugin(
+            &self.pool,
+            tenant_id,
+            organization_id,
+            user_id,
+            plugin_key,
+            visibility,
+        )
+        .await
+    }
+
+    async fn get_visibility_policy(
+        &self,
+        tenant_id: u64,
+    ) -> PluginsResult<VisibilityPolicyRecord> {
+        postgres::get_visibility_policy(&self.pool, tenant_id).await
+    }
+
+    async fn update_visibility_policy(
+        &self,
+        tenant_id: u64,
+        role_restriction_enabled: bool,
+        expected_version: u64,
+        updated_by: u64,
+    ) -> PluginsResult<VisibilityPolicyRecord> {
+        postgres::update_visibility_policy(
+            &self.pool,
+            tenant_id,
+            role_restriction_enabled,
+            expected_version,
+            updated_by,
+        )
+        .await
     }
 
     async fn get_plugin(&self, tenant_id: u64, plugin_key: &str) -> PluginsResult<PluginRecord> {

@@ -46,6 +46,7 @@ fn plugins_app_context_from_web_request(
         actor_id,
         organization_id,
         session_id,
+        viewer_role_codes: principal.role_codes().to_vec(),
     })
 }
 

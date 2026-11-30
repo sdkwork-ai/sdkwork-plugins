@@ -55,6 +55,15 @@ pub struct BackendState<R: PluginsRepository> {
     pub readiness: Option<DbReadinessCheck>,
 }
 
+/// Tenant policy update for the plugin catalog.
+#[derive(Debug, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct UpdateVisibilityPolicyRequest {
+    role_restriction_enabled: bool,
+    #[serde(with = "sdkwork_utils_rust::serde_uint64")]
+    expected_version: u64,
+}
+
 fn business_routes<R>() -> Router<BackendState<R>>
 where
     R: PluginsRepository + Clone + Send + Sync + 'static,
@@ -72,6 +81,10 @@ where
         .route(paths::ADMIN_PLUGIN_CREATE, post(create_plugin_handler))
         .route(paths::ADMIN_PLUGIN_UPDATE, put(update_plugin_handler))
         .route(paths::ADMIN_PLUGIN_DELETE, delete(delete_plugin_handler))
+        .route(
+            paths::ADMIN_VISIBILITY_POLICY,
+            get(get_visibility_policy_handler).put(update_visibility_policy_handler),
+        )
         .route(
             paths::ADMIN_FEATURED_SHELF_UPSERT,
             put(upsert_featured_shelf_handler),
@@ -294,6 +307,61 @@ where
             let tenant_id =
                 resolve_request_tenant_id(&ctx, context.as_ref(), state.default_tenant_id);
             ok_json(handlers::list_plugins(state.service.as_ref(), tenant_id, &query).await?)
+        }
+        .await,
+    )
+}
+
+async fn get_visibility_policy_handler<R>(
+    ctx: WebRequestContext,
+    State(state): State<BackendState<R>>,
+    _headers: HeaderMap,
+    context: Option<Extension<PluginsBackendRequestContext>>,
+) -> Response
+where
+    R: PluginsRepository + Send + Sync,
+{
+    response::finish_api_json(
+        &ctx,
+        async {
+            let tenant_id =
+                resolve_request_tenant_id(&ctx, context.as_ref(), state.default_tenant_id);
+            ok_json(state.service.get_visibility_policy(tenant_id).await?)
+        }
+        .await,
+    )
+}
+
+async fn update_visibility_policy_handler<R>(
+    ctx: WebRequestContext,
+    State(state): State<BackendState<R>>,
+    _headers: HeaderMap,
+    context: Option<Extension<PluginsBackendRequestContext>>,
+    Json(body): Json<UpdateVisibilityPolicyRequest>,
+) -> Response
+where
+    R: PluginsRepository + Send + Sync,
+{
+    response::finish_api_json(
+        &ctx,
+        async {
+            let tenant_id =
+                resolve_request_tenant_id(&ctx, context.as_ref(), state.default_tenant_id);
+            let operator_id = context
+                .as_ref()
+                .and_then(|value| value.0.operator_id)
+                .unwrap_or(0);
+            ok_json(
+                state
+                    .service
+                    .update_visibility_policy(
+                        tenant_id,
+                        body.role_restriction_enabled,
+                        body.expected_version,
+                        operator_id,
+                    )
+                    .await?,
+            )
         }
         .await,
     )

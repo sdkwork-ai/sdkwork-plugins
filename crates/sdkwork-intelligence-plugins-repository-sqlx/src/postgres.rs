@@ -6,10 +6,12 @@ use sdkwork_intelligence_plugins_service::{PluginCatalogSort, PluginsResult, Plu
 use sdkwork_plugins_contract::{
     PluginCategoryRecord, PluginImplementationType,
     PluginInstallStatus, PluginInstallTarget, PluginLifecycleStatus, PluginMarketplaceMetadata,
-    PluginMedia, PluginRecord, PluginVisibility,
+    PluginMedia, PluginRecord, PluginVisibility, VisibilityPolicyRecord,
+    normalize_allowed_role_codes,
 };
 use sdkwork_utils_rust::{CatalogViewFilter, LIST_TOTAL_SQL_COLUMN};
-use sqlx::{PgPool, Row};
+use sdkwork_utils_rust::data_visibility::VisibilityFilter;
+use sqlx::{PgPool, Postgres, Row, Transaction};
 
 use crate::entity_ids::{new_plugins_snowflake_id, new_plugins_uuid};
 use crate::json_util::{
@@ -48,7 +50,12 @@ macro_rules! plugin_columns {
         "id, uuid, tenant_id, organization_id, owner_user_id, plugin_key, name, description, name_locales_json, description_locales_json, icon_url, usage_count, is_featured, featured_order, featured_title_locales_json, featured_description_locales_json, featured_image_url, \
          category_id, category_code, version_label, provider, implementation_type, visibility, \
          manifest_json, source_json, marketplace_metadata_json, install_status, lifecycle_status, tags_json, \
-         allowed_role_codes_json, version, created_at, updated_at, created_by, updated_by, \
+         COALESCE((\
+             SELECT jsonb_agg(vg.role_code ORDER BY vg.role_code)::text \
+             FROM plugin_visibility_grant vg \
+             WHERE vg.tenant_id = ai_plugin.tenant_id AND vg.resource_id = ai_plugin.id\
+         ), '[]') AS allowed_role_codes_json, \
+         version, created_at, updated_at, created_by, updated_by, \
          deleted_at, \
          catalog_provider, catalog_url, catalog_page_url, owner_login, npm_package, tarball_url, \
          repository_url, repository_path, repository_ref, registry_version, added_on, stars_count, \
@@ -133,10 +140,31 @@ macro_rules! plugin_role_predicate {
         concat!(
             "(cardinality(",
             $roles,
-            "::text[]) = 0 OR jsonb_array_length(allowed_role_codes_json) = 0 \
-             OR allowed_role_codes_json ?| ",
+            "::text[]) = 0 OR role_restricted = FALSE \
+             OR EXISTS (SELECT 1 FROM plugin_visibility_grant preview_grant \
+                        WHERE preview_grant.tenant_id = ai_plugin.tenant_id \
+                          AND preview_grant.resource_id = ai_plugin.id \
+                          AND preview_grant.role_code = ANY(",
             $roles,
-            "::text[])"
+            "::text[])))"
+        )
+    };
+}
+
+/// Consumer role predicate: the policy switch decides whether the grant check
+/// participates at all.
+macro_rules! plugin_policy_predicate {
+    ($enabled:literal, $roles:literal) => {
+        concat!(
+            "(",
+            $enabled,
+            "::boolean = FALSE OR role_restricted = FALSE \
+             OR EXISTS (SELECT 1 FROM plugin_visibility_grant visibility_grant \
+                        WHERE visibility_grant.tenant_id = ai_plugin.tenant_id \
+                          AND visibility_grant.resource_id = ai_plugin.id \
+                          AND visibility_grant.role_code = ANY(",
+            $roles,
+            "::text[])))"
         )
     };
 }
@@ -183,7 +211,7 @@ const PLUGIN_PAGE_SQL_ADMIN: &str = concat!(
 /// Catalog plugin page: the marketplace reads only `active` rows, inside the
 /// caller's visibility scope, and its window count therefore never includes
 /// admin-only or out-of-scope rows. Bind order: tenant, organization, user,
-/// keyword, category, roles, limit, offset.
+/// keyword, category, policy switch, roles, featured, sort, limit, offset.
 const PLUGIN_PAGE_SQL_CATALOG: &str = concat!(
     "SELECT ",
     plugin_columns!(),
@@ -196,8 +224,8 @@ const PLUGIN_PAGE_SQL_CATALOG: &str = concat!(
     " AND ",
     category_code_predicate!("$5"),
     " AND ",
-    plugin_role_predicate!("$6"),
-    " AND ($7 = FALSE OR is_featured = TRUE) ORDER BY CASE WHEN $7 = TRUE THEN featured_order END ASC NULLS LAST, CASE WHEN $7 = TRUE OR $8 = 'usage_count_desc' THEN usage_count END DESC NULLS LAST, CASE WHEN $7 = TRUE OR $8 = 'usage_count_desc' THEN NULL ELSE updated_at END DESC NULLS LAST, plugin_key ASC LIMIT $9 OFFSET $10"
+    plugin_policy_predicate!("$6", "$7"),
+    " AND ($8 = FALSE OR is_featured = TRUE) ORDER BY CASE WHEN $8 = TRUE THEN featured_order END ASC NULLS LAST, CASE WHEN $8 = TRUE OR $9 = 'usage_count_desc' THEN usage_count END DESC NULLS LAST, CASE WHEN $8 = TRUE OR $9 = 'usage_count_desc' THEN NULL ELSE updated_at END DESC NULLS LAST, plugin_key ASC LIMIT $10 OFFSET $11"
 );
 
 /// Admin category page; categories carry no role list, so the page predicate
@@ -1406,6 +1434,7 @@ pub async fn list_catalog_plugins(
     tenant_id: u64,
     organization_id: u64,
     user_id: u64,
+    visibility: &VisibilityFilter,
 ) -> PluginsResult<Vec<PluginRecord>> {
     let scope = plugin_scope_predicate!("$2", "$3");
     let query = format!(
@@ -1414,13 +1443,17 @@ pub async fn list_catalog_plugins(
         FROM ai_plugin
         WHERE tenant_id = $1 AND {CATALOG_VISIBLE_FILTER}
           AND {scope}
+          AND {policy}
         ORDER BY updated_at DESC, plugin_key ASC
-        "#
+        "#,
+        policy = plugin_policy_predicate!("$4", "$5")
     );
     let rows = sqlx::query(sqlx::AssertSqlSafe(query.as_str()))
         .bind(tenant_id as i64)
         .bind(organization_id as i64)
         .bind(user_id as i64)
+        .bind(visibility.is_enabled())
+        .bind(visibility.viewer().role_codes().to_vec())
         .fetch_all(pool)
         .await
         .map_err(map_sqlx)?;
@@ -1444,6 +1477,7 @@ pub async fn list_catalog_plugins_page(
     keyword: Option<&str>,
     limit: i64,
     offset: i64,
+    visibility: &VisibilityFilter,
 ) -> PluginsResult<(Vec<PluginRecord>, i64)> {
     let rows = sqlx::query(PLUGIN_PAGE_SQL_CATALOG)
         .bind(tenant_id as i64)
@@ -1451,7 +1485,8 @@ pub async fn list_catalog_plugins_page(
         .bind(user_id as i64)
         .bind(keyword_pattern(keyword))
         .bind(filter.category_code())
-        .bind(filter.role_codes().to_vec())
+        .bind(visibility.is_enabled())
+        .bind(visibility.viewer().role_codes().to_vec())
         .bind(featured_only)
         .bind(match sort {
             PluginCatalogSort::UpdatedAtDesc => "updated_at_desc",
@@ -1470,7 +1505,8 @@ pub async fn list_catalog_plugins_page(
             .bind(user_id as i64)
             .bind(keyword_pattern(keyword))
             .bind(filter.category_code())
-            .bind(filter.role_codes().to_vec())
+            .bind(visibility.is_enabled())
+            .bind(visibility.viewer().role_codes().to_vec())
             .bind(featured_only)
             .bind(match sort {
                 PluginCatalogSort::UpdatedAtDesc => "updated_at_desc",
@@ -1523,6 +1559,7 @@ pub async fn get_catalog_plugin(
     organization_id: u64,
     user_id: u64,
     plugin_key: &str,
+    visibility: &VisibilityFilter,
 ) -> PluginsResult<Option<PluginRecord>> {
     let scope = plugin_scope_predicate!("$3", "$4");
     let query = format!(
@@ -1531,14 +1568,18 @@ pub async fn get_catalog_plugin(
         FROM ai_plugin
         WHERE tenant_id = $1 AND plugin_key = $2 AND {CATALOG_VISIBLE_FILTER}
           AND {scope}
+          AND {policy}
         LIMIT 1
-        "#
+        "#,
+        policy = plugin_policy_predicate!("$5", "$6")
     );
     let row = sqlx::query(sqlx::AssertSqlSafe(query.as_str()))
         .bind(tenant_id as i64)
         .bind(plugin_key)
         .bind(organization_id as i64)
         .bind(user_id as i64)
+        .bind(visibility.is_enabled())
+        .bind(visibility.viewer().role_codes().to_vec())
         .fetch_optional(pool)
         .await
         .map_err(map_sqlx)?;
@@ -1547,6 +1588,113 @@ pub async fn get_catalog_plugin(
     };
     hydrate_plugin_children(pool, tenant_id, std::slice::from_mut(&mut record)).await?;
     Ok(Some(record))
+}
+
+/// The tenant's role-restriction switch for the plugin catalog.
+pub async fn get_visibility_policy(
+    pool: &PgPool,
+    tenant_id: u64,
+) -> PluginsResult<VisibilityPolicyRecord> {
+    let row = sqlx::query(
+        "SELECT role_restriction_enabled, version, updated_at, updated_by
+         FROM plugin_visibility_policy WHERE tenant_id = $1",
+    )
+    .bind(tenant_id as i64)
+    .fetch_optional(pool)
+    .await
+    .map_err(map_sqlx)?;
+    match row {
+        Some(row) => Ok(VisibilityPolicyRecord {
+            role_restriction_enabled: row.try_get("role_restriction_enabled").map_err(map_sqlx)?,
+            version: row.try_get::<i64, _>("version").map_err(map_sqlx)? as u64,
+            updated_at: timestamp_to_rfc3339(row.try_get("updated_at").map_err(map_sqlx)?),
+            updated_by: row.try_get::<i64, _>("updated_by").map_err(map_sqlx)? as u64,
+        }),
+        None => Ok(VisibilityPolicyRecord {
+            role_restriction_enabled: false,
+            version: 1,
+            updated_at: String::new(),
+            updated_by: 0,
+        }),
+    }
+}
+
+/// Turns role restriction on or off with optimistic concurrency.
+pub async fn update_visibility_policy(
+    pool: &PgPool,
+    tenant_id: u64,
+    role_restriction_enabled: bool,
+    expected_version: u64,
+    updated_by: u64,
+) -> PluginsResult<VisibilityPolicyRecord> {
+    let mut tx = pool.begin().await.map_err(map_sqlx)?;
+    let tenant = tenant_id as i64;
+    let existing = sqlx::query_scalar::<_, i64>(
+        "SELECT version FROM plugin_visibility_policy WHERE tenant_id = $1 FOR UPDATE",
+    )
+    .bind(tenant)
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(map_sqlx)?;
+
+    match existing {
+        None if expected_version > 1 => {
+            return Err(PluginsServiceError::Conflict(
+                "visibility policy was created concurrently".to_string(),
+            ));
+        }
+        None => {
+            sqlx::query(
+                "INSERT INTO plugin_visibility_policy
+                     (tenant_id, role_restriction_enabled, version, updated_at, updated_by)
+                 VALUES ($1, $2, 1, CURRENT_TIMESTAMP, $3)",
+            )
+            .bind(tenant)
+            .bind(role_restriction_enabled)
+            .bind(updated_by as i64)
+            .execute(&mut *tx)
+            .await
+            .map_err(map_sqlx)?;
+        }
+        Some(version) if version as u64 != expected_version => {
+            return Err(PluginsServiceError::Conflict(
+                "visibility policy version changed".to_string(),
+            ));
+        }
+        Some(_) => {
+            sqlx::query(
+                "UPDATE plugin_visibility_policy
+                 SET role_restriction_enabled = $2,
+                     version = version + 1,
+                     updated_at = CURRENT_TIMESTAMP,
+                     updated_by = $3
+                 WHERE tenant_id = $1",
+            )
+            .bind(tenant)
+            .bind(role_restriction_enabled)
+            .bind(updated_by as i64)
+            .execute(&mut *tx)
+            .await
+            .map_err(map_sqlx)?;
+        }
+    }
+
+    let row = sqlx::query(
+        "SELECT role_restriction_enabled, version, updated_at, updated_by
+         FROM plugin_visibility_policy WHERE tenant_id = $1",
+    )
+    .bind(tenant)
+    .fetch_one(&mut *tx)
+    .await
+    .map_err(map_sqlx)?;
+    let record = VisibilityPolicyRecord {
+        role_restriction_enabled: row.try_get("role_restriction_enabled").map_err(map_sqlx)?,
+        version: row.try_get::<i64, _>("version").map_err(map_sqlx)? as u64,
+        updated_at: timestamp_to_rfc3339(row.try_get("updated_at").map_err(map_sqlx)?),
+        updated_by: row.try_get::<i64, _>("updated_by").map_err(map_sqlx)? as u64,
+    };
+    tx.commit().await.map_err(map_sqlx)?;
+    Ok(record)
 }
 
 pub async fn create_plugin(
@@ -1559,7 +1707,6 @@ pub async fn create_plugin(
     let id = resolve_entity_id(id_generator, record.id);
     let uuid = resolve_entity_uuid(&record.uuid);
     let tags_json = bind_string_list(&record.tags, "tags")?;
-    let role_codes_json = bind_string_list(&record.allowed_role_codes, "allowed_role_codes")?;
     let source_json = record
         .source
         .as_ref()
@@ -1584,7 +1731,7 @@ pub async fn create_plugin(
             featured_title_locales_json, featured_description_locales_json, featured_image_url,
             category_id, category_code, version_label, provider, implementation_type, visibility,
             manifest_json, source_json, marketplace_metadata_json, install_status, lifecycle_status, tags_json,
-            allowed_role_codes_json, version, created_by, updated_by,
+            role_restricted, version, created_by, updated_by,
             catalog_provider, catalog_url, catalog_page_url, owner_login, npm_package, tarball_url,
             repository_url, repository_path, repository_ref, registry_version, added_on, stars_count,
             stars_checked_at, downloads_count, downloads_start, downloads_end, downloads_checked_at,
@@ -1626,7 +1773,7 @@ pub async fn create_plugin(
         .bind(record.install_status.as_str())
         .bind(record.lifecycle_status.as_db_code())
         .bind(tags_json)
-        .bind(role_codes_json)
+        .bind(!record.allowed_role_codes.is_empty())
         .bind(record.version)
         .bind(operator_id as i64)
         .bind(operator_id as i64)
@@ -1655,7 +1802,15 @@ pub async fn create_plugin(
         .fetch_one(pool)
         .await
         .map_err(map_sqlx)?;
-    row_to_plugin(&row)
+    let created = row_to_plugin(&row)?;
+    replace_visibility_grants(
+        pool,
+        tenant_id,
+        created.id,
+        &record.allowed_role_codes,
+    )
+    .await?;
+    get_plugin(pool, tenant_id, &created.plugin_key).await
 }
 
 pub async fn update_plugin(
@@ -1666,7 +1821,6 @@ pub async fn update_plugin(
     record: PluginRecord,
 ) -> PluginsResult<PluginRecord> {
     let tags_json = bind_string_list(&record.tags, "tags")?;
-    let role_codes_json = bind_string_list(&record.allowed_role_codes, "allowed_role_codes")?;
     let source_json = record
         .source
         .as_ref()
@@ -1708,7 +1862,7 @@ pub async fn update_plugin(
             install_status = $22,
             lifecycle_status = $23,
             tags_json = $24,
-            allowed_role_codes_json = $25,
+            role_restricted = $25,
             organization_id = $26,
             owner_user_id = $27,
             version = ai_plugin.version + 1,
@@ -1763,7 +1917,7 @@ pub async fn update_plugin(
         .bind(record.install_status.as_str())
         .bind(record.lifecycle_status.as_db_code())
         .bind(tags_json)
-        .bind(role_codes_json)
+        .bind(!record.allowed_role_codes.is_empty())
         .bind(record.organization_id as i64)
         .bind(record.owner_user_id as i64)
         .bind(operator_id as i64)
@@ -1799,11 +1953,60 @@ pub async fn update_plugin(
         .fetch_optional(pool)
         .await
         .map_err(map_sqlx)?;
-    let Some(mut updated) = row.as_ref().map(row_to_plugin).transpose()? else {
+    let Some(updated) = row.as_ref().map(row_to_plugin).transpose()? else {
         return Err(PluginsServiceError::NotFound(plugin_key.to_string()));
     };
-    hydrate_plugin_children(pool, tenant_id, std::slice::from_mut(&mut updated)).await?;
-    Ok(updated)
+    replace_visibility_grants(
+        pool,
+        tenant_id,
+        updated.id,
+        &record.allowed_role_codes,
+    )
+    .await?;
+    get_plugin(pool, tenant_id, plugin_key).await
+}
+
+/// Replaces every role grant of one plugin and keeps `role_restricted` in the
+/// same transaction.
+async fn replace_visibility_grants(
+    pool: &PgPool,
+    tenant_id: u64,
+    plugin_id: i64,
+    role_codes: &[String],
+) -> PluginsResult<()> {
+    let mut tx = pool.begin().await.map_err(map_sqlx)?;
+    let tenant = tenant_id as i64;
+    let resource = plugin_id;
+    let grants = normalize_allowed_role_codes(role_codes);
+    sqlx::query("DELETE FROM plugin_visibility_grant WHERE tenant_id = $1 AND resource_id = $2")
+        .bind(tenant)
+        .bind(resource)
+        .execute(&mut *tx)
+        .await
+        .map_err(map_sqlx)?;
+    if !grants.is_empty() {
+        sqlx::query(
+            "INSERT INTO plugin_visibility_grant (tenant_id, resource_id, role_code)
+             SELECT $1, $2, UNNEST($3::text[])",
+        )
+        .bind(tenant)
+        .bind(resource)
+        .bind(&grants)
+        .execute(&mut *tx)
+        .await
+        .map_err(map_sqlx)?;
+    }
+    sqlx::query(
+        "UPDATE ai_plugin SET role_restricted = $3 WHERE tenant_id = $1 AND id = $2",
+    )
+    .bind(tenant)
+    .bind(resource)
+    .bind(!grants.is_empty())
+    .execute(&mut *tx)
+    .await
+    .map_err(map_sqlx)?;
+    tx.commit().await.map_err(map_sqlx)?;
+    Ok(())
 }
 
 pub async fn delete_plugin(
@@ -1869,23 +2072,23 @@ mod tests {
         let catalog_plugin_sql = PLUGIN_PAGE_SQL_CATALOG;
         assert!(catalog_plugin_sql.contains("COUNT(*) OVER()"));
         assert!(catalog_plugin_sql.contains(LIST_TOTAL_SQL_COLUMN));
-        assert!(catalog_plugin_sql.contains("LIMIT $9 OFFSET $10"));
+        assert!(catalog_plugin_sql.contains("LIMIT $10 OFFSET $11"));
         assert!(catalog_plugin_sql.contains(plugin_keyword_predicate!("$4")));
         assert!(catalog_plugin_sql.contains("LOWER(name_locales_json::text) LIKE $4"));
         assert!(catalog_plugin_sql.contains("LOWER(description_locales_json::text) LIKE $4"));
         assert!(catalog_plugin_sql.contains(category_code_predicate!("$5")));
-        assert!(catalog_plugin_sql.contains(plugin_role_predicate!("$6")));
-        assert!(catalog_plugin_sql.contains("$8 = 'usage_count_desc'"));
+        assert!(catalog_plugin_sql.contains(plugin_policy_predicate!("$6", "$7")));
+        assert!(catalog_plugin_sql.contains("$9 = 'usage_count_desc'"));
         assert!(
             catalog_plugin_sql
-                .contains("CASE WHEN $7 = TRUE THEN featured_order END ASC NULLS LAST")
+                .contains("CASE WHEN $8 = TRUE THEN featured_order END ASC NULLS LAST")
         );
         assert!(catalog_plugin_sql.contains(
-            "CASE WHEN $7 = TRUE OR $8 = 'usage_count_desc' THEN usage_count END DESC NULLS LAST"
+            "CASE WHEN $8 = TRUE OR $9 = 'usage_count_desc' THEN usage_count END DESC NULLS LAST"
         ));
         assert!(catalog_plugin_sql.contains("THEN usage_count END DESC NULLS LAST"));
         assert!(catalog_plugin_sql.contains("THEN NULL ELSE updated_at END DESC NULLS LAST"));
-        assert!(catalog_plugin_sql.ends_with("LIMIT $9 OFFSET $10"));
+        assert!(catalog_plugin_sql.ends_with("LIMIT $10 OFFSET $11"));
 
         for sql in [CATEGORY_PAGE_SQL_ADMIN, CATEGORY_PAGE_SQL_CATALOG] {
             assert!(sql.contains("COUNT(*) OVER()"));

@@ -33,7 +33,7 @@
   "baseUrl": "http://127.0.0.1:18101",
   "standardProfile": "sdkwork-v3",
   "fixedSdkVersion": "0.1.0",
-  "ownerOnlyOperationCount": 11,
+  "ownerOnlyOperationCount": 13,
   "operations": [
     {
       "method": "POST",
@@ -67,6 +67,11 @@
     },
     {
       "method": "GET",
+      "operationId": "pluginsAdmin.getVisibilityPolicy",
+      "path": "/backend/v3/api/plugins/visibility_policy"
+    },
+    {
+      "method": "GET",
       "operationId": "pluginsAdmin.listCategories",
       "path": "/backend/v3/api/plugin_categories"
     },
@@ -89,6 +94,11 @@
       "method": "PUT",
       "operationId": "pluginsAdmin.updatePlugin",
       "path": "/backend/v3/api/plugins/{pluginKey}"
+    },
+    {
+      "method": "PUT",
+      "operationId": "pluginsAdmin.updateVisibilityPolicy",
+      "path": "/backend/v3/api/plugins/visibility_policy"
     }
   ],
   "managedBy": "tools/plugins_sdk_generator_runner.mjs"

@@ -7,9 +7,10 @@ use async_trait::async_trait;
 
 use sdkwork_plugins_contract::{
     PluginCategoryRecord, PluginInstallationRecord, PluginLifecycleStatus,
-    PluginRecord, PluginVisibility,
+    PluginRecord, PluginVisibility, VisibilityPolicyRecord,
 };
 use sdkwork_utils_rust::{uuid, CatalogViewFilter};
+use sdkwork_utils_rust::data_visibility::VisibilityFilter;
 
 use crate::{PluginCatalogSort, PluginsRepository, PluginsResult, PluginsServiceError};
 
@@ -430,11 +431,16 @@ impl PluginsRepository for InMemoryPluginRepository {
         tenant_id: u64,
         organization_id: u64,
         user_id: u64,
+        visibility: &VisibilityFilter,
     ) -> PluginsResult<Vec<PluginRecord>> {
         let mut records = self.list_plugins(tenant_id).await?;
         records.retain(|record| {
             record.lifecycle_status == PluginLifecycleStatus::Active
                 && plugin_in_scope(record, organization_id, user_id)
+                && visibility.allows_record(
+                    !record.allowed_role_codes.is_empty(),
+                    &record.allowed_role_codes,
+                )
         });
         Ok(records)
     }
@@ -466,9 +472,10 @@ impl PluginsRepository for InMemoryPluginRepository {
         keyword: Option<&str>,
         limit: i64,
         offset: i64,
+        visibility: &VisibilityFilter,
     ) -> PluginsResult<(Vec<PluginRecord>, i64)> {
         let records = self
-            .list_catalog_plugins(tenant_id, organization_id, user_id)
+            .list_catalog_plugins(tenant_id, organization_id, user_id, visibility)
             .await?;
         let filtered = records
             .into_iter()
@@ -508,6 +515,7 @@ impl PluginsRepository for InMemoryPluginRepository {
         organization_id: u64,
         user_id: u64,
         plugin_key: &str,
+        visibility: &VisibilityFilter,
     ) -> PluginsResult<Option<PluginRecord>> {
         let state = self.state.lock().map_err(map_poison)?;
         Ok(state
@@ -516,8 +524,41 @@ impl PluginsRepository for InMemoryPluginRepository {
             .filter(|record| {
                 record.lifecycle_status == PluginLifecycleStatus::Active
                     && plugin_in_scope(record, organization_id, user_id)
+                    && visibility.allows_record(
+                        !record.allowed_role_codes.is_empty(),
+                        &record.allowed_role_codes,
+                    )
             })
             .cloned())
+    }
+
+    async fn get_visibility_policy(
+        &self,
+        tenant_id: u64,
+    ) -> PluginsResult<VisibilityPolicyRecord> {
+        let _ = tenant_id;
+        Ok(VisibilityPolicyRecord {
+            role_restriction_enabled: false,
+            version: 1,
+            updated_at: String::new(),
+            updated_by: 0,
+        })
+    }
+
+    async fn update_visibility_policy(
+        &self,
+        tenant_id: u64,
+        role_restriction_enabled: bool,
+        _expected_version: u64,
+        updated_by: u64,
+    ) -> PluginsResult<VisibilityPolicyRecord> {
+        let _ = tenant_id;
+        Ok(VisibilityPolicyRecord {
+            role_restriction_enabled,
+            version: 2,
+            updated_at: String::new(),
+            updated_by,
+        })
     }
 
     async fn get_plugin(&self, tenant_id: u64, plugin_key: &str) -> PluginsResult<PluginRecord> {

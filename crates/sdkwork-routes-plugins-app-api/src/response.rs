@@ -26,6 +26,7 @@ impl From<sdkwork_intelligence_plugins_service::PluginsServiceError> for ApiProb
         match error {
             PluginsServiceError::NotFound(message) => ApiProblem::not_found(message),
             PluginsServiceError::InvalidArgument(message) => ApiProblem::bad_request(message),
+            PluginsServiceError::Conflict(message) => ApiProblem::conflict(message),
             PluginsServiceError::Repository(message) => ApiProblem::internal_server_error(message),
         }
     }
@@ -163,6 +164,15 @@ impl ApiProblem {
         }
     }
 
+    /// A state conflict, such as an optimistic version that moved on.
+    pub fn conflict(message: impl Into<String>) -> Self {
+        Self {
+            message: message.into(),
+            status: StatusCode::CONFLICT,
+            result_code: Some(SdkWorkResultCode::Conflict),
+        }
+    }
+
     pub fn internal_server_error(message: impl Into<String>) -> Self {
         Self {
             message: message.into(),
@@ -174,6 +184,7 @@ impl ApiProblem {
     fn framework_error(&self) -> WebFrameworkError {
         let kind = match self.status {
             StatusCode::BAD_REQUEST => WebFrameworkErrorKind::BadRequest,
+            StatusCode::CONFLICT => WebFrameworkErrorKind::Conflict,
             StatusCode::NOT_FOUND => WebFrameworkErrorKind::NotFound,
             StatusCode::FORBIDDEN => WebFrameworkErrorKind::Forbidden,
             StatusCode::INTERNAL_SERVER_ERROR => WebFrameworkErrorKind::InternalServerError,

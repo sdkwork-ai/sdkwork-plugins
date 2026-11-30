@@ -1,7 +1,7 @@
 import { backendApiPath } from './paths';
 import type { ApiRequestOptions, HttpClient } from '../http/client';
 
-import type { CreatePluginCategoryCommand, CreatePluginCommand, FeaturedShelfRecord, MovePluginCategoryCommand, PageInfo, PluginCategoryRecord, PluginRecord, SdkWorkCommandData, UpdatePluginCategoryCommand, UpdatePluginCommand, UpsertFeaturedShelfCommand } from '../types';
+import type { CreatePluginCategoryCommand, CreatePluginCommand, FeaturedShelfRecord, MovePluginCategoryCommand, PageInfo, PluginCategoryRecord, PluginRecord, SdkWorkCommandData, UpdatePluginCategoryCommand, UpdatePluginCommand, UpdateVisibilityPolicyCommand, UpsertFeaturedShelfCommand, VisibilityPolicyRecord } from '../types';
 
 
 export class PluginsAdminFeaturedShelvesApi {
@@ -106,6 +106,16 @@ export class PluginsAdminApi {
 /** Plugins pluginsAdmin.deletePlugin */
   async deletePlugin(pluginKey: string, requestOptions?: ApiRequestOptions): Promise<void> {
     return this.client.request<void>(backendApiPath(`/plugins/${serializePathParameter(pluginKey, { name: 'pluginKey', style: 'simple', explode: false })}`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'DELETE' as any });
+  }
+
+/** Plugins pluginsAdmin.getVisibilityPolicy */
+  async getVisibilityPolicy(requestOptions?: ApiRequestOptions): Promise<VisibilityPolicyRecord> {
+    return this.client.request<VisibilityPolicyRecord>(backendApiPath(`/plugins/visibility_policy`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'GET' as any, sdkworkUnwrapKind: 'item' });
+  }
+
+/** Plugins pluginsAdmin.updateVisibilityPolicy */
+  async updateVisibilityPolicy(body: UpdateVisibilityPolicyCommand, requestOptions?: ApiRequestOptions): Promise<VisibilityPolicyRecord> {
+    return this.client.request<VisibilityPolicyRecord>(backendApiPath(`/plugins/visibility_policy`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'PUT' as any, body, contentType: 'application/json', sdkworkUnwrapKind: 'item' });
   }
 }
 

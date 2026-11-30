@@ -2148,7 +2148,10 @@ dependencies = [
 name = "sdkwork-iam-context-service"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
+ "chrono",
  "sdkwork-utils-rust",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

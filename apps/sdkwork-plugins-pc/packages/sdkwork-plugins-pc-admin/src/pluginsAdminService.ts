@@ -8,7 +8,9 @@ import {
   type PluginRecord,
   type UpdatePluginCategoryCommand,
   type UpdatePluginCommand,
+  type UpdateVisibilityPolicyCommand,
   type UpsertFeaturedShelfCommand,
+  type VisibilityPolicyRecord,
 } from '@sdkwork/plugins-backend-sdk';
 import type { SdkworkDriveAppClient } from '@sdkwork/drive-app-sdk';
 import type { SdkworkPluginsAppClient as SdkworkCatalogSdkClient } from '@sdkwork/plugins-app-sdk';
@@ -98,6 +100,18 @@ export async function listPluginCategories(
   params?: PluginsAdminListParams,
 ): Promise<PluginsAdminCategoryPage> {
   return getPluginsAdminBackendSdkClient().pluginsAdmin.listCategories(params);
+}
+
+/** Reads the tenant's role-restriction switch for the plugin catalog. */
+export async function getVisibilityPolicy(): Promise<VisibilityPolicyRecord> {
+  return getPluginsAdminBackendSdkClient().pluginsAdmin.getVisibilityPolicy();
+}
+
+/** Flips the tenant's role-restriction switch with optimistic concurrency. */
+export async function updateVisibilityPolicy(
+  body: UpdateVisibilityPolicyCommand,
+): Promise<VisibilityPolicyRecord> {
+  return getPluginsAdminBackendSdkClient().pluginsAdmin.updateVisibilityPolicy(body);
 }
 
 export async function createPluginCategory(

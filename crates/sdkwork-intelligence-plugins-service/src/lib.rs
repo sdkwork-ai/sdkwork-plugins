@@ -26,8 +26,15 @@ pub use commands::{
 pub use in_memory::InMemoryPluginRepository;
 use sdkwork_plugins_contract::{
     PluginCategoryRecord, PluginInstallationRecord,
-    PluginInstallationSyncCommand, PluginRecord,
+    PluginInstallationSyncCommand, PluginRecord, VisibilityPolicyRecord,
 };
+use sdkwork_utils_rust::data_visibility::{VisibilityFilter, VisibilityPolicy, VisibilityViewer};
+
+/// Disabled-policy viewer used by internal callers that do not carry a role
+/// scope (tests and owner-only paths).
+fn all_roles_filter() -> VisibilityFilter {
+    VisibilityFilter::new(&VisibilityPolicy::all_roles(), VisibilityViewer::default())
+}
 use sdkwork_utils_rust::CatalogViewFilter;
 
 #[derive(Debug, Error)]
@@ -36,6 +43,8 @@ pub enum PluginsServiceError {
     NotFound(String),
     #[error("invalid argument: {0}")]
     InvalidArgument(String),
+    #[error("conflict: {0}")]
+    Conflict(String),
     #[error("repository error: {0}")]
     Repository(String),
 }
@@ -160,6 +169,7 @@ pub trait PluginsRepository: Send + Sync {
         tenant_id: u64,
         organization_id: u64,
         user_id: u64,
+        visibility: &VisibilityFilter,
     ) -> PluginsResult<Vec<PluginRecord>>;
 
     /// Paged catalog-visible plugins; the total is the filtered, visible row
@@ -176,6 +186,7 @@ pub trait PluginsRepository: Send + Sync {
         keyword: Option<&str>,
         limit: i64,
         offset: i64,
+        visibility: &VisibilityFilter,
     ) -> PluginsResult<(Vec<PluginRecord>, i64)>;
 
     /// Catalog plugin by key: `None` when no `active` row is inside the
@@ -187,7 +198,18 @@ pub trait PluginsRepository: Send + Sync {
         organization_id: u64,
         user_id: u64,
         plugin_key: &str,
+        visibility: &VisibilityFilter,
     ) -> PluginsResult<Option<PluginRecord>>;
+
+    async fn get_visibility_policy(&self, tenant_id: u64)
+        -> PluginsResult<VisibilityPolicyRecord>;
+    async fn update_visibility_policy(
+        &self,
+        tenant_id: u64,
+        role_restriction_enabled: bool,
+        expected_version: u64,
+        updated_by: u64,
+    ) -> PluginsResult<VisibilityPolicyRecord>;
 
     async fn get_plugin(&self, tenant_id: u64, plugin_key: &str) -> PluginsResult<PluginRecord>;
 
@@ -581,9 +603,10 @@ impl<R: PluginsRepository> PluginsService<R> {
         tenant_id: u64,
         organization_id: u64,
         user_id: u64,
+        visibility: &VisibilityFilter,
     ) -> PluginsResult<Vec<PluginRecord>> {
         self.repository
-            .list_catalog_plugins(tenant_id, organization_id, user_id)
+            .list_catalog_plugins(tenant_id, organization_id, user_id, visibility)
             .await
     }
 
@@ -600,6 +623,7 @@ impl<R: PluginsRepository> PluginsService<R> {
         keyword: Option<&str>,
         limit: i64,
         offset: i64,
+        visibility: &VisibilityFilter,
     ) -> PluginsResult<(Vec<PluginRecord>, i64)> {
         self.repository
             .list_catalog_plugins_page(
@@ -612,11 +636,28 @@ impl<R: PluginsRepository> PluginsService<R> {
                 keyword,
                 limit,
                 offset,
+                visibility,
             )
             .await
     }
 
     /// One marketplace plugin by key, or `None` when the caller cannot see it.
+    pub async fn get_catalog_plugin_for_viewer(
+        &self,
+        tenant_id: u64,
+        organization_id: u64,
+        user_id: u64,
+        plugin_key: &str,
+        visibility: &VisibilityFilter,
+    ) -> PluginsResult<Option<PluginRecord>> {
+        validation::validate_plugin_key(plugin_key)?;
+        self.repository
+            .get_catalog_plugin(tenant_id, organization_id, user_id, plugin_key, visibility)
+            .await
+    }
+
+    /// Catalog lookup without an explicit viewer scope: the policy is disabled,
+    /// so only the lifecycle and audience gates apply.
     pub async fn get_catalog_plugin(
         &self,
         tenant_id: u64,
@@ -624,9 +665,37 @@ impl<R: PluginsRepository> PluginsService<R> {
         user_id: u64,
         plugin_key: &str,
     ) -> PluginsResult<Option<PluginRecord>> {
-        validation::validate_plugin_key(plugin_key)?;
+        self.get_catalog_plugin_for_viewer(
+            tenant_id,
+            organization_id,
+            user_id,
+            plugin_key,
+            &all_roles_filter(),
+        )
+        .await
+    }
+
+    pub async fn get_visibility_policy(
+        &self,
+        tenant_id: u64,
+    ) -> PluginsResult<VisibilityPolicyRecord> {
+        self.repository.get_visibility_policy(tenant_id).await
+    }
+
+    pub async fn update_visibility_policy(
+        &self,
+        tenant_id: u64,
+        role_restriction_enabled: bool,
+        expected_version: u64,
+        updated_by: u64,
+    ) -> PluginsResult<VisibilityPolicyRecord> {
         self.repository
-            .get_catalog_plugin(tenant_id, organization_id, user_id, plugin_key)
+            .update_visibility_policy(
+                tenant_id,
+                role_restriction_enabled,
+                expected_version,
+                updated_by,
+            )
             .await
     }
 
@@ -696,13 +765,14 @@ impl<R: PluginsRepository> PluginsService<R> {
     /// Store a mutation only after the Host confirmed it. Installation and
     /// update require a currently visible catalog row; removal reuses the
     /// previously stored snapshot so a retired catalog entry remains removable.
-    pub async fn sync_installation(
+    pub async fn sync_installation_for_viewer(
         &self,
         tenant_id: u64,
         organization_id: u64,
         user_id: u64,
         host_id: &str,
         command: PluginInstallationSyncCommand,
+        visibility: &VisibilityFilter,
     ) -> PluginsResult<PluginInstallationRecord> {
         validation::validate_plugin_key(&command.plugin_key)?;
         let host_id = host_id.trim();
@@ -738,7 +808,13 @@ impl<R: PluginsRepository> PluginsService<R> {
             }
             _ => self
                 .repository
-                .get_catalog_plugin(tenant_id, organization_id, user_id, &command.plugin_key)
+                .get_catalog_plugin(
+                    tenant_id,
+                    organization_id,
+                    user_id,
+                    &command.plugin_key,
+                    visibility,
+                )
                 .await?
                 .ok_or_else(|| PluginsServiceError::NotFound(command.plugin_key.clone()))?,
         };
@@ -787,6 +863,26 @@ impl<R: PluginsRepository> PluginsService<R> {
         self.repository
             .sync_installation(tenant_id, organization_id, user_id, record)
             .await
+    }
+
+    /// Installation sync without an explicit viewer scope (policy disabled).
+    pub async fn sync_installation(
+        &self,
+        tenant_id: u64,
+        organization_id: u64,
+        user_id: u64,
+        host_id: &str,
+        command: PluginInstallationSyncCommand,
+    ) -> PluginsResult<PluginInstallationRecord> {
+        self.sync_installation_for_viewer(
+            tenant_id,
+            organization_id,
+            user_id,
+            host_id,
+            command,
+            &all_roles_filter(),
+        )
+        .await
     }
 }
 

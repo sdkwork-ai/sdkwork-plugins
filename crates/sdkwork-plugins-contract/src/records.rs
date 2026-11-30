@@ -457,12 +457,25 @@ impl PluginInstallationStatus {
 pub fn normalize_allowed_role_codes(values: &[String]) -> Vec<String> {
     let mut codes = values
         .iter()
-        .map(|value| value.trim().to_string())
+        .map(|value| value.trim().to_ascii_lowercase())
         .filter(|value| !value.is_empty())
         .collect::<Vec<_>>();
     codes.sort();
     codes.dedup();
     codes
+}
+
+/// One tenant's role-restriction switch for the plugin catalog.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VisibilityPolicyRecord {
+    pub role_restriction_enabled: bool,
+    #[serde(with = "sdkwork_utils_rust::serde_uint64")]
+    pub version: u64,
+    /// RFC 3339 timestamp; empty when the tenant never configured the catalog.
+    pub updated_at: String,
+    #[serde(with = "sdkwork_utils_rust::serde_uint64")]
+    pub updated_by: u64,
 }
 
 #[cfg(test)]

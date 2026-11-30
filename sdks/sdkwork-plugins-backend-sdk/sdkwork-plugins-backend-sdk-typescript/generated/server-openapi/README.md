@@ -27,13 +27,7 @@ client.setAuthToken('your-auth-token');
 client.setAccessToken('your-access-token');
 
 // Use the SDK
-const params = {
-  page: 1,
-  page_size: 2,
-  cursor: 'cursor',
-  q: 'q',
-};
-const result = await client.pluginsAdmin.listCategories(params);
+const result = await client.pluginsAdmin.getVisibilityPolicy();
 ```
 
 ## Authentication
@@ -67,14 +61,8 @@ const client = new SdkworkBackendClient({
 ### plugins_admin
 
 ```typescript
-// Plugins pluginsAdmin.listCategories
-const params = {
-  page: 1,
-  page_size: 2,
-  cursor: 'cursor',
-  q: 'q',
-};
-const result = await client.pluginsAdmin.listCategories(params);
+// Plugins pluginsAdmin.getVisibilityPolicy
+const result = await client.pluginsAdmin.getVisibilityPolicy();
 ```
 
 ## Error Handling
@@ -83,13 +71,7 @@ const result = await client.pluginsAdmin.listCategories(params);
 import { SdkworkBackendClient, NetworkError, TimeoutError, AuthenticationError } from 'sdkwork-plugins-backend-sdk-generated-typescript';
 
 try {
-  const params = {
-    page: 1,
-    page_size: 2,
-    cursor: 'cursor',
-    q: 'q',
-  };
-  const result = await client.pluginsAdmin.listCategories(params);
+  const result = await client.pluginsAdmin.getVisibilityPolicy();
 } catch (error) {
   if (error instanceof AuthenticationError) {
     console.error('Authentication failed:', error.message);
