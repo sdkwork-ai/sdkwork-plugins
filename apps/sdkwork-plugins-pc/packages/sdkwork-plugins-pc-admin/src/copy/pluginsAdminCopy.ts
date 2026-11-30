@@ -458,7 +458,7 @@ const zh: PluginsAdminCopy = {
     description: '通过后端管理接口提供受管插件。',
     sections: {
       label: '插件管理视图',
-      catalog: '目录',
+      catalog: '插件',
       featured: '精选管理',
     },
     newPlugin: '新建插件',

@@ -268,6 +268,14 @@ export interface PluginsPageProps {
   roleCodes?: readonly string[];
   /** Tenant IAM role catalog; the picker falls back to the built-in set. */
   assignableRoles?: readonly { code: string; label: string }[];
+  /**
+   * Host-provided curated-placement actions for one plugin row.
+   *
+   * "Set featured" and "add to collection" are console-level placements owned
+   * by the composing host, so the catalog renders the slot it fills instead of
+   * reaching into another package's transport.
+   */
+  pluginActions?: (plugin: PluginRecord) => ReactNode;
 }
 
 type RoleScope = 'all' | 'mine';
@@ -310,6 +318,7 @@ function activeCategoryOptions(
 export function PluginsPage({
   roleCodes = [],
   assignableRoles,
+  pluginActions,
 }: PluginsPageProps = {}) {
   const copy = usePluginsAdminCopy();
   const locale = usePluginsAdminLocale();
@@ -755,6 +764,7 @@ export function PluginsPage({
                     </td>
                     <td>
                       <div className="flex flex-wrap justify-end gap-2">
+                        {pluginActions?.(record)}
                         <button
                           type="button"
                           className={SECONDARY_BUTTON_CLASS}
