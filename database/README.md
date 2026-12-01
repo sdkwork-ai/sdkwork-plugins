@@ -59,8 +59,8 @@ is kept for display only; the install target used by clients is the derived
 
 This module is in **initialization state** for greenfield deployments:
 
-1. **Baseline** — `database/ddl/baseline/{engine}/0001_plugins_baseline.sql` contains the full DDL snapshot, including the effects of migrations 0002–0006.
-2. **Migrations** — `database/migrations/{engine}/` keeps that ordered chain as the upgrade path for existing databases; it is not empty by design.
+1. **Baseline** — `database/ddl/baseline/{engine}/0001_plugins_baseline.sql` contains the full DDL snapshot.
+2. **Migrations** — `database/migrations/{engine}/` is reserved for post-GA incremental schema changes only. It is intentionally empty at initialization.
 3. **Drift** — run `pnpm db:drift:check` before release.
 
 ## Commands
