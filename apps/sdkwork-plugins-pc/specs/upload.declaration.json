@@ -10,6 +10,15 @@
       "uploadProfileCode": "archive",
       "retention": "long_term",
       "purpose": "Plugin package archive uploaded by an operator so the plugin can be installed."
+    },
+    {
+      "appResourceType": "plugin.catalog_image",
+      "appResourceIdKind": "entity",
+      "scene": "plugin-catalog-image",
+      "source": "sdkwork-plugins-pc",
+      "uploadProfileCode": "image",
+      "retention": "long_term",
+      "purpose": "Plugin cover, featured cover, and screenshot images uploaded by an operator."
     }
   ]
 }

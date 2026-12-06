@@ -35,6 +35,26 @@ export const PLUGIN_PACKAGE_ARTIFACT_UPLOAD = {
   uploadProfileCode: 'archive',
 } as const satisfies PluginUploadDeclarationEntry;
 
+/**
+ * Catalog imagery of one managed plugin: the card cover (`iconUrl`), the
+ * featured hero (`featuredImageUrl`) and the marketplace screenshot gallery
+ * (`marketplaceMetadata.screenshots`).
+ *
+ * All three are display media anchored to an existing plugin entity, so one
+ * image-shaped declaration covers every slot (`DRIVE_SPEC.md` §18).
+ */
+export const PLUGIN_CATALOG_IMAGE_UPLOAD = {
+  appResourceIdKind: 'entity',
+  appResourceType: 'plugin.catalog_image',
+  purpose:
+    'Plugin cover, featured cover, and screenshot images uploaded by an operator.',
+  retention: 'long_term',
+  scene: 'plugin-catalog-image',
+  source: PLUGINS_UPLOAD_SOURCE,
+  uploadProfileCode: 'image',
+} as const satisfies PluginUploadDeclarationEntry;
+
 export const PLUGIN_UPLOAD_DECLARATIONS: readonly PluginUploadDeclarationEntry[] = [
   PLUGIN_PACKAGE_ARTIFACT_UPLOAD,
+  PLUGIN_CATALOG_IMAGE_UPLOAD,
 ];

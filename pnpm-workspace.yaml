@@ -4,9 +4,20 @@ packages:
   - "sdks/sdkwork-plugins-backend-sdk/sdkwork-plugins-backend-sdk-typescript"
   - "sdks/sdkwork-plugins-app-sdk/sdkwork-plugins-app-sdk-typescript"
   - "../sdkwork-drive/sdks/sdkwork-drive-app-sdk/sdkwork-drive-app-sdk-typescript"
+  - "../sdkwork-drive/apps/sdkwork-drive-common/packages/sdkwork-drive-upload-image-core"
+  - "../sdkwork-drive/apps/sdkwork-drive-pc/packages/sdkwork-drive-pc-upload-image"
   - "../sdkwork-sdk-commons/sdkwork-sdk-common-typescript"
   - "../sdkwork-utils/packages/sdkwork-utils-typescript"
   - "../sdkwork-app-topology"
   - "../sdkwork-utils/packages/sdkwork-utils-rust"
   - "../sdkwork-appbase/packages/common/intelligence/sdkwork-featured-contracts"
   - "../sdkwork-appbase/packages/pc-react/foundation/sdkwork-featured-pc-react"
+
+# The Drive image-upload packages consume their toolchain through the catalog
+# (`DRIVE_SPEC.md` §18). Only the keys those packages reference are declared
+# here; every other package in this workspace keeps its explicit version range.
+catalog:
+  react: ^19.1.0
+  react-dom: ^19.1.0
+  typescript: ^5.9.0
+  tsx: ^4.23.12

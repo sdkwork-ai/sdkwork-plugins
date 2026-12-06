@@ -99,10 +99,6 @@ const en = {
     filters: {
       categoryLabel: 'Category',
       allCategories: 'All categories',
-      roleScopeLabel: 'Data scope',
-      roleScopeAll: 'All data',
-      roleScopeMine: 'My roles',
-      roleScopeUnavailable: 'The host did not supply the operator role codes.',
     },
     table: {
       plugin: 'Plugin',
@@ -119,6 +115,8 @@ const en = {
     visibilityPolicy: {
       title: 'Role-based visibility',
       toggle: 'Restrict visible plugins by role',
+      stateOn: 'On',
+      stateOff: 'Off',
       off: 'Off — every signed-in user sees the same published catalog.',
       on: 'On — a plugin with visible roles is shown only to users holding one of them; a plugin without roles stays open to everyone.',
       loading: 'Loading visibility policy…',
@@ -155,6 +153,9 @@ const en = {
       provider: 'Provider',
       tags: 'Tags (comma separated)',
       manifest: 'Manifest (JSON object)',
+      cover: 'Cover image',
+      featuredImage: 'Featured cover',
+      screenshots: 'Screenshots',
     },
     placeholders: {
       pluginKey: 'web-search',
@@ -170,6 +171,32 @@ const en = {
     editSubtitle: (pluginKey: string, status: string) => `${pluginKey} · status ${status}`,
     save: 'Save',
     sourceRequired: 'Select an artifact source before creating the plugin.',
+    images: {
+      coverHint: 'Shown on catalog cards and the management list. One image up to 5 MiB.',
+      featuredHint: 'Optional hero image used by the featured placement card.',
+      screenshotsHint: (max: number) => `Up to ${max} images, shown in this order.`,
+      screenshotsBadge: (count: number) =>
+        `${count} ${count === 1 ? 'screenshot' : 'screenshots'}`,
+      createHint:
+        'Save the plugin first, then upload its catalog images from the edit drawer.',
+      upload: {
+        pickImage: 'Upload image',
+        replaceImage: 'Replace image',
+        removeImage: 'Remove image',
+        retryUpload: 'Retry upload',
+        uploading: 'Uploading…',
+        uploadFailed: 'Upload failed',
+        invalidFileType: 'Only image files are supported.',
+        fileTooLarge: 'This image is too large.',
+        fileTooLargeDetail: 'Images must be {max} or smaller.',
+        emptyFile: 'This file is empty.',
+        tooManyFiles: 'Too many images selected.',
+        previewUnavailable: 'Preview unavailable',
+        chooseFromAlbum: 'Choose from album',
+        takePhoto: 'Take photo',
+        cancel: 'Cancel',
+      },
+    },
   },
   categories: {
     title: 'Plugin Categories',
@@ -473,10 +500,6 @@ const zh: PluginsAdminCopy = {
     filters: {
       categoryLabel: '分类',
       allCategories: '全部分类',
-      roleScopeLabel: '数据范围',
-      roleScopeAll: '全部数据',
-      roleScopeMine: '我的角色',
-      roleScopeUnavailable: '宿主未提供当前操作者的角色编码。',
     },
     table: {
       plugin: '插件',
@@ -493,6 +516,8 @@ const zh: PluginsAdminCopy = {
     visibilityPolicy: {
       title: '按角色显示',
       toggle: '按角色限制可见插件',
+      stateOn: '已开启',
+      stateOff: '已关闭',
       off: '关闭 — 所有登录用户看到同一份已发布目录。',
       on: '开启 — 配置了可见角色的插件仅对拥有对应角色的用户显示；未配置角色的插件对所有角色开放。',
       loading: '正在加载可见性策略…',
@@ -529,6 +554,9 @@ const zh: PluginsAdminCopy = {
       provider: '提供方',
       tags: '标签（逗号分隔）',
       manifest: '清单（JSON 对象）',
+      cover: '封面图',
+      featuredImage: '精选封面',
+      screenshots: '效果图',
     },
     placeholders: {
       pluginKey: 'web-search',
@@ -543,6 +571,30 @@ const zh: PluginsAdminCopy = {
     editSubtitle: (pluginKey, status) => `${pluginKey} · 状态 ${status}`,
     save: '保存',
     sourceRequired: '创建插件前，请先选择产物来源。',
+    images: {
+      coverHint: '展示在插件目录卡片与管理列表中，单张不超过 5 MiB。',
+      featuredHint: '可选，精选位卡片使用的主视觉图。',
+      screenshotsHint: (max) => `最多 ${max} 张，按此顺序展示。`,
+      screenshotsBadge: (count) => `${count} 张效果图`,
+      createHint: '请先保存插件，再在编辑抽屉中上传目录图片。',
+      upload: {
+        pickImage: '上传图片',
+        replaceImage: '更换图片',
+        removeImage: '移除图片',
+        retryUpload: '重试上传',
+        uploading: '上传中…',
+        uploadFailed: '上传失败',
+        invalidFileType: '仅支持图片文件。',
+        fileTooLarge: '图片过大。',
+        fileTooLargeDetail: '图片需小于 {max}。',
+        emptyFile: '文件为空。',
+        tooManyFiles: '选择的图片过多。',
+        previewUnavailable: '预览不可用',
+        chooseFromAlbum: '从相册选择',
+        takePhoto: '拍照',
+        cancel: '取消',
+      },
+    },
   },
   categories: {
     title: '插件分类管理',

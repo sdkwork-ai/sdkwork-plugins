@@ -32,9 +32,20 @@ import {
 } from './components/AdminListPagination.tsx';
 import { ArtifactSourceField } from './components/ArtifactSourceField.tsx';
 import { CategorySelect } from './components/CategorySelect.tsx';
+import { PluginImageFields, type PluginImageDraft } from './components/PluginImageFields.tsx';
+import { PluginThumbnail } from './components/PluginThumbnail.tsx';
 import { RoleMultiSelect } from './components/RoleMultiSelect.tsx';
 import { SurfaceDrawer, ConfirmModal } from './components/SurfaceOverlay.tsx';
 import { PluginsFeaturedPage } from './pages/PluginsFeaturedPage.tsx';
+import {
+  isDirectImageUrl,
+  pluginScreenshotCount,
+  readPluginCatalogMedia,
+  readPluginManifestMedia,
+  screenshotsChanged,
+  writePluginCatalogMedia,
+} from './pluginMedia.ts';
+import { createPluginCatalogImageUploadService } from './services/pluginCatalogImageUploadService.ts';
 
 const IMPLEMENTATION_OPTIONS = [
   'sdkwork-native',
@@ -236,12 +247,19 @@ function lastPageFor(totalItems: number, pageSize: number): number {
 function Field({
   label,
   children,
+  layout = 'inline',
 }: {
   label: string;
   children: ReactNode;
+  /**
+   * `inline` puts the label in a fixed leading column beside the control so a
+   * stack of fields reads as one aligned form. `stacked` keeps the label above
+   * the control for a field that needs the whole drawer width.
+   */
+  layout?: 'inline' | 'stacked';
 }) {
   return (
-    <label className="admin-field">
+    <label className={layout === 'stacked' ? 'admin-field--stacked' : 'admin-field--inline'}>
       <span className={LABEL_TEXT_CLASS}>{label}</span>
       {children}
     </label>
@@ -276,18 +294,6 @@ export interface PluginsPageProps {
    * reaching into another package's transport.
    */
   pluginActions?: (plugin: PluginRecord) => ReactNode;
-}
-
-type RoleScope = 'all' | 'mine';
-
-/**
- * True when the host supplied at least one usable operator role code.
- *
- * The role-scoped view is only meaningful with a populated scope, so the
- * switch stays disabled instead of offering a view the host cannot name.
- */
-function roleScopeCodesAvailable(roleCodes: readonly string[]): boolean {
-  return roleCodes.some((code) => code.trim().length > 0);
 }
 
 /**
@@ -346,7 +352,6 @@ export function PluginsPage({
    */
   const [appliedKeyword, setAppliedKeyword] = useState('');
   const [categoryCode, setCategoryCode] = useState('');
-  const [roleScope, setRoleScope] = useState<RoleScope>('all');
   /** 1-based page requested from the list endpoint. */
   const [page, setPage] = useState(1);
   /** Rows requested per page; the bar offers the shared size options. */
@@ -401,11 +406,6 @@ export function PluginsPage({
     return () => window.clearTimeout(timer);
   }, [keyword]);
 
-  const roleScopeCodes = useMemo(
-    () => (roleScope === 'mine' ? roleCodes.map((code) => code.trim()).filter(Boolean) : []),
-    [roleScope, roleCodes],
-  );
-
   const listParams = useMemo<PluginsAdminListParams | undefined>(() => {
     // The table pages on the server: `page`/`pageSize` bound the requested
     // window and `pageInfo.totalItems` reports the size of the whole filtered
@@ -417,11 +417,8 @@ export function PluginsPage({
     if (categoryCode.length > 0) {
       params.categoryCode = categoryCode;
     }
-    if (roleScopeCodes.length > 0) {
-      params.roleCodes = [...roleScopeCodes].sort().join(',');
-    }
     return params;
-  }, [page, pageSize, appliedKeyword, categoryCode, roleScopeCodes]);
+  }, [page, pageSize, appliedKeyword, categoryCode]);
 
   const reload = useCallback(() => {
     setReloadToken((token) => token + 1);
@@ -429,13 +426,12 @@ export function PluginsPage({
 
   /** True when a query control narrows the list, so the empty state can say so. */
   const filtersActive =
-    appliedKeyword.trim().length > 0 || categoryCode.length > 0 || roleScope === 'mine';
+    appliedKeyword.trim().length > 0 || categoryCode.length > 0;
 
   const clearFilters = useCallback(() => {
     setKeyword('');
     setAppliedKeyword('');
     setCategoryCode('');
-    setRoleScope('all');
     setPage(1);
   }, []);
 
@@ -523,19 +519,23 @@ export function PluginsPage({
    * route still exists, and this control only swaps the content of the
    * management page without touching the catalog state above.
    */
-  const sectionSwitch = (
-    <div className="flex flex-wrap items-center gap-3">
-      <div
-        className="admin-segmented"
-        role="group"
-        aria-label={copy.plugins.sections.label}
-      >
+  /*
+   * One control row: the section switch on the left, the active section's
+   * primary action on the right. The page title and its description were
+   * dropped — the selected tab already names the section and the host
+   * breadcrumb repeats the route, so a title band only cost vertical space
+   * above the table.
+   */
+  const pageHeader = (
+    <div className="admin-page-tabs">
+      <nav className="admin-page-tabs__list" role="tablist" aria-label={copy.plugins.sections.label}>
         {PLUGINS_PAGE_SECTIONS.map((option) => (
           <button
             key={option}
             type="button"
-            className="admin-segmented__item"
-            aria-pressed={section === option}
+            role="tab"
+            aria-selected={section === option}
+            className="admin-page-tabs__tab"
             onClick={() => setSection(option)}
           >
             {option === 'catalog'
@@ -543,6 +543,17 @@ export function PluginsPage({
               : copy.plugins.sections.featured}
           </button>
         ))}
+      </nav>
+      <div className="admin-page-tabs__actions">
+        {section === 'catalog' ? (
+          <button
+            type="button"
+            className="admin-button admin-button--primary"
+            onClick={() => setCreateOpen(true)}
+          >
+            {copy.plugins.newPlugin}
+          </button>
+        ) : null}
       </div>
     </div>
   );
@@ -550,7 +561,7 @@ export function PluginsPage({
   if (section === 'featured') {
     return (
       <section className="embedded-fill-page">
-        {sectionSwitch}
+        {pageHeader}
         <div className="flex min-h-0 flex-1 flex-col">
           <PluginsFeaturedPage assignableRoles={assignableRoles} />
         </div>
@@ -560,22 +571,7 @@ export function PluginsPage({
 
   return (
     <section className="embedded-fill-page">
-      {sectionSwitch}
-      <header className="admin-page-header">
-        <div>
-          <h1 className="admin-page-header__title">{copy.plugins.title}</h1>
-          <p className="admin-page-header__description">{copy.plugins.description}</p>
-        </div>
-        <div className="admin-page-header__actions">
-          <button
-            type="button"
-            className={PRIMARY_BUTTON_CLASS}
-            onClick={() => setCreateOpen(true)}
-          >
-            {copy.plugins.newPlugin}
-          </button>
-        </div>
-      </header>
+      {pageHeader}
 
       {error ? (
         <div role="alert" className="admin-alert admin-alert--error">
@@ -587,38 +583,6 @@ export function PluginsPage({
           {notice}
         </div>
       ) : null}
-
-      <div className="rounded-lg border border-slate-200 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-900">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-sm font-semibold text-slate-900 dark:text-zinc-100">
-              {copy.plugins.visibilityPolicy.title}
-            </h2>
-            <p className="mt-1 text-xs text-slate-500 dark:text-zinc-400">
-              {!policy
-                ? copy.plugins.visibilityPolicy.loading
-                : policy.roleRestrictionEnabled
-                  ? copy.plugins.visibilityPolicy.on
-                  : copy.plugins.visibilityPolicy.off}
-            </p>
-          </div>
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={policy?.roleRestrictionEnabled ?? false}
-              disabled={!policy || policySaving}
-              onChange={(event) => {
-                void toggleRoleRestriction(event.target.checked);
-              }}
-            />
-            <span>
-              {policySaving
-                ? copy.plugins.visibilityPolicy.saving
-                : copy.plugins.visibilityPolicy.toggle}
-            </span>
-          </label>
-        </div>
-      </div>
 
       <div className="data-surface">
         <div className="admin-list-toolbar">
@@ -650,38 +614,40 @@ export function PluginsPage({
                 ))}
               </select>
             </label>
-            <div className="admin-field">
-              <span className={LABEL_TEXT_CLASS}>{copy.plugins.filters.roleScopeLabel}</span>
-              <div
-                className="admin-segmented"
-                role="group"
-                aria-label={copy.plugins.filters.roleScopeLabel}
-              >
-                {(['all', 'mine'] as const).map((scope) => {
-                  const disabled = scope === 'mine' && roleScopeCodesAvailable(roleCodes) === false;
-                  return (
-                    <button
-                      key={scope}
-                      type="button"
-                      className="admin-segmented__item"
-                      aria-pressed={roleScope === scope}
-                      disabled={disabled}
-                      title={disabled ? copy.plugins.filters.roleScopeUnavailable : undefined}
-                      onClick={() => {
-                        setRoleScope(scope);
-                        setPage(1);
-                      }}
-                    >
-                      {scope === 'all'
-                        ? copy.plugins.filters.roleScopeAll
-                        : copy.plugins.filters.roleScopeMine}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
           </div>
           <div className="admin-list-toolbar__actions">
+            {/* Tenant policy: off keeps the catalog identical for every viewer;
+                on narrows each restricted plugin to its granted IAM roles. The
+                server enforces it, so this is a governance decision, not a
+                client filter — but it is a single switch, so it belongs at the
+                right end of the catalog's own header band. */}
+            <label className="admin-policy-toggle">
+              <input
+                type="checkbox"
+                checked={policy?.roleRestrictionEnabled ?? false}
+                disabled={!policy || policySaving}
+                onChange={(event) => {
+                  void toggleRoleRestriction(event.target.checked);
+                }}
+              />
+              <span className="admin-policy-toggle__label">
+                {copy.plugins.visibilityPolicy.title}
+              </span>
+              <span className="admin-policy-toggle__state" aria-live="polite">
+                {!policy
+                  ? copy.plugins.visibilityPolicy.loading
+                  : policySaving
+                    ? copy.plugins.visibilityPolicy.saving
+                    : policy.roleRestrictionEnabled
+                      ? copy.plugins.visibilityPolicy.stateOn
+                      : copy.plugins.visibilityPolicy.stateOff}
+              </span>
+              <span className="admin-policy-toggle__hint">
+                {policy?.roleRestrictionEnabled
+                  ? copy.plugins.visibilityPolicy.on
+                  : copy.plugins.visibilityPolicy.off}
+              </span>
+            </label>
             <button
               type="button"
               className={SECONDARY_BUTTON_CLASS}
@@ -729,8 +695,24 @@ export function PluginsPage({
                 {records.map((record) => (
                   <tr key={record.id}>
                     <td>
-                      <span className="admin-list-table__primary">{record.name}</span>
-                      <span className="admin-list-table__secondary font-mono">{record.pluginKey}</span>
+                      <div className="flex items-center gap-3">
+                        <PluginThumbnail record={record} />
+                        <span className="flex min-w-0 flex-col gap-1">
+                          <span className="flex flex-wrap items-center gap-2">
+                            <span className="admin-list-table__primary">{record.name}</span>
+                            {pluginScreenshotCount(record) > 0 ? (
+                              <Badge tone="neutral">
+                                {copy.pluginForm.images.screenshotsBadge(
+                                  pluginScreenshotCount(record),
+                                )}
+                              </Badge>
+                            ) : null}
+                          </span>
+                          <span className="admin-list-table__secondary font-mono">
+                            {record.pluginKey}
+                          </span>
+                        </span>
+                      </div>
                     </td>
                     <td>
                       {record.allowedRoleCodes.length === 0
@@ -920,11 +902,46 @@ function PluginEditorDrawer(props: PluginEditorDrawerProps) {
   const [source, setSource] = useState<PluginArtifactSource | null>(
     record?.source ?? null,
   );
+  /**
+   * Catalog image draft. The cover and featured hero persist on the plugin
+   * record, while the gallery goes to the curated metadata of a catalog row
+   * and to `manifest.catalogMedia` of a locally authored plugin — one draft
+   * object either way until the form is saved.
+   */
+  const [images, setImages] = useState<PluginImageDraft>(() => {
+    if (!record) {
+      return { iconUrl: '', featuredImageUrl: '', screenshots: [] };
+    }
+    const manifestMedia = readPluginManifestMedia(record.manifest);
+    return {
+      iconUrl: record.iconUrl || manifestMedia.cover,
+      featuredImageUrl: record.featuredImageUrl ?? '',
+      screenshots: readPluginCatalogMedia(record).screenshots,
+    };
+  });
+  /** Unedited image draft; used to avoid rewriting a manifest the operator did not touch. */
+  const [initialImages] = useState<PluginImageDraft | null>(() => {
+    if (!record) {
+      return null;
+    }
+    const manifestMedia = readPluginManifestMedia(record.manifest);
+    return {
+      iconUrl: record.iconUrl || manifestMedia.cover,
+      featuredImageUrl: record.featuredImageUrl ?? '',
+      screenshots: readPluginCatalogMedia(record).screenshots,
+    };
+  });
+  const [imagesUploading, setImagesUploading] = useState(false);
+  /** Built once per drawer: the service memoizes Drive preview reads. */
+  const imageUploadService = useMemo(() => createPluginCatalogImageUploadService(), []);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    // A save that races an in-flight upload would persist the previous image
+    // set, so the drawer waits for the field to settle (the button mirrors it).
+    if (imagesUploading) return;
     const parsedManifest = parseManifest(manifest, copy);
     if (typeof parsedManifest === 'string') {
       setFormError(parsedManifest);
@@ -938,8 +955,43 @@ function PluginEditorDrawer(props: PluginEditorDrawerProps) {
       setFormError(copy.errors.installStatusInvalid);
       return;
     }
+    const galleryChanged = record !== null && screenshotsChanged(record, images.screenshots);
+    const imagesDirty = initialImages !== null && (
+      images.iconUrl !== initialImages.iconUrl
+      || images.featuredImageUrl !== initialImages.featuredImageUrl
+      || images.screenshots.length !== initialImages.screenshots.length
+      || images.screenshots.some((uri, index) => uri !== initialImages.screenshots[index])
+    );
+    /**
+     * Gallery write target: a curated record merges into its marketplace
+     * metadata, while a locally authored plugin keeps `manifest.catalogMedia`.
+     * The operator's manifest draft is the merge base in both cases.
+     */
+    const mediaWrite = record && imagesDirty
+      ? writePluginCatalogMedia(
+          record,
+          { cover: images.iconUrl, screenshots: images.screenshots },
+          parsedManifest,
+        )
+      : null;
     setSubmitting(true);
     setFormError(null);
+    // The update contract reads an empty string as "clear the stored value"
+    // and an omitted/null field as "leave unchanged"; the create contract
+    // stores whatever it receives, so an unset image is simply omitted.
+    const iconUrl = trim(images.iconUrl);
+    const featuredImageUrl = trim(images.featuredImageUrl);
+    // The public featured hero is an `<img src>`; a Drive identity must not be
+    // written there because the storefront cannot resolve it.
+    const publicFeaturedImageUrl = isDirectImageUrl(featuredImageUrl) ? featuredImageUrl : '';
+    const imageFields = mediaWrite
+      ? { iconUrl: mediaWrite.iconUrl, featuredImageUrl: publicFeaturedImageUrl }
+      : {
+          // An untouched Drive identity is not a public `<img src>`; leaving it
+          // out keeps the update contract at "leave the stored column alone".
+          ...(isDirectImageUrl(iconUrl) ? { iconUrl } : {}),
+          ...(isDirectImageUrl(featuredImageUrl) ? { featuredImageUrl } : {}),
+        };
     const common = {
       name: trim(name),
       description: isBlank(description) ? undefined : trim(description),
@@ -949,7 +1001,13 @@ function PluginEditorDrawer(props: PluginEditorDrawerProps) {
       visibility,
       tags: parseTags(tags),
       allowedRoleCodes,
-      manifest: parsedManifest,
+      manifest: mediaWrite ? mediaWrite.manifest : parsedManifest,
+      ...imageFields,
+      // Only a changed gallery rewrites the curated metadata; an untouched
+      // projection is left byte-for-byte alone.
+      ...(mediaWrite?.marketplaceMetadata && galleryChanged
+        ? { marketplaceMetadata: mediaWrite.marketplaceMetadata }
+        : {}),
       ...(source ? { source } : {}),
     };
     const action =
@@ -1002,7 +1060,7 @@ function PluginEditorDrawer(props: PluginEditorDrawerProps) {
             type="submit"
             form={formId}
             className={PRIMARY_BUTTON_CLASS}
-            disabled={submitting || (props.mode === 'create' && !source)}
+            disabled={submitting || imagesUploading || (props.mode === 'create' && !source)}
           >
             {isEdit ? copy.pluginForm.save : copy.pluginForm.create}
           </button>
@@ -1034,7 +1092,8 @@ function PluginEditorDrawer(props: PluginEditorDrawerProps) {
             required
           />
         </Field>
-        <Field label={copy.pluginForm.fields.description}>
+        {/* A description runs to several lines, so it keeps the full width. */}
+        <Field label={copy.pluginForm.fields.description} layout="stacked">
           <textarea
             className={`${INPUT_CLASS} min-h-20`}
             value={description}
@@ -1048,7 +1107,9 @@ function PluginEditorDrawer(props: PluginEditorDrawerProps) {
           onChange={setCategoryCode}
           disabled={submitting}
         />
-        <div className="grid gap-3 sm:grid-cols-2">
+        {/* One field per row: the label column is what aligns the form, and a
+            two-column split breaks that alignment on the second field. */}
+        <div className="grid gap-4">
           <Field label={copy.pluginForm.fields.versionLabel}>
             <input
               className={INPUT_CLASS}
@@ -1089,7 +1150,7 @@ function PluginEditorDrawer(props: PluginEditorDrawerProps) {
             </Field>
           )}
         </div>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-4">
           <Field label={copy.pluginForm.fields.visibility}>
             <select
               className={INPUT_CLASS}
@@ -1133,7 +1194,16 @@ function PluginEditorDrawer(props: PluginEditorDrawerProps) {
           onChange={setSource}
           disabled={submitting}
         />
-        <Field label={copy.pluginForm.fields.manifest}>
+        <PluginImageFields
+          value={images}
+          onChange={setImages}
+          service={imageUploadService}
+          appResourceId={isEdit && record ? record.id : null}
+          disabled={submitting}
+          onUploadingChange={setImagesUploading}
+        />
+        {/* A JSON manifest is edited in place, so it keeps the full width. */}
+        <Field label={copy.pluginForm.fields.manifest} layout="stacked">
           <textarea
             className={`${INPUT_CLASS} font-mono text-xs`}
             value={manifest}

@@ -82,11 +82,21 @@ export function SurfaceDrawer({
           </div>
           <button
             type="button"
-            className="sdkwork-surface-drawer-close rounded p-1 text-lg leading-none text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200"
+            className="sdkwork-surface-drawer-close inline-flex h-8 w-8 items-center justify-center rounded text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500"
             onClick={onClose}
             aria-label={copy.overlay.close}
           >
-            ×
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              className="h-4 w-4"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={2}
+              strokeLinecap="round"
+            >
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
           </button>
         </header>
         <div className="sdkwork-surface-drawer-body flex-1 overflow-y-auto px-5 py-4">{children}</div>
