@@ -25,3 +25,10 @@ provisioned before a fold.
   `ai_plugin_install_target`, `ai_plugin_media`, and `ai_plugin_capability`
   tables, marks taxonomy provenance, and restores the two indexes 0004
   introduced that the consolidated baseline had absorbed without.
+- `0010_plugin_catalog_read_indexes` adds the partial indexes the marketplace
+  page orders through (`idx_ai_plugin_catalog_newest`,
+  `idx_ai_plugin_catalog_featured_order`, `idx_ai_plugin_catalog_usage`) and
+  `plugin_catalog_state`, the maintained per-tenant catalogue size the page
+  reads instead of counting its window. The state row is derived: a page for a
+  tenant without a row counts with its own predicates, and every plugin write
+  refreshes the row it has.

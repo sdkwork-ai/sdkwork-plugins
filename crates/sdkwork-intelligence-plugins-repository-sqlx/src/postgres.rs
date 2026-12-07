@@ -208,24 +208,90 @@ const PLUGIN_PAGE_SQL_ADMIN: &str = concat!(
     " ORDER BY updated_at DESC, plugin_key ASC LIMIT $5 OFFSET $6"
 );
 
-/// Catalog plugin page: the marketplace reads only `active` rows, inside the
-/// caller's visibility scope, and its window count therefore never includes
-/// admin-only or out-of-scope rows. Bind order: tenant, organization, user,
-/// keyword, category, policy switch, roles, featured, sort, limit, offset.
-const PLUGIN_PAGE_SQL_CATALOG: &str = concat!(
+/// Catalog page predicates: the marketplace reads only `active` rows, inside
+/// the caller's visibility scope, so a page never includes admin-only or
+/// out-of-scope rows. Bind order: tenant, organization, user, keyword,
+/// category, policy switch, roles; a page statement then binds its window.
+macro_rules! catalog_page_where {
+    () => {
+        concat!(
+            " FROM ai_plugin WHERE tenant_id = $1 AND ",
+            catalog_visible_filter!(),
+            " AND ",
+            plugin_scope_predicate!("$2", "$3"),
+            " AND ",
+            plugin_keyword_predicate!("$4"),
+            " AND ",
+            category_code_predicate!("$5"),
+            " AND ",
+            plugin_policy_predicate!("$6", "$7")
+        )
+    };
+}
+
+/// Newest-first catalog page, the marketplace default.
+///
+/// The order is static so it matches `idx_ai_plugin_catalog_newest` exactly: a
+/// parameterised `CASE` order (or a `NULLS LAST` modifier PostgreSQL cannot
+/// serve from a `DESC` index) forces a top-N sort and a temp spill instead.
+const PLUGIN_CATALOG_PAGE_SQL_NEWEST: &str = concat!(
     "SELECT ",
     plugin_columns!(),
-    ", COUNT(*) OVER() AS __list_total FROM ai_plugin WHERE tenant_id = $1 AND ",
+    catalog_page_where!(),
+    " ORDER BY updated_at DESC, plugin_key ASC LIMIT $8 OFFSET $9"
+);
+
+/// Usage-ranked catalog page, served by `idx_ai_plugin_catalog_usage`.
+const PLUGIN_CATALOG_PAGE_SQL_USAGE: &str = concat!(
+    "SELECT ",
+    plugin_columns!(),
+    catalog_page_where!(),
+    " ORDER BY usage_count DESC, updated_at DESC, plugin_key ASC LIMIT $8 OFFSET $9"
+);
+
+/// Featured-placement catalog page, served by
+/// `idx_ai_plugin_catalog_featured_order`.
+const PLUGIN_CATALOG_PAGE_SQL_FEATURED: &str = concat!(
+    "SELECT ",
+    plugin_columns!(),
+    catalog_page_where!(),
+    " AND is_featured ORDER BY featured_order ASC, plugin_key ASC LIMIT $8 OFFSET $9"
+);
+
+/// Exact total of one page's filtered set, for the shapes the maintained state
+/// row cannot answer (a keyword, a category selector, the featured shelf or the
+/// role policy) and for a catalog whose state row does not exist yet.
+const PLUGIN_CATALOG_COUNT_SQL: &str = concat!(
+    "SELECT COUNT(*) AS __catalog_total",
+    catalog_page_where!()
+);
+
+/// Total of one featured page; the featured shelf is a static predicate, so it
+/// needs its own count statement instead of a bound flag.
+const PLUGIN_CATALOG_COUNT_FEATURED_SQL: &str = concat!(
+    "SELECT COUNT(*) AS __catalog_total",
+    catalog_page_where!(),
+    " AND is_featured"
+);
+
+/// The maintained per-tenant catalog size, written by every plugin write
+/// (see [`refresh_catalog_state`]).
+const CATALOG_STATE_TOTAL_SQL: &str =
+    "SELECT item_count FROM plugin_catalog_state WHERE tenant_id = $1";
+
+/// Rewrites one tenant's state row and bumps its revision in one statement.
+///
+/// `item_count` is the tenant's catalog-visible size, the same set an
+/// unfiltered marketplace page is cut from. The row is derived data: losing it
+/// only sends the page total back to `COUNT(*)`.
+const CATALOG_STATE_REFRESH_SQL: &str = concat!(
+    "INSERT INTO plugin_catalog_state (tenant_id, revision, item_count, refreshed_at) ",
+    "SELECT $1, 1, COUNT(*), CURRENT_TIMESTAMP FROM ai_plugin WHERE tenant_id = $1 AND ",
     catalog_visible_filter!(),
-    " AND ",
-    plugin_scope_predicate!("$2", "$3"),
-    " AND ",
-    plugin_keyword_predicate!("$4"),
-    " AND ",
-    category_code_predicate!("$5"),
-    " AND ",
-    plugin_policy_predicate!("$6", "$7"),
-    " AND ($8 = FALSE OR is_featured = TRUE) ORDER BY CASE WHEN $8 = TRUE THEN featured_order END ASC NULLS LAST, CASE WHEN $8 = TRUE OR $9 = 'usage_count_desc' THEN usage_count END DESC NULLS LAST, CASE WHEN $8 = TRUE OR $9 = 'usage_count_desc' THEN NULL ELSE updated_at END DESC NULLS LAST, plugin_key ASC LIMIT $10 OFFSET $11"
+    " ON CONFLICT (tenant_id) DO UPDATE SET ",
+    "revision = plugin_catalog_state.revision + 1, ",
+    "item_count = EXCLUDED.item_count, ",
+    "refreshed_at = CURRENT_TIMESTAMP"
 );
 
 /// Admin category page; categories carry no role list, so the page predicate
@@ -272,6 +338,9 @@ fn keyword_pattern(keyword: Option<&str>) -> Option<String> {
 /// exact total. A page past the end has no row to carry it and reports zero
 /// here; the paged readers re-read the first row of the same query in that case
 /// so `pageInfo.totalItems` never depends on the requested page.
+///
+/// The marketplace catalog does not use this: its page carries no window count
+/// and reads its total from [`catalog_page_total`].
 fn page<T>(
     rows: Vec<sqlx::postgres::PgRow>,
     mapper: fn(&sqlx::postgres::PgRow) -> PluginsResult<T>,
@@ -282,6 +351,141 @@ fn page<T>(
         .unwrap_or(0);
     let items = rows.iter().map(mapper).collect::<PluginsResult<Vec<_>>>()?;
     Ok((items, total))
+}
+
+/// The page statement of one catalog shape.
+///
+/// `featured_only` and the requested order are resolved here, in Rust, so the
+/// statement keeps a static `ORDER BY` an index can serve. A `CASE` order would
+/// re-introduce the sort (and its temp spill) this repository exists to avoid.
+fn catalog_page_sql(featured_only: bool, sort: PluginCatalogSort) -> &'static str {
+    match (featured_only, sort) {
+        (true, _) => PLUGIN_CATALOG_PAGE_SQL_FEATURED,
+        (false, PluginCatalogSort::UsageCountDesc) => PLUGIN_CATALOG_PAGE_SQL_USAGE,
+        (false, PluginCatalogSort::UpdatedAtDesc) => PLUGIN_CATALOG_PAGE_SQL_NEWEST,
+    }
+}
+
+/// True when a catalog page narrows the tenant's catalog further than the
+/// maintained state row counts, so its total must be counted from the rows.
+///
+/// The state row holds the tenant's catalog-visible size. A keyword, a category
+/// selector, the featured shelf or the role policy each select a subset of it,
+/// and none of those subsets can be derived from one number.
+fn catalog_page_is_narrowed(
+    keyword: Option<&str>,
+    filter: &CatalogViewFilter,
+    featured_only: bool,
+    visibility: &VisibilityFilter,
+) -> bool {
+    keyword_pattern(keyword).is_some()
+        || filter.category_code().is_some()
+        || featured_only
+        || visibility.is_enabled()
+}
+
+/// The exact `total_items` of one catalog page.
+///
+/// The unfiltered marketplace page is the hot path the read indexes serve, so
+/// it reads the maintained `plugin_catalog_state.item_count` — one primary-key
+/// row — instead of counting the tenant's rows per request. Two shapes fall
+/// back to an exact `COUNT(*)` over the page's own predicates:
+///
+/// - a page narrowed by a keyword, a category, the featured shelf or the role
+///   policy, whose set is smaller than the catalog the state row counts;
+/// - a tenant without a state row yet (first boot before the first plugin
+///   write, or a database that has not run
+///   `0010_plugin_catalog_read_indexes`).
+///
+/// Both fallbacks are the same set the page cuts from, so `total_items`,
+/// `total_pages` and `has_more` keep their meaning in every shape.
+///
+/// `item_count` counts every catalog-visible plugin of the tenant, which is the
+/// set a tenant-wide marketplace call lists. A page whose caller scope hides
+/// another organization's or owner's scoped rows therefore still reports the
+/// tenant catalogue size; only the filters above make the total page-relative.
+async fn catalog_page_total(
+    pool: &PgPool,
+    tenant_id: u64,
+    organization_id: u64,
+    user_id: u64,
+    filter: &CatalogViewFilter,
+    featured_only: bool,
+    keyword: Option<&str>,
+    visibility: &VisibilityFilter,
+) -> PluginsResult<i64> {
+    if !catalog_page_is_narrowed(keyword, filter, featured_only, visibility) {
+        if let Some(total) = read_catalog_state_total(pool, tenant_id).await? {
+            return Ok(total);
+        }
+    }
+    let row = sqlx::query(if featured_only {
+        PLUGIN_CATALOG_COUNT_FEATURED_SQL
+    } else {
+        PLUGIN_CATALOG_COUNT_SQL
+    })
+    .bind(tenant_id as i64)
+    .bind(organization_id as i64)
+    .bind(user_id as i64)
+    .bind(keyword_pattern(keyword))
+    .bind(filter.category_code())
+    .bind(visibility.is_enabled())
+    .bind(visibility.viewer().role_codes().to_vec())
+    .fetch_one(pool)
+    .await
+    .map_err(map_sqlx)?;
+    row.try_get::<i64, _>("__catalog_total").map_err(map_sqlx)
+}
+
+/// One tenant's maintained catalog size, or `None` when the row is absent.
+async fn read_catalog_state_total(pool: &PgPool, tenant_id: u64) -> PluginsResult<Option<i64>> {
+    let row = sqlx::query(CATALOG_STATE_TOTAL_SQL)
+        .bind(tenant_id as i64)
+        .fetch_optional(pool)
+        .await;
+    match row {
+        Ok(row) => row
+            .map(|row| row.try_get::<i64, _>("item_count").map_err(map_sqlx))
+            .transpose(),
+        Err(error) if is_missing_state_table(&error) => {
+            tracing::warn!(
+                tenant_id,
+                error = %error,
+                "plugin catalog state row is not readable yet; the page total falls back to COUNT(*)"
+            );
+            Ok(None)
+        }
+        Err(error) => Err(map_sqlx(error)),
+    }
+}
+
+/// True when the state row cannot be read because its table does not exist:
+/// the database was provisioned before `0010_plugin_catalog_read_indexes`.
+fn is_missing_state_table(error: &sqlx::Error) -> bool {
+    matches!(
+        error,
+        sqlx::Error::Database(database)
+            if matches!(database.code().as_deref(), Some("42P01") | Some("42703"))
+    )
+}
+
+/// Rewrites one tenant's catalog state row after a plugin write.
+///
+/// Best-effort by design: the row is derived data kept for the page total, so a
+/// plugin write must not fail because its refresh did. A failed refresh leaves
+/// the previous count, and the reader that finds no row counts instead.
+async fn refresh_catalog_state(pool: &PgPool, tenant_id: u64) {
+    let result = sqlx::query(CATALOG_STATE_REFRESH_SQL)
+        .bind(tenant_id as i64)
+        .execute(pool)
+        .await;
+    if let Err(error) = result {
+        tracing::warn!(
+            tenant_id,
+            error = %error,
+            "refreshing the plugin catalog state row failed; the page total falls back to COUNT(*)"
+        );
+    }
 }
 
 fn map_sqlx(error: sqlx::Error) -> PluginsServiceError {
@@ -1466,6 +1670,10 @@ pub async fn list_catalog_plugins(
 }
 
 /// Catalog plugin page: the total counts only the visible, filtered rows.
+///
+/// The statement is chosen by shape and carries a static order, so the page
+/// reads its rows through one index and takes its total from
+/// [`catalog_page_total`] rather than from a window count over the same rows.
 pub async fn list_catalog_plugins_page(
     pool: &PgPool,
     tenant_id: u64,
@@ -1479,7 +1687,7 @@ pub async fn list_catalog_plugins_page(
     offset: i64,
     visibility: &VisibilityFilter,
 ) -> PluginsResult<(Vec<PluginRecord>, i64)> {
-    let rows = sqlx::query(PLUGIN_PAGE_SQL_CATALOG)
+    let rows = sqlx::query(catalog_page_sql(featured_only, sort))
         .bind(tenant_id as i64)
         .bind(organization_id as i64)
         .bind(user_id as i64)
@@ -1487,39 +1695,23 @@ pub async fn list_catalog_plugins_page(
         .bind(filter.category_code())
         .bind(visibility.is_enabled())
         .bind(visibility.viewer().role_codes().to_vec())
-        .bind(featured_only)
-        .bind(match sort {
-            PluginCatalogSort::UpdatedAtDesc => "updated_at_desc",
-            PluginCatalogSort::UsageCountDesc => "usage_count_desc",
-        })
         .bind(limit)
         .bind(offset)
         .fetch_all(pool)
         .await
         .map_err(map_sqlx)?;
-    let (mut items, mut total) = page(rows, row_to_plugin)?;
-    if items.is_empty() && offset > 0 {
-        total = sqlx::query(PLUGIN_PAGE_SQL_CATALOG)
-            .bind(tenant_id as i64)
-            .bind(organization_id as i64)
-            .bind(user_id as i64)
-            .bind(keyword_pattern(keyword))
-            .bind(filter.category_code())
-            .bind(visibility.is_enabled())
-            .bind(visibility.viewer().role_codes().to_vec())
-            .bind(featured_only)
-            .bind(match sort {
-                PluginCatalogSort::UpdatedAtDesc => "updated_at_desc",
-                PluginCatalogSort::UsageCountDesc => "usage_count_desc",
-            })
-            .bind(1_i64)
-            .bind(0_i64)
-            .fetch_optional(pool)
-            .await
-            .map_err(map_sqlx)?
-            .and_then(|row| row.try_get::<i64, _>(LIST_TOTAL_SQL_COLUMN).ok())
-            .unwrap_or(0);
-    }
+    let mut items = rows.iter().map(row_to_plugin).collect::<PluginsResult<Vec<_>>>()?;
+    let total = catalog_page_total(
+        pool,
+        tenant_id,
+        organization_id,
+        user_id,
+        filter,
+        featured_only,
+        keyword,
+        visibility,
+    )
+    .await?;
     hydrate_plugin_children(pool, tenant_id, &mut items).await?;
     Ok((items, total))
 }
@@ -1810,6 +2002,7 @@ pub async fn create_plugin(
         &record.allowed_role_codes,
     )
     .await?;
+    refresh_catalog_state(pool, tenant_id).await;
     get_plugin(pool, tenant_id, &created.plugin_key).await
 }
 
@@ -1963,6 +2156,7 @@ pub async fn update_plugin(
         &record.allowed_role_codes,
     )
     .await?;
+    refresh_catalog_state(pool, tenant_id).await;
     get_plugin(pool, tenant_id, plugin_key).await
 }
 
@@ -2028,10 +2222,13 @@ pub async fn delete_plugin(
         .fetch_optional(pool)
         .await
         .map_err(map_sqlx)?;
-    row.as_ref()
+    let deleted = row
+        .as_ref()
         .map(row_to_plugin)
         .transpose()?
-        .ok_or_else(|| PluginsServiceError::NotFound(plugin_key.to_string()))
+        .ok_or_else(|| PluginsServiceError::NotFound(plugin_key.to_string()))?;
+    refresh_catalog_state(pool, tenant_id).await;
+    Ok(deleted)
 }
 
 fn bind_string_list(items: &[String], field: &str) -> PluginsResult<serde_json::Value> {
@@ -2045,22 +2242,31 @@ fn bind_string_list(items: &[String], field: &str) -> PluginsResult<serde_json::
 mod tests {
     use super::*;
 
+    /// Every catalog page shape the repository can emit, newest first.
+    const CATALOG_PAGE_STATEMENTS: [&str; 3] = [
+        PLUGIN_CATALOG_PAGE_SQL_NEWEST,
+        PLUGIN_CATALOG_PAGE_SQL_USAGE,
+        PLUGIN_CATALOG_PAGE_SQL_FEATURED,
+    ];
+
     #[test]
     fn paged_queries_select_through_the_documented_visibility_filter() {
         assert!(PLUGIN_PAGE_SQL_ADMIN.contains(ACTIVE_ENTITY_FILTER));
-        assert!(PLUGIN_PAGE_SQL_CATALOG.contains(CATALOG_VISIBLE_FILTER));
         assert!(CATEGORY_PAGE_SQL_ADMIN.contains(ACTIVE_ENTITY_FILTER));
         assert!(CATEGORY_PAGE_SQL_CATALOG.contains(CATALOG_VISIBLE_FILTER));
 
         // A copy-paste swap would list admin-only rows (or hide live ones).
         assert!(!PLUGIN_PAGE_SQL_ADMIN.contains(CATALOG_VISIBLE_FILTER));
-        assert!(!PLUGIN_PAGE_SQL_CATALOG.contains(ACTIVE_ENTITY_FILTER));
         assert!(!CATEGORY_PAGE_SQL_ADMIN.contains(CATALOG_VISIBLE_FILTER));
         assert!(!CATEGORY_PAGE_SQL_CATALOG.contains(ACTIVE_ENTITY_FILTER));
+        for sql in CATALOG_PAGE_STATEMENTS {
+            assert!(sql.contains(CATALOG_VISIBLE_FILTER));
+            assert!(!sql.contains(ACTIVE_ENTITY_FILTER));
+        }
     }
 
     #[test]
-    fn paged_queries_count_and_window_in_one_statement() {
+    fn admin_and_category_pages_count_and_window_in_one_statement() {
         let admin_plugin_sql = PLUGIN_PAGE_SQL_ADMIN;
         assert!(admin_plugin_sql.contains("COUNT(*) OVER()"));
         assert!(admin_plugin_sql.contains(LIST_TOTAL_SQL_COLUMN));
@@ -2068,27 +2274,6 @@ mod tests {
         assert!(admin_plugin_sql.contains(plugin_keyword_predicate!("$2")));
         assert!(admin_plugin_sql.contains(category_code_predicate!("$3")));
         assert!(admin_plugin_sql.contains(plugin_role_predicate!("$4")));
-
-        let catalog_plugin_sql = PLUGIN_PAGE_SQL_CATALOG;
-        assert!(catalog_plugin_sql.contains("COUNT(*) OVER()"));
-        assert!(catalog_plugin_sql.contains(LIST_TOTAL_SQL_COLUMN));
-        assert!(catalog_plugin_sql.contains("LIMIT $10 OFFSET $11"));
-        assert!(catalog_plugin_sql.contains(plugin_keyword_predicate!("$4")));
-        assert!(catalog_plugin_sql.contains("LOWER(name_locales_json::text) LIKE $4"));
-        assert!(catalog_plugin_sql.contains("LOWER(description_locales_json::text) LIKE $4"));
-        assert!(catalog_plugin_sql.contains(category_code_predicate!("$5")));
-        assert!(catalog_plugin_sql.contains(plugin_policy_predicate!("$6", "$7")));
-        assert!(catalog_plugin_sql.contains("$9 = 'usage_count_desc'"));
-        assert!(
-            catalog_plugin_sql
-                .contains("CASE WHEN $8 = TRUE THEN featured_order END ASC NULLS LAST")
-        );
-        assert!(catalog_plugin_sql.contains(
-            "CASE WHEN $8 = TRUE OR $9 = 'usage_count_desc' THEN usage_count END DESC NULLS LAST"
-        ));
-        assert!(catalog_plugin_sql.contains("THEN usage_count END DESC NULLS LAST"));
-        assert!(catalog_plugin_sql.contains("THEN NULL ELSE updated_at END DESC NULLS LAST"));
-        assert!(catalog_plugin_sql.ends_with("LIMIT $10 OFFSET $11"));
 
         for sql in [CATEGORY_PAGE_SQL_ADMIN, CATEGORY_PAGE_SQL_CATALOG] {
             assert!(sql.contains("COUNT(*) OVER()"));
@@ -2102,12 +2287,125 @@ mod tests {
     }
 
     #[test]
+    fn catalog_pages_keep_their_predicates_and_use_static_orders() {
+        let where_clause = catalog_page_where!();
+        for sql in CATALOG_PAGE_STATEMENTS {
+            // The predicates are shared by every shape and by the count
+            // fallback, so a page can never count a different set than it cuts.
+            assert!(sql.contains(where_clause));
+            assert!(sql.contains(plugin_keyword_predicate!("$4")));
+            assert!(sql.contains("LOWER(name_locales_json::text) LIKE $4"));
+            assert!(sql.contains("LOWER(description_locales_json::text) LIKE $4"));
+            assert!(sql.contains(category_code_predicate!("$5")));
+            assert!(sql.contains(plugin_policy_predicate!("$6", "$7")));
+            assert!(sql.contains("$6::boolean = FALSE"));
+            // A parameterised (or NULLS LAST) order cannot be served by the
+            // index and brings back the top-N sort this shape avoids.
+            assert!(!sql.contains("CASE WHEN"));
+            assert!(!sql.contains("NULLS LAST"));
+            // The total comes from the state row, not from a window count.
+            assert!(!sql.contains("COUNT(*) OVER()"));
+            assert!(!sql.contains(LIST_TOTAL_SQL_COLUMN));
+            assert!(sql.ends_with("LIMIT $8 OFFSET $9"));
+        }
+
+        assert!(PLUGIN_CATALOG_PAGE_SQL_NEWEST
+            .ends_with(" ORDER BY updated_at DESC, plugin_key ASC LIMIT $8 OFFSET $9"));
+        assert!(PLUGIN_CATALOG_PAGE_SQL_USAGE.ends_with(
+            " ORDER BY usage_count DESC, updated_at DESC, plugin_key ASC LIMIT $8 OFFSET $9"
+        ));
+        assert!(PLUGIN_CATALOG_PAGE_SQL_FEATURED.ends_with(
+            " AND is_featured ORDER BY featured_order ASC, plugin_key ASC LIMIT $8 OFFSET $9"
+        ));
+    }
+
+    #[test]
+    fn catalog_page_statements_are_chosen_by_shape() {
+        assert_eq!(
+            catalog_page_sql(false, PluginCatalogSort::UpdatedAtDesc),
+            PLUGIN_CATALOG_PAGE_SQL_NEWEST
+        );
+        assert_eq!(
+            catalog_page_sql(false, PluginCatalogSort::UsageCountDesc),
+            PLUGIN_CATALOG_PAGE_SQL_USAGE
+        );
+        // The featured shelf keeps its placement order for either requested
+        // sort, exactly as the former CASE order did.
+        assert_eq!(
+            catalog_page_sql(true, PluginCatalogSort::UpdatedAtDesc),
+            PLUGIN_CATALOG_PAGE_SQL_FEATURED
+        );
+        assert_eq!(
+            catalog_page_sql(true, PluginCatalogSort::UsageCountDesc),
+            PLUGIN_CATALOG_PAGE_SQL_FEATURED
+        );
+    }
+
+    #[test]
+    fn catalog_totals_reuse_the_state_row_only_for_the_unfiltered_catalog() {
+        use sdkwork_utils_rust::data_visibility::{VisibilityPolicy, VisibilityViewer};
+
+        let viewer = || VisibilityViewer::new(Vec::new());
+        let open = VisibilityFilter::new(&VisibilityPolicy::all_roles(), viewer());
+        let restricted = VisibilityFilter::new(
+            &VisibilityPolicy {
+                role_restriction_enabled: true,
+                version: 1,
+            },
+            viewer(),
+        );
+        let all_data = CatalogViewFilter::all_data();
+        let one_category = CatalogViewFilter::from_query(Some("code-development"), None);
+
+        // The tenant-wide catalog: the maintained row is the exact total.
+        assert!(!catalog_page_is_narrowed(None, &all_data, false, &open));
+        // Each remaining predicate selects a subset the row cannot answer.
+        assert!(catalog_page_is_narrowed(Some("catalog"), &all_data, false, &open));
+        assert!(catalog_page_is_narrowed(None, &one_category, false, &open));
+        assert!(catalog_page_is_narrowed(None, &all_data, true, &open));
+        assert!(catalog_page_is_narrowed(None, &all_data, false, &restricted));
+        assert!(catalog_page_is_narrowed(
+            Some("catalog"),
+            &one_category,
+            true,
+            &restricted
+        ));
+        // A blank keyword is the unfiltered view, exactly like `None`.
+        assert!(!catalog_page_is_narrowed(Some("  "), &all_data, false, &open));
+    }
+
+    #[test]
+    fn catalog_state_row_is_read_and_refreshed_by_one_statement_each() {
+        assert_eq!(
+            CATALOG_STATE_TOTAL_SQL,
+            "SELECT item_count FROM plugin_catalog_state WHERE tenant_id = $1"
+        );
+        assert!(CATALOG_STATE_REFRESH_SQL.contains(CATALOG_VISIBLE_FILTER));
+        assert!(CATALOG_STATE_REFRESH_SQL.contains("ON CONFLICT (tenant_id) DO UPDATE"));
+        assert!(CATALOG_STATE_REFRESH_SQL
+            .contains("revision = plugin_catalog_state.revision + 1"));
+        assert!(CATALOG_STATE_REFRESH_SQL.contains("item_count = EXCLUDED.item_count"));
+
+        for sql in [PLUGIN_CATALOG_COUNT_SQL, PLUGIN_CATALOG_COUNT_FEATURED_SQL] {
+            assert!(sql.contains("SELECT COUNT(*) AS __catalog_total"));
+            assert!(sql.contains(catalog_page_where!()));
+            assert!(!sql.contains("ORDER BY"));
+            assert!(!sql.contains("LIMIT"));
+            assert!(!sql.contains("COUNT(*) OVER()"));
+        }
+        assert!(PLUGIN_CATALOG_COUNT_SQL.ends_with(plugin_policy_predicate!("$6", "$7")));
+        assert!(PLUGIN_CATALOG_COUNT_FEATURED_SQL.ends_with(" AND is_featured"));
+    }
+
+    #[test]
     fn catalog_pages_apply_the_visibility_scope_and_admin_pages_do_not() {
         let scope = plugin_scope_predicate!("$2", "$3");
-        assert!(
-            PLUGIN_PAGE_SQL_CATALOG.contains(scope),
-            "catalog page must scope every read to the caller"
-        );
+        for sql in CATALOG_PAGE_STATEMENTS {
+            assert!(
+                sql.contains(scope),
+                "catalog page must scope every read to the caller"
+            );
+        }
         // Three branches: tenant/public open to every caller, organization
         // pinned to the caller's organization, private pinned to the owner.
         assert!(scope.contains("visibility IN ('tenant', 'public')"));

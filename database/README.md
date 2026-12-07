@@ -10,7 +10,9 @@ tables). Layout follows DATABASE_FRAMEWORK_SPEC.md:
   databases provisioned before a baseline fold. Migrations are append-only and
   immutable once applied: `0002_plugin_artifact_sources`,
   `0003_plugin_marketplace_metadata`, `0004_plugin_marketplace_registry`,
-  `0005_plugin_catalog_completeness`, `0006_plugin_installation_sync`.
+  `0005_plugin_catalog_completeness`, `0006_plugin_installation_sync`,
+  `0007_plugin_category_taxonomy`, `0008_featured_curation`,
+  `0009_role_visibility_policy`, `0010_plugin_catalog_read_indexes`.
 - `seeds/` — `seed.manifest.json` plus `common/` and per-locale sets.
 - `fixtures/` — test fixtures.
 - `drift/policy.yaml` — drift observation policy.
@@ -25,6 +27,7 @@ tables). Layout follows DATABASE_FRAMEWORK_SPEC.md:
 | `ai_plugin_media` | Icon and screenshot rows, ordered per kind. |
 | `ai_plugin_capability` | Capability and red-line disclosures with their check time. |
 | `ai_plugin_installation` | One confirmed Host mutation per tenant, organization, user, device (`host_id`) and plugin: the action resolved to `installed` or `removed`, the package/version/spec the Host reported, and the complete catalog snapshot used at synchronization. `PUT /app/v3/api/plugin_installations/{hostId}` writes it after the Host confirms the change, keeping rows and their snapshots identical to the catalog record the client sees. |
+| `plugin_catalog_state` | The maintained catalogue size and revision of one tenant. `item_count` answers the marketplace page total and `revision` bumps on every plugin write. It is derived data: a page for a tenant without a row counts the same predicates instead, so a database that has not written one yet still pages correctly. |
 
 `ai_plugin.source_json` stores the SDKWork-owned artifact source used by the
 admin forms (a Drive archive, an existing Drive directory, or a Git repository
