@@ -334,6 +334,14 @@ export function PluginsPage({
    * itself, while the standalone featured route keeps its own entry point.
    */
   const [section, setSection] = useState<PluginsPageSection>('catalog');
+  /**
+   * Bumped by the tab strip's "new featured shelf" action.
+   *
+   * The curation panel owns its own drawer and transport, so creating one is a
+   * signal rather than a second implementation: the page only transports the
+   * operator's click into the panel that already knows how to create.
+   */
+  const [featuredCreateRequest, setFeaturedCreateRequest] = useState(0);
   const [records, setRecords] = useState<PluginRecord[]>([]);
   const [categories, setCategories] = useState<PluginCategoryRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -524,7 +532,8 @@ export function PluginsPage({
    * primary action on the right. The page title and its description were
    * dropped — the selected tab already names the section and the host
    * breadcrumb repeats the route, so a title band only cost vertical space
-   * above the table.
+   * above the table. Each section publishes its one create action here, so
+   * the featured panel renders no second header row above its table.
    */
   const pageHeader = (
     <div className="admin-page-tabs">
@@ -553,7 +562,15 @@ export function PluginsPage({
           >
             {copy.plugins.newPlugin}
           </button>
-        ) : null}
+        ) : (
+          <button
+            type="button"
+            className="admin-button admin-button--primary"
+            onClick={() => setFeaturedCreateRequest((request) => request + 1)}
+          >
+            {copy.featured.newShelf}
+          </button>
+        )}
       </div>
     </div>
   );
@@ -563,7 +580,11 @@ export function PluginsPage({
       <section className="embedded-fill-page">
         {pageHeader}
         <div className="flex min-h-0 flex-1 flex-col">
-          <PluginsFeaturedPage assignableRoles={assignableRoles} />
+          <PluginsFeaturedPage
+            assignableRoles={assignableRoles}
+            createRequest={featuredCreateRequest}
+            onCreateRequestHandled={() => setFeaturedCreateRequest(0)}
+          />
         </div>
       </section>
     );

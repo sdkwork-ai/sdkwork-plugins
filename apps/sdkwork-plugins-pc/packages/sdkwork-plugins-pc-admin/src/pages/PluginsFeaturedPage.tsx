@@ -137,6 +137,15 @@ function Field({
 export interface PluginsFeaturedPageProps {
   /** Tenant IAM role catalog; the role picker falls back to the built-in set. */
   assignableRoles?: readonly { code: string; label: string }[];
+  /**
+   * Incrementing counter; every change opens the create drawer once.
+   *
+   * The trigger belongs to the management page's tab strip, so the request is
+   * a value the owner controls rather than a callback this page calls outwards.
+   */
+  createRequest?: number;
+  /** Acknowledges a handled request so the owner can reset its counter. */
+  onCreateRequestHandled?: () => void;
 }
 
 /**
@@ -157,6 +166,8 @@ export interface PluginsFeaturedPageProps {
  */
 export function PluginsFeaturedPage({
   assignableRoles,
+  createRequest = 0,
+  onCreateRequestHandled,
 }: PluginsFeaturedPageProps = {}) {
   const copy = usePluginsAdminCopy();
   const [shelves, setShelves] = useState<PluginsAdminFeaturedShelf[]>([]);
@@ -209,6 +220,16 @@ export function PluginsFeaturedPage({
       active = false;
     };
   }, []);
+
+  // An owner-held request opens the create drawer, then the owner resets its
+  // counter so the same token never reopens a drawer the operator closed.
+  useEffect(() => {
+    if (createRequest <= 0) return;
+    setError(null);
+    setNotice(null);
+    setEditor({ mode: 'create' });
+    onCreateRequestHandled?.();
+  }, [createRequest, onCreateRequestHandled]);
 
   const reload = useCallback(() => {
     setReloadToken((token) => token + 1);
@@ -267,30 +288,9 @@ export function PluginsFeaturedPage({
 
   return (
     <section className="embedded-fill-page">
-      <header className="admin-page-header">
-        <div>
-          <h1 className="admin-page-header__title">{copy.featured.title}</h1>
-          <p className="admin-page-header__description">{copy.featured.description}</p>
-        </div>
-        <div className="admin-page-header__actions">
-          <button
-            type="button"
-            className={SECONDARY_BUTTON_CLASS}
-            onClick={reload}
-            disabled={loading || saving}
-          >
-            {copy.featured.refresh}
-          </button>
-          <button
-            type="button"
-            className={PRIMARY_BUTTON_CLASS}
-            disabled={saving}
-            onClick={() => setEditor({ mode: 'create' })}
-          >
-            {copy.featured.newShelf}
-          </button>
-        </div>
-      </header>
+      {/* No title header of its own: the management page's tab strip already
+          names the view and carries the one create action, so the shelves start
+          at the table instead of under a second title row. */}
 
       {error ? (
         <div role="alert" className="admin-alert admin-alert--error">
@@ -304,14 +304,8 @@ export function PluginsFeaturedPage({
       ) : null}
 
       <div className="data-surface">
-        <div className="admin-list-toolbar">
-          <div className="admin-list-toolbar__filters">
-            <span className="text-xs text-slate-500 dark:text-zinc-400">
-              {loading ? copy.featured.loading : copy.featured.total(orderedShelves.length)}
-            </span>
-          </div>
-        </div>
-
+        {/* No toolbar band either: the tab strip above is the only row between
+            the page frame and the shelf table. */}
         <div className="table-frame">
           {orderedShelves.length === 0 ? (
             <div className="admin-list-state">
