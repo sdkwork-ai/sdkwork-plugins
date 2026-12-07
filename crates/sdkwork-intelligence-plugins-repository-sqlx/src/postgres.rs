@@ -11,8 +11,10 @@ use sdkwork_plugins_contract::{
 };
 use sdkwork_utils_rust::{CatalogViewFilter, LIST_TOTAL_SQL_COLUMN};
 use sdkwork_utils_rust::data_visibility::VisibilityFilter;
+use sdkwork_web_bootstrap::CatalogCache;
 use sqlx::{PgPool, Postgres, Row, Transaction};
 
+use crate::catalog_snapshot::{page_from_snapshot, PluginCatalogSnapshot};
 use crate::entity_ids::{new_plugins_snowflake_id, new_plugins_uuid};
 use crate::json_util::{
     string_list_from_json, string_list_to_json, string_map_from_json, string_map_to_json,
@@ -36,7 +38,7 @@ const ACTIVE_ENTITY_FILTER: &str = active_entity_filter!();
 /// Catalog visibility: only `active` rows. The marketplace surface and the
 /// admin inventory therefore read the same table through two documented
 /// predicates instead of one predicate both callers reinterpret.
-const CATALOG_VISIBLE_FILTER: &str = catalog_visible_filter!();
+pub(crate) const CATALOG_VISIBLE_FILTER: &str = catalog_visible_filter!();
 
 macro_rules! category_columns {
     () => {
@@ -66,7 +68,7 @@ macro_rules! plugin_columns {
 
 const CATEGORY_SELECT: &str = category_columns!();
 
-const PLUGIN_SELECT: &str = plugin_columns!();
+pub(crate) const PLUGIN_SELECT: &str = plugin_columns!();
 
 /// Keyword predicate for one plugin page: the placeholder holds the nullable
 /// `%kw%` pattern, folded once by the caller.
@@ -372,7 +374,7 @@ fn catalog_page_sql(featured_only: bool, sort: PluginCatalogSort) -> &'static st
 /// The state row holds the tenant's catalog-visible size. A keyword, a category
 /// selector, the featured shelf or the role policy each select a subset of it,
 /// and none of those subsets can be derived from one number.
-fn catalog_page_is_narrowed(
+pub(crate) fn catalog_page_is_narrowed(
     keyword: Option<&str>,
     filter: &CatalogViewFilter,
     featured_only: bool,
@@ -766,7 +768,7 @@ fn row_to_category(row: &sqlx::postgres::PgRow) -> PluginsResult<PluginCategoryR
     })
 }
 
-fn row_to_plugin(row: &sqlx::postgres::PgRow) -> PluginsResult<PluginRecord> {
+pub(crate) fn row_to_plugin(row: &sqlx::postgres::PgRow) -> PluginsResult<PluginRecord> {
     Ok(PluginRecord {
         id: row.try_get::<i64, _>("id").map_err(map_sqlx)?,
         uuid: row.try_get("uuid").map_err(map_sqlx)?,
@@ -1674,8 +1676,14 @@ pub async fn list_catalog_plugins(
 /// The statement is chosen by shape and carries a static order, so the page
 /// reads its rows through one index and takes its total from
 /// [`catalog_page_total`] rather than from a window count over the same rows.
+///
+/// When the process snapshot is published and the request is exactly the
+/// tenant-wide, newest-first, unfiltered catalog, the page is sliced out of the
+/// snapshot instead and only the per-page child hydration reaches the database.
+/// Every other shape keeps the statement below unchanged.
 pub async fn list_catalog_plugins_page(
     pool: &PgPool,
+    cache: Option<&CatalogCache<PluginCatalogSnapshot>>,
     tenant_id: u64,
     organization_id: u64,
     user_id: u64,
@@ -1687,6 +1695,24 @@ pub async fn list_catalog_plugins_page(
     offset: i64,
     visibility: &VisibilityFilter,
 ) -> PluginsResult<(Vec<PluginRecord>, i64)> {
+    if let Some(snapshot) = cache.and_then(|cache| cache.load()) {
+        if let Some((mut items, total)) = page_from_snapshot(
+            &snapshot,
+            tenant_id,
+            organization_id,
+            user_id,
+            filter,
+            featured_only,
+            sort,
+            keyword,
+            limit,
+            offset,
+            visibility,
+        ) {
+            hydrate_plugin_children(pool, tenant_id, &mut items).await?;
+            return Ok((items, total));
+        }
+    }
     let rows = sqlx::query(catalog_page_sql(featured_only, sort))
         .bind(tenant_id as i64)
         .bind(organization_id as i64)

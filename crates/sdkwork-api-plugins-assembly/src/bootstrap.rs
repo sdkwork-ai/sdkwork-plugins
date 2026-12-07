@@ -5,18 +5,28 @@
 //! (API_ASSEMBLY_SPEC.md section 4); the platform cloud gateway composes the
 //! contribution with its process-shared PostgreSQL pool.
 
-use sdkwork_web_bootstrap::WebModule;
 use std::sync::Arc;
 
 use axum::Router;
 use sdkwork_database_sqlx::DatabasePool;
-use sdkwork_intelligence_plugins_repository_sqlx::SqlxPluginsRepository;
+use sdkwork_intelligence_plugins_repository_sqlx::{
+    PluginCatalogLoader, PluginCatalogSnapshot, SqlxPluginsRepository,
+};
 use sdkwork_intelligence_plugins_service::PluginsService;
 use sdkwork_plugins_database_host::bootstrap_plugins_database;
 use sdkwork_routes_plugins_app_api::DbReadinessCheck;
-use sdkwork_web_bootstrap::ApiAssemblyContribution;
+use sdkwork_web_bootstrap::{
+    describe_catalog_state, ApiAssemblyContribution, CatalogCache, CatalogRefreshConfig,
+    CatalogRefresher, WebModule,
+};
 use sdkwork_web_core::HttpRouteManifest;
 use sqlx::PgPool;
+
+/// Environment prefix of `SDKWORK_PLUGINS_CATALOG_REFRESH_SECONDS`.
+const CATALOG_REFRESH_ENV_PREFIX: &str = "SDKWORK_PLUGINS";
+/// Catalog refresh interval when the environment does not set one. Plugin
+/// writes are cheap, so a half-minute probe keeps the marketplace fresh.
+const CATALOG_REFRESH_DEFAULT_SECONDS: u64 = 30;
 
 /// Indivisible host-neutral API assembly contribution (web-bootstrap contract).
 pub type ApiAssembly = ApiAssemblyContribution;
@@ -35,9 +45,12 @@ impl PluginsRuntime {
             .ok_or_else(|| "plugins runtime requires postgres database pool".to_string())?
             .clone();
         let id_generator = host.id_generator();
-        let repository = SqlxPluginsRepository::new(pg_pool.clone(), id_generator);
-        let service = Arc::new(PluginsService::new(repository));
         let default_tenant_id = resolve_default_tenant_id();
+        let cache = plugin_catalog_cache();
+        let repository = SqlxPluginsRepository::new(pg_pool.clone(), id_generator)
+            .with_catalog_cache(cache.clone());
+        let service = Arc::new(PluginsService::new(repository));
+        start_catalog_refresher(cache, pg_pool.clone(), default_tenant_id).await;
         Ok(Self {
             service,
             default_tenant_id,
@@ -52,9 +65,12 @@ impl PluginsRuntime {
             .ok_or_else(|| "plugins runtime requires postgres database pool".to_string())?
             .clone();
         let id_generator = host.id_generator();
-        let repository = SqlxPluginsRepository::new(pg_pool.clone(), id_generator);
-        let service = Arc::new(PluginsService::new(repository));
         let default_tenant_id = resolve_default_tenant_id();
+        let cache = plugin_catalog_cache();
+        let repository = SqlxPluginsRepository::new(pg_pool.clone(), id_generator)
+            .with_catalog_cache(cache.clone());
+        let service = Arc::new(PluginsService::new(repository));
+        start_catalog_refresher(cache, pg_pool.clone(), default_tenant_id).await;
         Ok(Self {
             service,
             default_tenant_id,
@@ -68,6 +84,40 @@ fn resolve_default_tenant_id() -> u64 {
         .ok()
         .and_then(|value| value.parse::<u64>().ok())
         .unwrap_or(100_001)
+}
+
+/// The process catalog snapshot, before its first fill.
+fn plugin_catalog_cache() -> Arc<CatalogCache<PluginCatalogSnapshot>> {
+    Arc::new(CatalogCache::new("plugins"))
+}
+
+/// Warm the snapshot and start the refresh timer.
+///
+/// The assembler returns an `ApiAssemblyContribution` without a lifecycle hook,
+/// so the refresher starts here, after the pool exists and before any router is
+/// handed to the host. `start` warms the cache first; the timer task it spawns
+/// only holds a `Weak` reference to the refresher, so the strong reference is
+/// parked in a task that lives as long as the process runtime.
+async fn start_catalog_refresher(
+    cache: Arc<CatalogCache<PluginCatalogSnapshot>>,
+    pool: PgPool,
+    tenant_id: u64,
+) {
+    let config =
+        CatalogRefreshConfig::from_env(CATALOG_REFRESH_ENV_PREFIX, CATALOG_REFRESH_DEFAULT_SECONDS);
+    let loader = Arc::new(PluginCatalogLoader::new(pool, tenant_id));
+    let refresher = Arc::new(CatalogRefresher::new(cache.clone(), loader, config.clone()));
+    refresher.start().await;
+    tracing::info!(
+        target: "sdkwork.api.plugins",
+        tenant_id,
+        "{}",
+        describe_catalog_state(cache.as_ref(), config.interval)
+    );
+    tokio::spawn(async move {
+        let _refresher = refresher;
+        std::future::pending::<()>().await;
+    });
 }
 
 fn combined_route_manifest() -> HttpRouteManifest {

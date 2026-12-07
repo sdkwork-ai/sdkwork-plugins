@@ -3,12 +3,17 @@ use sqlx::PgPool;
 use std::sync::Arc;
 
 use sdkwork_id_core::SnowflakeIdGenerator;
-use sdkwork_intelligence_plugins_repository_sqlx::SqlxPluginsRepository;
-use sdkwork_intelligence_plugins_service::{CreatePluginCommand, PluginsService};
+use sdkwork_intelligence_plugins_repository_sqlx::{
+    PluginCatalogLoader, SqlxPluginsRepository,
+};
+use sdkwork_intelligence_plugins_service::{
+    CreatePluginCommand, PluginsService, UpdatePluginCommand,
+};
 use sdkwork_plugins_contract::{
     PluginArtifactSource, PluginImplementationType, PluginInstallationAction,
     PluginInstallationStatus, PluginInstallationSyncCommand, PluginVisibility,
 };
+use sdkwork_web_bootstrap::CatalogLoader;
 
 const BASELINE: &str =
     include_str!("../../../database/ddl/baseline/postgres/0001_plugins_baseline.sql");
@@ -1371,5 +1376,121 @@ async fn lists_curated_shelves_by_scope() {
     .execute(&admin)
     .await
     .expect("drop featured test schema");
+    admin.close().await;
+}
+
+/// The process snapshot loader must read the whole tenant catalog in page order
+/// and report the state generation, so the refresher can skip unchanged ticks.
+#[tokio::test]
+async fn catalog_snapshot_loader_reads_generation_and_rows() {
+    let url = match std::env::var("SDKWORK_PLUGINS_POSTGRES_URL") {
+        Ok(value) if !value.trim().is_empty() => value,
+        _ => return,
+    };
+    let admin = connect(&url).await;
+    let schema = format!(
+        "plugins_catalog_snapshot_{}_{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .expect("time")
+            .as_nanos()
+    );
+    create_schema(&admin, &schema).await;
+    let pool = connect(&url).await;
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "SET search_path TO \"{schema}\""
+    )))
+    .execute(&pool)
+    .await
+    .expect("set catalog snapshot test search path");
+    sqlx::raw_sql(BASELINE)
+        .execute(&pool)
+        .await
+        .expect("apply plugin baseline");
+
+    let generator = Arc::new(SnowflakeIdGenerator::new(735).expect("create generator"));
+    let service = PluginsService::new(SqlxPluginsRepository::new(pool.clone(), generator));
+    service
+        .create_plugin(
+            100001,
+            0,
+            1,
+            CreatePluginCommand {
+                plugin_key: "snapshot-demo".to_string(),
+                name: "Snapshot Demo".to_string(),
+                description: None,
+                name_locales: serde_json::json!({}),
+                description_locales: serde_json::json!({}),
+                icon_url: None,
+                featured: false,
+                featured_order: 0,
+                featured_title_locales: serde_json::json!({}),
+                featured_description_locales: serde_json::json!({}),
+                featured_image_url: None,
+                category_id: None,
+                category_code: Some("official".to_string()),
+                version_label: Some("1.0.0".to_string()),
+                provider: None,
+                implementation_type: PluginImplementationType::SdkworkNative,
+                visibility: Some(PluginVisibility::Tenant),
+                manifest: Some(serde_json::json!({})),
+                source: None,
+                marketplace_metadata: None,
+                tags: Vec::new(),
+                allowed_role_codes: Vec::new(),
+            },
+        )
+        .await
+        .expect("create the snapshot plugin");
+
+    let loader = PluginCatalogLoader::new(pool.clone(), 100001);
+    // The create path rewrites the tenant state row, so the first generation is
+    // the revision the insert produced.
+    assert_eq!(loader.probe().await.expect("probe"), Some(1));
+    let (generation, snapshot) = loader.fill().await.expect("fill");
+    assert_eq!(generation, 1);
+    assert_eq!(snapshot.tenant_id, 100001);
+    assert_eq!(snapshot.generation, 1);
+    assert_eq!(
+        snapshot.total_items,
+        Some(1),
+        "the maintained state count"
+    );
+    assert_eq!(snapshot.rows.len(), 1);
+    assert_eq!(snapshot.rows[0].plugin_key, "snapshot-demo");
+    assert!(
+        snapshot.rows[0].install_targets.is_empty(),
+        "the snapshot holds card rows; the page hydrates children"
+    );
+
+    service
+        .update_plugin(
+            100001,
+            1,
+            "snapshot-demo",
+            UpdatePluginCommand {
+                name: Some("Snapshot Renamed".to_string()),
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("rename the snapshot plugin");
+    assert_eq!(
+        loader.probe().await.expect("probe"),
+        Some(2),
+        "a catalog write bumps the generation the refresher probes"
+    );
+    let (generation, snapshot) = loader.fill().await.expect("refill");
+    assert_eq!(generation, 2);
+    assert_eq!(snapshot.rows[0].name, "Snapshot Renamed");
+
+    pool.close().await;
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "DROP SCHEMA \"{schema}\" CASCADE"
+    )))
+    .execute(&admin)
+    .await
+    .expect("drop catalog snapshot test schema");
     admin.close().await;
 }

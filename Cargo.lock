@@ -1996,6 +1996,7 @@ dependencies = [
  "sdkwork-web-core",
  "sqlx",
  "tokio",
+ "tracing",
 ]
 
 [[package]]
@@ -2220,6 +2221,7 @@ dependencies = [
  "sdkwork-intelligence-plugins-service",
  "sdkwork-plugins-contract",
  "sdkwork-utils-rust",
+ "sdkwork-web-bootstrap",
  "serde_json",
  "sqlx",
  "tokio",

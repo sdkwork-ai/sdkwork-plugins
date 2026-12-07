@@ -21,9 +21,11 @@ sdkwork-id-core = { workspace = true }
 sdkwork-intelligence-plugins-service = { workspace = true }
 sdkwork-plugins-contract = { workspace = true }
 sdkwork-utils-rust = { workspace = true }
+sdkwork-web-bootstrap = { workspace = true }
 serde_json = { workspace = true }
 sqlx = { workspace = true }
 tracing = { workspace = true }
 
 [dev-dependencies]
 tokio = { workspace = true }
+sdkwork-web-bootstrap = { workspace = true }

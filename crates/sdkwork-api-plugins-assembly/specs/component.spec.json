@@ -64,7 +64,10 @@
   "dependencyApiExports": [],
   "dependencyApiSurfaces": [],
   "events": [],
-  "configKeys": []
+  "configKeys": [
+    "SDKWORK_PLUGINS_TENANT_ID",
+    "SDKWORK_PLUGINS_CATALOG_REFRESH_SECONDS"
+  ]
  },
  "verification": {
   "commands": [

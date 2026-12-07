@@ -1,3 +1,4 @@
+mod catalog_snapshot;
 mod entity_ids;
 mod installations;
 mod json_util;
@@ -14,7 +15,10 @@ use sdkwork_plugins_contract::{
 };
 use sdkwork_utils_rust::CatalogViewFilter;
 use sdkwork_utils_rust::data_visibility::VisibilityFilter;
+use sdkwork_web_bootstrap::CatalogCache;
 use sqlx::PgPool;
+
+pub use catalog_snapshot::{PluginCatalogLoader, PluginCatalogSnapshot};
 
 /// PostgreSQL-backed plugins repository over the `ai_plugin_category` and
 /// `ai_plugin` tables. Snowflake ids are minted by the caller-provided
@@ -23,11 +27,35 @@ use sqlx::PgPool;
 pub struct SqlxPluginsRepository {
     pool: PgPool,
     id_generator: Arc<SnowflakeIdGenerator>,
+    /// Process catalog snapshot. `None` keeps every page on the statement,
+    /// which is the right shape for a caller that never wires a refresher.
+    catalog_cache: Option<Arc<CatalogCache<PluginCatalogSnapshot>>>,
 }
 
 impl SqlxPluginsRepository {
     pub fn new(pool: PgPool, id_generator: Arc<SnowflakeIdGenerator>) -> Self {
-        Self { pool, id_generator }
+        Self {
+            pool,
+            id_generator,
+            catalog_cache: None,
+        }
+    }
+
+    /// Attach the process catalog snapshot so an unfiltered marketplace page is
+    /// answered from memory instead of the page statement.
+    pub fn with_catalog_cache(mut self, cache: Arc<CatalogCache<PluginCatalogSnapshot>>) -> Self {
+        self.catalog_cache = Some(cache);
+        self
+    }
+
+    /// Best-effort invalidation after a committed catalog write.
+    ///
+    /// The flag only asks the refresher to rebuild soon; the refresh task owns
+    /// every failure, so a write never fails because of it.
+    fn invalidate_catalog(&self) {
+        if let Some(cache) = &self.catalog_cache {
+            cache.mark_dirty();
+        }
     }
 
     pub fn pool(&self) -> &PgPool {
@@ -217,6 +245,7 @@ impl PluginsRepository for SqlxPluginsRepository {
     ) -> PluginsResult<(Vec<PluginRecord>, i64)> {
         postgres::list_catalog_plugins_page(
             &self.pool,
+            self.catalog_cache.as_deref(),
             tenant_id,
             organization_id,
             user_id,
@@ -264,14 +293,17 @@ impl PluginsRepository for SqlxPluginsRepository {
         expected_version: u64,
         updated_by: u64,
     ) -> PluginsResult<VisibilityPolicyRecord> {
-        postgres::update_visibility_policy(
+        let record = postgres::update_visibility_policy(
             &self.pool,
             tenant_id,
             role_restriction_enabled,
             expected_version,
             updated_by,
         )
-        .await
+        .await?;
+        // The role policy changes which rows a marketplace page returns.
+        self.invalidate_catalog();
+        Ok(record)
     }
 
     async fn get_plugin(&self, tenant_id: u64, plugin_key: &str) -> PluginsResult<PluginRecord> {
@@ -284,14 +316,16 @@ impl PluginsRepository for SqlxPluginsRepository {
         operator_id: u64,
         record: PluginRecord,
     ) -> PluginsResult<PluginRecord> {
-        postgres::create_plugin(
+        let record = postgres::create_plugin(
             &self.pool,
             &self.id_generator,
             tenant_id,
             operator_id,
             record,
         )
-        .await
+        .await?;
+        self.invalidate_catalog();
+        Ok(record)
     }
 
     async fn update_plugin(
@@ -301,11 +335,16 @@ impl PluginsRepository for SqlxPluginsRepository {
         plugin_key: &str,
         record: PluginRecord,
     ) -> PluginsResult<PluginRecord> {
-        postgres::update_plugin(&self.pool, tenant_id, operator_id, plugin_key, record).await
+        let record =
+            postgres::update_plugin(&self.pool, tenant_id, operator_id, plugin_key, record).await?;
+        self.invalidate_catalog();
+        Ok(record)
     }
 
     async fn delete_plugin(&self, tenant_id: u64, plugin_key: &str) -> PluginsResult<PluginRecord> {
-        postgres::delete_plugin(&self.pool, tenant_id, plugin_key).await
+        let record = postgres::delete_plugin(&self.pool, tenant_id, plugin_key).await?;
+        self.invalidate_catalog();
+        Ok(record)
     }
 
     async fn sync_installation(

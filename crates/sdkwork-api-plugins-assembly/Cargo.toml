@@ -18,6 +18,7 @@ axum.workspace = true
 tokio.workspace = true
 sdkwork-web-bootstrap.workspace = true
 sdkwork-web-core.workspace = true
+tracing.workspace = true
 sqlx = { workspace = true }
 sdkwork-database-sqlx = { workspace = true }
 sdkwork-intelligence-plugins-repository-sqlx = { workspace = true }
