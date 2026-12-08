@@ -37,6 +37,12 @@ pub(crate) const PLUGIN_CATALOG_REVISION_SQL: &str =
 const PLUGIN_CATALOG_STATE_SQL: &str =
     "SELECT revision, item_count FROM plugin_catalog_state WHERE tenant_id = $1";
 
+/// Seeds the tenant's state row from a fill that already counted the catalog.
+const SEED_CATALOG_STATE_SQL: &str = "INSERT INTO plugin_catalog_state \
+     (tenant_id, revision, item_count, refreshed_at) \
+     VALUES ($1, 1, $2, CURRENT_TIMESTAMP) \
+     ON CONFLICT (tenant_id) DO NOTHING";
+
 /// One tenant's ordered catalog card rows plus the generation they represent.
 ///
 /// `rows` is the exact projection and order the marketplace page returns
@@ -125,12 +131,39 @@ pub async fn read_plugin_catalog(
         .iter()
         .map(row_to_record)
         .collect::<Result<Vec<_>, _>>()?;
+    // A tenant that has never written a plugin has no state row, and without one
+    // the page read would recompute the exact size on every request. The fill has
+    // just counted the same rows under the same predicate, so seed the row from
+    // it: the maintained count then exists from the first boot. `DO NOTHING`
+    // keeps a row another process already created.
+    let total_items = match total_hint {
+        Some(count) => Some(count),
+        None => {
+            let count = rows.len() as i64;
+            let _ = seed_plugin_catalog_state(pool, tenant_id, count).await;
+            Some(count)
+        }
+    };
     Ok(PluginCatalogSnapshot {
         tenant_id,
         generation,
-        total_items: total_hint,
+        total_items,
         rows,
     })
+}
+
+/// Create the tenant's state row from a fill that already counted the catalog.
+///
+/// Best-effort: a deployment whose role cannot write the row still serves the
+/// snapshot, with the measured size for this generation.
+async fn seed_plugin_catalog_state(pool: &PgPool, tenant_id: u64, item_count: i64) -> Result<(), String> {
+    sqlx::query(SEED_CATALOG_STATE_SQL)
+        .bind(tenant_id as i64)
+        .bind(item_count)
+        .execute(pool)
+        .await
+        .map(|_| ())
+        .map_err(|error| format!("seed plugin catalog state failed: {error}"))
 }
 
 fn row_to_record(row: &sqlx::postgres::PgRow) -> Result<PluginRecord, String> {
