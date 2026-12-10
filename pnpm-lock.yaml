@@ -187,6 +187,9 @@ importers:
       '@sdkwork/drive-upload-image-core':
         specifier: workspace:*
         version: link:../../../../../sdkwork-drive/apps/sdkwork-drive-common/packages/sdkwork-drive-upload-image-core
+      '@sdkwork/plugins-app-sdk':
+        specifier: workspace:*
+        version: link:../../../../sdks/sdkwork-plugins-app-sdk/sdkwork-plugins-app-sdk-typescript
       '@sdkwork/plugins-backend-sdk':
         specifier: workspace:*
         version: link:../../../../sdks/sdkwork-plugins-backend-sdk/sdkwork-plugins-backend-sdk-typescript

@@ -21,6 +21,7 @@
   "dependencies": {
     "@sdkwork/drive-app-sdk": "workspace:*",
     "@sdkwork/drive-upload-image-core": "workspace:*",
+    "@sdkwork/plugins-app-sdk": "workspace:*",
     "@sdkwork/plugins-backend-sdk": "workspace:*",
     "@sdkwork/utils": "workspace:*",
     "react": "^19.1.0",
