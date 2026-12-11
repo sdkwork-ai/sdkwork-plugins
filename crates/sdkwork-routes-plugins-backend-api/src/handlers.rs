@@ -6,7 +6,7 @@ use sdkwork_intelligence_plugins_service::{
     UpdatePluginCategoryCommand,
 };
 use sdkwork_featured_contract::{FeaturedShelfItemRecord, FeaturedShelfRecord};
-use sdkwork_plugins_contract::{PluginCategoryRecord, PluginRecord};
+use sdkwork_plugins_contract::{PluginCategoryRecord, PluginLifecycleStatus, PluginRecord};
 use sdkwork_utils_rust::{SdkWorkCommandData, SdkWorkPageData, SdkWorkResourceData};
 
 use crate::list_query::SdkWorkListQuery;
@@ -110,12 +110,14 @@ pub async fn list_categories<R: sdkwork_intelligence_plugins_service::PluginsRep
     query.validate()?;
     // The store filters, orders and counts before it cuts the page; the total
     // is the admin inventory size rather than the page length.
+    let lifecycle_status = query.lifecycle_status_filter()?;
     let (limit, offset) = page_window(query);
     let (items, total) = service
         .list_categories_page(
             tenant_id,
             &query.catalog_filter(),
             query.search_keyword(),
+            lifecycle_status,
             limit,
             offset,
         )
@@ -211,12 +213,14 @@ pub async fn list_plugins<R: sdkwork_intelligence_plugins_service::PluginsReposi
     query: &SdkWorkListQuery,
 ) -> ApiResult<SdkWorkPageData<PluginRecord>> {
     query.validate()?;
+    let lifecycle_status = query.lifecycle_status_filter()?;
     let (limit, offset) = page_window(query);
     let (items, total) = service
         .list_plugins_page(
             tenant_id,
             &query.catalog_filter(),
             query.search_keyword(),
+            lifecycle_status,
             limit,
             offset,
         )
@@ -257,4 +261,80 @@ pub async fn delete_plugin<R: sdkwork_intelligence_plugins_service::PluginsRepos
 ) -> ApiResult<()> {
     service.delete_plugin(tenant_id, plugin_key).await?;
     Ok(())
+}
+
+/// Outcome of a tenant-wide bulk status flip: how many rows moved, from
+/// which status, to which status. `updated_count = 0` means the tenant had
+/// nothing at the source status (the command is idempotent by construction).
+#[derive(Debug, serde::Serialize)]
+pub struct BulkSetStatusResult {
+    pub updated_count: u64,
+    pub source_status: PluginLifecycleStatus,
+    pub target_status: PluginLifecycleStatus,
+}
+
+fn bulk_result(
+    target_status: PluginLifecycleStatus,
+    updated_count: u64,
+) -> ApiResult<BulkSetStatusResult> {
+    let source_status = target_status
+        .bulk_source_status()
+        .ok_or_else(|| crate::response::ApiProblem::bad_request("target lifecycleStatus must be active or disabled"))?;
+    Ok(BulkSetStatusResult {
+        updated_count,
+        source_status,
+        target_status,
+    })
+}
+
+/// Tenant-wide bulk plugin enable/disable in one store statement.
+pub async fn set_plugins_status<R: sdkwork_intelligence_plugins_service::PluginsRepository>(
+    service: &PluginsService<R>,
+    tenant_id: u64,
+    operator_id: u64,
+    target_status: PluginLifecycleStatus,
+    category_code: Option<&str>,
+) -> ApiResult<BulkSetStatusResult> {
+    let updated_count = service
+        .set_plugins_status(tenant_id, operator_id, target_status, category_code)
+        .await?;
+    bulk_result(target_status, updated_count)
+}
+
+/// Tenant-wide bulk category enable/disable, scoped to the caller's tenant.
+pub async fn set_categories_status<R: sdkwork_intelligence_plugins_service::PluginsRepository>(
+    service: &PluginsService<R>,
+    tenant_id: u64,
+    operator_id: u64,
+    target_status: PluginLifecycleStatus,
+) -> ApiResult<BulkSetStatusResult> {
+    let updated_count = service
+        .set_categories_status(tenant_id, operator_id, target_status)
+        .await?;
+    bulk_result(target_status, updated_count)
+}
+
+/// Admin featured-shelf listing: curation only, with every member kept —
+/// including placements whose plugin is currently disabled, so an editor
+/// round-trip never silently drops them. The app surface applies the
+/// catalog-visibility gate on top of the same store read.
+pub async fn list_featured_shelves_admin<R: sdkwork_intelligence_plugins_service::PluginsRepository>(
+    service: &PluginsService<R>,
+    tenant_id: u64,
+    scope: &str,
+) -> ApiResult<SdkWorkPageData<FeaturedShelfRecord>> {
+    let shelves = service.list_featured_shelves(tenant_id, scope).await?;
+    let total = shelves.len() as i64;
+    Ok(SdkWorkPageData {
+        items: shelves,
+        page_info: sdkwork_utils_rust::PageInfo {
+            mode: sdkwork_utils_rust::PageMode::Offset,
+            page: Some(1),
+            page_size: Some(total.max(1).min(i64::from(i32::MAX)) as i32),
+            total_items: Some(total.to_string()),
+            total_pages: Some(if total == 0 { 0 } else { 1 }),
+            next_cursor: None,
+            has_more: Some(false),
+        },
+    })
 }

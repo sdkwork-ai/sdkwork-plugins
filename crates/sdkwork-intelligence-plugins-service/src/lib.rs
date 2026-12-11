@@ -25,8 +25,8 @@ pub use commands::{
 };
 pub use in_memory::InMemoryPluginRepository;
 use sdkwork_plugins_contract::{
-    PluginCategoryRecord, PluginInstallationRecord,
-    PluginInstallationSyncCommand, PluginRecord, VisibilityPolicyRecord,
+    PluginCategoryRecord, PluginInstallationRecord, PluginInstallationSyncCommand,
+    PluginLifecycleStatus, PluginRecord, VisibilityPolicyRecord,
 };
 use sdkwork_utils_rust::data_visibility::{VisibilityFilter, VisibilityPolicy, VisibilityViewer};
 
@@ -64,13 +64,15 @@ pub enum PluginCatalogSort {
 pub trait PluginsRepository: Send + Sync {
     async fn list_categories(&self, tenant_id: u64) -> PluginsResult<Vec<PluginCategoryRecord>>;
 
-    /// Paged admin categories: `filter` and `keyword` narrow in the store and
-    /// the returned total is the filtered row count, not the page length.
+    /// Paged admin categories: `filter`, `keyword` and the optional lifecycle
+    /// narrowing narrow in the store and the returned total is the filtered
+    /// row count, not the page length. Soft-deleted rows never appear.
     async fn list_categories_page(
         &self,
         tenant_id: u64,
         filter: &CatalogViewFilter,
         keyword: Option<&str>,
+        lifecycle_status: Option<PluginLifecycleStatus>,
         limit: i64,
         offset: i64,
     ) -> PluginsResult<(Vec<PluginCategoryRecord>, i64)>;
@@ -119,6 +121,17 @@ pub trait PluginsRepository: Send + Sync {
         record: PluginCategoryRecord,
     ) -> PluginsResult<PluginCategoryRecord>;
 
+    /// Tenant-wide bulk category status flip in one statement, scoped to the
+    /// caller's own tenant rows (platform rows at tenant `0` are shared
+    /// registry rows and never move). Returns the number of rows moved.
+    async fn set_categories_status(
+        &self,
+        tenant_id: u64,
+        operator_id: u64,
+        source_status: PluginLifecycleStatus,
+        target_status: PluginLifecycleStatus,
+    ) -> PluginsResult<u64>;
+
     /// Soft-deletes one live category and returns the tombstoned record.
     async fn delete_category(
         &self,
@@ -147,13 +160,15 @@ pub trait PluginsRepository: Send + Sync {
 
     async fn list_plugins(&self, tenant_id: u64) -> PluginsResult<Vec<PluginRecord>>;
 
-    /// Paged admin plugins: the store applies the catalog view filter and the
-    /// keyword, orders the filtered set, and returns its total row count.
+    /// Paged admin plugins: the store applies the catalog view filter, the
+    /// keyword and the optional lifecycle narrowing, orders the filtered set,
+    /// and returns its total row count. Soft-deleted rows never appear.
     async fn list_plugins_page(
         &self,
         tenant_id: u64,
         filter: &CatalogViewFilter,
         keyword: Option<&str>,
+        lifecycle_status: Option<PluginLifecycleStatus>,
         limit: i64,
         offset: i64,
     ) -> PluginsResult<(Vec<PluginRecord>, i64)>;
@@ -229,6 +244,19 @@ pub trait PluginsRepository: Send + Sync {
     ) -> PluginsResult<PluginRecord>;
 
     async fn delete_plugin(&self, tenant_id: u64, plugin_key: &str) -> PluginsResult<PluginRecord>;
+
+    /// Tenant-wide bulk plugin status flip in one statement: every live
+    /// plugin of the tenant at `source_status` moves to `target_status`,
+    /// optionally narrowed to one category code. Returns the number of rows
+    /// moved; rows already at the target are untouched.
+    async fn set_plugins_status(
+        &self,
+        tenant_id: u64,
+        operator_id: u64,
+        source_status: PluginLifecycleStatus,
+        target_status: PluginLifecycleStatus,
+        category_code: Option<&str>,
+    ) -> PluginsResult<u64>;
 
     /// Persist one confirmed Host mutation together with its catalog snapshot.
     async fn sync_installation(
@@ -364,11 +392,19 @@ impl<R: PluginsRepository> PluginsService<R> {
         tenant_id: u64,
         filter: &CatalogViewFilter,
         keyword: Option<&str>,
+        lifecycle_status: Option<PluginLifecycleStatus>,
         limit: i64,
         offset: i64,
     ) -> PluginsResult<(Vec<PluginCategoryRecord>, i64)> {
         self.repository
-            .list_categories_page(tenant_id, filter, keyword, limit, offset)
+            .list_categories_page(
+                tenant_id,
+                filter,
+                keyword,
+                lifecycle_status,
+                limit,
+                offset,
+            )
             .await
     }
 
@@ -514,6 +550,24 @@ impl<R: PluginsRepository> PluginsService<R> {
             .await
     }
 
+    /// Tenant-wide bulk category enable/disable, scoped to the caller's own
+    /// tenant rows. Only the `active`/`disabled` pair is accepted.
+    pub async fn set_categories_status(
+        &self,
+        tenant_id: u64,
+        operator_id: u64,
+        target_status: PluginLifecycleStatus,
+    ) -> PluginsResult<u64> {
+        let source_status = target_status.bulk_source_status().ok_or_else(|| {
+            PluginsServiceError::InvalidArgument(
+                "target lifecycleStatus must be active or disabled".to_string(),
+            )
+        })?;
+        self.repository
+            .set_categories_status(tenant_id, operator_id, source_status, target_status)
+            .await
+    }
+
     /// Moves one category one position up or down among its siblings.
     ///
     /// Only the sibling group is renumbered, so moving a child never disturbs
@@ -589,11 +643,19 @@ impl<R: PluginsRepository> PluginsService<R> {
         tenant_id: u64,
         filter: &CatalogViewFilter,
         keyword: Option<&str>,
+        lifecycle_status: Option<PluginLifecycleStatus>,
         limit: i64,
         offset: i64,
     ) -> PluginsResult<(Vec<PluginRecord>, i64)> {
         self.repository
-            .list_plugins_page(tenant_id, filter, keyword, limit, offset)
+            .list_plugins_page(
+                tenant_id,
+                filter,
+                keyword,
+                lifecycle_status,
+                limit,
+                offset,
+            )
             .await
     }
 
@@ -762,9 +824,38 @@ impl<R: PluginsRepository> PluginsService<R> {
         self.repository.delete_plugin(tenant_id, plugin_key).await
     }
 
+    /// Tenant-wide bulk enable/disable: every live managed plugin at the
+    /// source status paired with `target_status` moves in one store
+    /// statement, optionally narrowed to one category. Only the
+    /// `active`/`disabled` pair is accepted.
+    pub async fn set_plugins_status(
+        &self,
+        tenant_id: u64,
+        operator_id: u64,
+        target_status: PluginLifecycleStatus,
+        category_code: Option<&str>,
+    ) -> PluginsResult<u64> {
+        let source_status = target_status.bulk_source_status().ok_or_else(|| {
+            PluginsServiceError::InvalidArgument(
+                "target lifecycleStatus must be active or disabled".to_string(),
+            )
+        })?;
+        self.repository
+            .set_plugins_status(
+                tenant_id,
+                operator_id,
+                source_status,
+                target_status,
+                category_code,
+            )
+            .await
+    }
+
     /// Store a mutation only after the Host confirmed it. Installation and
-    /// update require a currently visible catalog row; removal reuses the
-    /// previously stored snapshot so a retired catalog entry remains removable.
+    /// update require a currently visible catalog row, so a plugin an
+    /// administrator has disabled stops accepting synced updates; removal
+    /// reuses the previously stored snapshot so a retired catalog entry
+    /// remains removable.
     pub async fn sync_installation_for_viewer(
         &self,
         tenant_id: u64,
@@ -799,13 +890,7 @@ impl<R: PluginsRepository> PluginsService<R> {
             .await?;
         let stored_snapshot = existing.as_ref().map(|record| record.snapshot.clone());
         let snapshot = match stored_snapshot {
-            Some(snapshot)
-                if removed
-                    || command.action
-                        == sdkwork_plugins_contract::PluginInstallationAction::Updated =>
-            {
-                snapshot
-            }
+            Some(snapshot) if removed => snapshot,
             _ => self
                 .repository
                 .get_catalog_plugin(

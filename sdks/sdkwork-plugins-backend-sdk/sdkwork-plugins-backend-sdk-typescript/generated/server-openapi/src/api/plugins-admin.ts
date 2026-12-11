@@ -1,8 +1,12 @@
 import { backendApiPath } from './paths';
 import type { ApiRequestOptions, HttpClient } from '../http/client';
 
-import type { CreatePluginCategoryCommand, CreatePluginCommand, FeaturedShelfRecord, MovePluginCategoryCommand, PageInfo, PluginCategoryRecord, PluginRecord, SdkWorkCommandData, UpdatePluginCategoryCommand, UpdatePluginCommand, UpdateVisibilityPolicyCommand, UpsertFeaturedShelfCommand, VisibilityPolicyRecord } from '../types';
+import type { CreatePluginCategoryCommand, CreatePluginCommand, FeaturedShelfRecord, MovePluginCategoryCommand, PageInfo, PluginBulkSetStatusResult, PluginCategoryRecord, PluginRecord, SdkWorkCommandData, SetPluginCategoriesStatusCommand, SetPluginsStatusCommand, UpdatePluginCategoryCommand, UpdatePluginCommand, UpdateVisibilityPolicyCommand, UpsertFeaturedShelfCommand, VisibilityPolicyRecord } from '../types';
 
+
+export interface PluginsAdminFeaturedShelvesListParams {
+  scope?: string;
+}
 
 export class PluginsAdminFeaturedShelvesApi {
   private client: HttpClient;
@@ -21,6 +25,14 @@ export class PluginsAdminFeaturedShelvesApi {
   async delete(scope: 'plugin' | 'skill' | 'mcp' | 'expert', shelfCode: string, requestOptions?: ApiRequestOptions): Promise<void> {
     return this.client.request<void>(backendApiPath(`/plugins/featured_shelves/${serializePathParameter(scope, { name: 'scope', style: 'simple', explode: false })}/${serializePathParameter(shelfCode, { name: 'shelfCode', style: 'simple', explode: false })}`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'DELETE' as any });
   }
+
+/** Plugins pluginsAdmin.featuredShelves.list */
+  async list(params?: PluginsAdminFeaturedShelvesListParams, requestOptions?: ApiRequestOptions): Promise<{ items: FeaturedShelfRecord[]; pageInfo: PageInfo; }> {
+    const query = buildQueryString([
+      { name: 'scope', value: params?.scope, style: 'form', explode: true, allowReserved: false },
+    ]);
+    return this.client.request<{ items: FeaturedShelfRecord[]; pageInfo: PageInfo; }>(appendQueryString(backendApiPath(`/plugins/featured_shelves`), query), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'GET' as any, sdkworkUnwrapKind: 'page' });
+  }
 }
 
 export interface PluginsAdminListCategoriesParams {
@@ -28,6 +40,7 @@ export interface PluginsAdminListCategoriesParams {
   pageSize?: number;
   cursor?: string;
   q?: string;
+  lifecycleStatus?: 'draft' | 'active' | 'disabled' | 'archived';
 }
 
 export interface PluginsAdminListPluginsParams {
@@ -37,6 +50,7 @@ export interface PluginsAdminListPluginsParams {
   q?: string;
   categoryCode?: string;
   roleCodes?: string;
+  lifecycleStatus?: 'draft' | 'active' | 'disabled' | 'archived';
 }
 
 export class PluginsAdminApi {
@@ -56,6 +70,7 @@ export class PluginsAdminApi {
       { name: 'page_size', value: params?.pageSize, style: 'form', explode: true, allowReserved: false },
       { name: 'cursor', value: params?.cursor, style: 'form', explode: true, allowReserved: false },
       { name: 'q', value: params?.q, style: 'form', explode: true, allowReserved: false },
+      { name: 'lifecycle_status', value: params?.lifecycleStatus, style: 'form', explode: true, allowReserved: false },
     ]);
     return this.client.request<{ items: PluginCategoryRecord[]; pageInfo: PageInfo; }>(appendQueryString(backendApiPath(`/plugin_categories`), query), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'GET' as any, sdkworkUnwrapKind: 'page' });
   }
@@ -89,6 +104,7 @@ export class PluginsAdminApi {
       { name: 'q', value: params?.q, style: 'form', explode: true, allowReserved: false },
       { name: 'category_code', value: params?.categoryCode, style: 'form', explode: true, allowReserved: false },
       { name: 'role_codes', value: params?.roleCodes, style: 'form', explode: true, allowReserved: false },
+      { name: 'lifecycle_status', value: params?.lifecycleStatus, style: 'form', explode: true, allowReserved: false },
     ]);
     return this.client.request<{ items: PluginRecord[]; pageInfo: PageInfo; }>(appendQueryString(backendApiPath(`/plugins`), query), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'GET' as any, sdkworkUnwrapKind: 'page' });
   }
@@ -116,6 +132,16 @@ export class PluginsAdminApi {
 /** Plugins pluginsAdmin.updateVisibilityPolicy */
   async updateVisibilityPolicy(body: UpdateVisibilityPolicyCommand, requestOptions?: ApiRequestOptions): Promise<VisibilityPolicyRecord> {
     return this.client.request<VisibilityPolicyRecord>(backendApiPath(`/plugins/visibility_policy`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'PUT' as any, body, contentType: 'application/json', sdkworkUnwrapKind: 'item' });
+  }
+
+/** Plugins pluginsAdmin.setPluginsStatus */
+  async setPluginsStatus(body: SetPluginsStatusCommand, requestOptions?: ApiRequestOptions): Promise<PluginBulkSetStatusResult> {
+    return this.client.request<PluginBulkSetStatusResult>(backendApiPath(`/plugins/bulk_status`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'POST' as any, body, contentType: 'application/json', sdkworkUnwrapKind: 'data' });
+  }
+
+/** Plugins pluginsAdmin.setCategoriesStatus */
+  async setCategoriesStatus(body: SetPluginCategoriesStatusCommand, requestOptions?: ApiRequestOptions): Promise<PluginBulkSetStatusResult> {
+    return this.client.request<PluginBulkSetStatusResult>(backendApiPath(`/plugin_categories/bulk_status`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'POST' as any, body, contentType: 'application/json', sdkworkUnwrapKind: 'data' });
   }
 }
 

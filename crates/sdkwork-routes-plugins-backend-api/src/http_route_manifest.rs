@@ -69,6 +69,18 @@ const HTTP_ROUTES: &[HttpRoute] = &[
         PERM_ADMIN_CATEGORY_MANAGE,
     ),
     admin_route(
+        HttpMethod::Post,
+        "/backend/v3/api/plugin_categories/bulk_status",
+        "pluginsAdmin.setCategoriesStatus",
+        PERM_ADMIN_CATEGORY_MANAGE,
+    ),
+    admin_route(
+        HttpMethod::Get,
+        "/backend/v3/api/plugins/featured_shelves",
+        "pluginsAdmin.featuredShelves.list",
+        PERM_ADMIN_FEATURED_MANAGE,
+    ),
+    admin_route(
         HttpMethod::Get,
         "/backend/v3/api/plugins",
         "pluginsAdmin.listPlugins",
@@ -102,6 +114,12 @@ const HTTP_ROUTES: &[HttpRoute] = &[
         HttpMethod::Delete,
         "/backend/v3/api/plugins/{pluginKey}",
         "pluginsAdmin.deletePlugin",
+        PERM_ADMIN_PLUGIN_MANAGE,
+    ),
+    admin_route(
+        HttpMethod::Post,
+        "/backend/v3/api/plugins/bulk_status",
+        "pluginsAdmin.setPluginsStatus",
         PERM_ADMIN_PLUGIN_MANAGE,
     ),
 ];

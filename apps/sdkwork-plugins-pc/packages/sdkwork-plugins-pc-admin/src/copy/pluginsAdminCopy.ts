@@ -99,6 +99,21 @@ const en = {
     filters: {
       categoryLabel: 'Category',
       allCategories: 'All categories',
+      lifecycleLabel: 'Status',
+      allLifecycles: 'All statuses',
+    },
+    bulk: {
+      enableAll: 'Enable all',
+      disableAll: 'Disable all',
+      enableAllTitle: 'Enable all disabled plugins?',
+      disableAllTitle: 'Disable all active plugins?',
+      enableAllDescription: (scope: string) =>
+        `Every disabled plugin ${scope} becomes active and returns to the marketplace. Drafts and archived plugins are untouched.`,
+      disableAllDescription: (scope: string) =>
+        `Every active plugin ${scope} becomes disabled and disappears from the marketplace. Drafts and archived plugins are untouched.`,
+      scopeAll: 'in this tenant',
+      scopeCategory: (code: string) => `in category ${code}`,
+      done: (count: number, target: string) => `${count} plugin(s) are now ${target}`,
     },
     table: {
       plugin: 'Plugin',
@@ -210,6 +225,8 @@ const en = {
     total: (count: number) => `${count} ${count === 1 ? 'category' : 'categories'}`,
     filterLabel: 'Filter by keyword',
     filterPlaceholder: 'name, code, description',
+    lifecycleLabel: 'Status',
+    allLifecycles: 'All statuses',
     table: {
       category: 'Category',
       code: 'Code',
@@ -228,6 +245,18 @@ const en = {
     },
     confirmDelete: (name: string, categoryCode: string) =>
       `Delete category ${name} (${categoryCode})? The record is soft-deleted and leaves the registry. A category that plugins still reference cannot be deleted.`,
+    bulk: {
+      enableAll: 'Enable all',
+      disableAll: 'Disable all',
+      enableAllTitle: 'Enable all disabled categories?',
+      disableAllTitle: 'Disable all active categories?',
+      enableAllDescription:
+        'Every disabled category of this tenant becomes active and returns to the marketplace. Drafts and archived categories are untouched.',
+      disableAllDescription:
+        'Every active category of this tenant becomes disabled, and the plugins filed under it disappear from the marketplace until it is enabled again. Drafts and archived categories are untouched.',
+      done: (count: number, target: string) =>
+        `${count} categor${count === 1 ? 'y is' : 'ies are'} now ${target}`,
+    },
     notices: {
       created: (name: string) => `Category ${name} created`,
       updated: (name: string) => `Category ${name} updated`,
@@ -500,6 +529,21 @@ const zh: PluginsAdminCopy = {
     filters: {
       categoryLabel: '分类',
       allCategories: '全部分类',
+      lifecycleLabel: '状态',
+      allLifecycles: '全部状态',
+    },
+    bulk: {
+      enableAll: '全部启用',
+      disableAll: '全部停用',
+      enableAllTitle: '启用全部已停用插件？',
+      disableAllTitle: '停用全部已启用插件？',
+      enableAllDescription: (scope: string) =>
+        `${scope}的每个已停用插件都将变为启用并重新出现在市场中。草稿与已归档插件不受影响。`,
+      disableAllDescription: (scope: string) =>
+        `${scope}的每个已启用插件都将变为停用并从市场中消失。草稿与已归档插件不受影响。`,
+      scopeAll: '本租户内',
+      scopeCategory: (code: string) => `分类 ${code} 内`,
+      done: (count: number, target: string) => `${count} 个插件已切换为${target}`,
     },
     table: {
       plugin: '插件',
@@ -608,6 +652,8 @@ const zh: PluginsAdminCopy = {
     total: (count) => `共 ${count} 个分类`,
     filterLabel: '按关键词筛选',
     filterPlaceholder: '名称、编码、描述',
+    lifecycleLabel: '状态',
+    allLifecycles: '全部状态',
     table: {
       category: '分类',
       code: '编码',
@@ -626,6 +672,15 @@ const zh: PluginsAdminCopy = {
     },
     confirmDelete: (name, categoryCode) =>
       `确定删除分类「${name}」（${categoryCode}）？该记录将被软删除并移出分类注册表；仍被插件引用的分类不能删除。`,
+    bulk: {
+      enableAll: '全部启用',
+      disableAll: '全部停用',
+      enableAllTitle: '启用全部已停用分类？',
+      disableAllTitle: '停用全部已启用分类？',
+      enableAllDescription: '本租户的每个已停用分类都将变为启用并重新出现在市场中。草稿与已归档分类不受影响。',
+      disableAllDescription: '本租户的每个已启用分类都将变为停用，其下归档的插件也将从市场消失，直到重新启用。草稿与已归档分类不受影响。',
+      done: (count: number, target: string) => `${count} 个分类已切换为${target}`,
+    },
     notices: {
       created: (name) => `分类「${name}」已创建`,
       updated: (name) => `分类「${name}」已更新`,

@@ -75,13 +75,42 @@ pub async fn list_plugins_with_roles<R: sdkwork_intelligence_plugins_service::Pl
 ///
 /// A shelf is a single placement or a collection, and its members are item keys
 /// the catalog resolves against the records it already loaded — so this surface
-/// returns curation only, never a second copy of a catalog record.
+/// returns curation only, never a second copy of a catalog record. Plugin
+/// members additionally resolve against the caller's catalog visibility: a
+/// plugin an administrator has disabled (or filed under a disabled category)
+/// leaves the shelf here instead of leaking its key through a guessed shelf,
+/// while the admin listing keeps the placement for the editor.
 pub async fn list_featured_shelves<R: sdkwork_intelligence_plugins_service::PluginsRepository>(
     service: &sdkwork_intelligence_plugins_service::PluginsService<R>,
     tenant_id: u64,
+    organization_id: u64,
+    user_id: u64,
     scope: &str,
+    viewer_role_codes: &[String],
 ) -> ApiResult<SdkWorkPageData<FeaturedShelfRecord>> {
-    let shelves = service.list_featured_shelves(tenant_id, scope).await?;
+    let mut shelves = service.list_featured_shelves(tenant_id, scope).await?;
+    if scope == "plugin" {
+        let visibility = catalog_visibility(service, tenant_id, viewer_role_codes).await?;
+        for shelf in &mut shelves {
+            let mut visible_items = Vec::with_capacity(shelf.items.len());
+            for item in shelf.items.drain(..) {
+                let visible = service
+                    .get_catalog_plugin_for_viewer(
+                        tenant_id,
+                        organization_id,
+                        user_id,
+                        &item.item_key,
+                        &visibility,
+                    )
+                    .await?
+                    .is_some();
+                if visible {
+                    visible_items.push(item);
+                }
+            }
+            shelf.items = visible_items;
+        }
+    }
     let total = shelves.len() as i64;
     Ok(SdkWorkPageData {
         items: shelves,
@@ -1124,19 +1153,28 @@ mod tests {
                 featured_shelf("web-search", "item", &["gamma"]),
             ],
         );
+        // Only `alpha` resolves to a catalog-visible plugin; `beta`/`gamma`
+        // have no catalog row, so the app surface drops them from the shelf
+        // instead of leaking keys the market cannot open.
+        repository
+            .create_plugin(7, 1, plugin("alpha", None, &[]))
+            .await
+            .expect("seed visible plugin");
         let service = PluginsService::new(repository);
 
-        let page = list_featured_shelves(&service, 7, "plugin")
+        let page = list_featured_shelves(&service, 7, 0, 0, "plugin", &[])
             .await
             .expect("list featured shelves");
         assert_eq!(page.items.len(), 2);
         assert_eq!(page.items[0].shelf_code, "editor-picks");
-        assert_eq!(page.items[0].items.len(), 2);
+        assert_eq!(page.items[0].items.len(), 1);
+        assert_eq!(page.items[0].items[0].item_key, "alpha");
+        assert_eq!(page.items[1].items.len(), 0);
         assert_eq!(page.page_info.total_items.as_deref(), Some("2"));
         assert_eq!(page.page_info.has_more, Some(false));
 
         // Another catalog's scope does not borrow this one's curation.
-        let skills = list_featured_shelves(&service, 7, "skill")
+        let skills = list_featured_shelves(&service, 7, 0, 0, "skill", &[])
             .await
             .expect("list skill shelves");
         assert!(skills.items.is_empty());
@@ -1149,7 +1187,7 @@ mod tests {
         };
 
         let service = PluginsService::new(InMemoryPluginRepository::default());
-        let error = list_featured_shelves(&service, 7, "widget").await;
+        let error = list_featured_shelves(&service, 7, 0, 0, "widget", &[]).await;
         assert!(error.is_err(), "an unknown scope is a caller mistake");
     }
 

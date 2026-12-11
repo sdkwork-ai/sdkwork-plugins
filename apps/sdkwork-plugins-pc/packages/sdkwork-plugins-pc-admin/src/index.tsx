@@ -20,6 +20,8 @@ import {
   listPluginCategories,
   listPlugins,
   movePluginCategory,
+  setPluginCategoriesStatus,
+  setPluginsStatus,
   updatePlugin,
   updatePluginCategory,
   updateVisibilityPolicy,
@@ -62,6 +64,9 @@ const IMPLEMENTATION_OPTIONS = [
 const VISIBILITY_OPTIONS = ['private', 'organization', 'tenant', 'public'] as const;
 const INSTALL_STATUS_OPTIONS = ['available', 'installed', 'disabled'] as const;
 const LIFECYCLE_TARGETS = ['draft', 'active', 'disabled', 'archived'] as const;
+
+/** Statuses the admin lifecycle filter offers; soft-deleted rows are never listable. */
+const LIFECYCLE_FILTER_OPTIONS = LIFECYCLE_TARGETS;
 
 /** Views offered by the plugin management page itself. */
 const PLUGINS_PAGE_SECTIONS = ['catalog', 'featured'] as const;
@@ -360,6 +365,9 @@ export function PluginsPage({
    */
   const [appliedKeyword, setAppliedKeyword] = useState('');
   const [categoryCode, setCategoryCode] = useState('');
+  const [lifecycleFilter, setLifecycleFilter] = useState('');
+  const [bulkTarget, setBulkTarget] = useState<'active' | 'disabled' | null>(null);
+  const [bulkSaving, setBulkSaving] = useState(false);
   /** 1-based page requested from the list endpoint. */
   const [page, setPage] = useState(1);
   /** Rows requested per page; the bar offers the shared size options. */
@@ -425,8 +433,13 @@ export function PluginsPage({
     if (categoryCode.length > 0) {
       params.categoryCode = categoryCode;
     }
+    if (lifecycleFilter.length > 0) {
+      params.lifecycleStatus = lifecycleFilter as NonNullable<
+        PluginsAdminListParams
+      >['lifecycleStatus'];
+    }
     return params;
-  }, [page, pageSize, appliedKeyword, categoryCode]);
+  }, [page, pageSize, appliedKeyword, categoryCode, lifecycleFilter]);
 
   const reload = useCallback(() => {
     setReloadToken((token) => token + 1);
@@ -434,12 +447,13 @@ export function PluginsPage({
 
   /** True when a query control narrows the list, so the empty state can say so. */
   const filtersActive =
-    appliedKeyword.trim().length > 0 || categoryCode.length > 0;
+    appliedKeyword.trim().length > 0 || categoryCode.length > 0 || lifecycleFilter.length > 0;
 
   const clearFilters = useCallback(() => {
     setKeyword('');
     setAppliedKeyword('');
     setCategoryCode('');
+    setLifecycleFilter('');
     setPage(1);
   }, []);
 
@@ -504,6 +518,36 @@ export function PluginsPage({
     [reload],
   );
 
+  /** Tenant-wide bulk flip in one backend statement, narrowed to the
+   * category filter when one is selected. */
+  const confirmBulkStatus = useCallback(async () => {
+    if (!bulkTarget) {
+      return;
+    }
+    setBulkSaving(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const result = await setPluginsStatus({
+        lifecycleStatus: bulkTarget,
+        ...(categoryCode.length > 0 ? { categoryCode } : {}),
+      });
+      setNotice(copy.plugins.bulk.done(result.updated_count, copy.labels.status[bulkTarget]));
+      setBulkTarget(null);
+      setPage(1);
+      reload();
+    } catch (cause: unknown) {
+      setError(errorMessage(cause));
+    } finally {
+      setBulkSaving(false);
+    }
+  }, [bulkTarget, categoryCode, copy, reload]);
+
+  const bulkScopeLabel =
+    categoryCode.length > 0
+      ? copy.plugins.bulk.scopeCategory(categoryCode)
+      : copy.plugins.bulk.scopeAll;
+
   const handleDelete = useCallback(
     (record: PluginRecord) => {
       const confirmed = window.confirm(
@@ -555,13 +599,31 @@ export function PluginsPage({
       </nav>
       <div className="admin-page-tabs__actions">
         {section === 'catalog' ? (
-          <button
-            type="button"
-            className="admin-button admin-button--primary"
-            onClick={() => setCreateOpen(true)}
-          >
-            {copy.plugins.newPlugin}
-          </button>
+          <>
+            <button
+              type="button"
+              className="admin-button"
+              disabled={bulkSaving}
+              onClick={() => setBulkTarget('active')}
+            >
+              {copy.plugins.bulk.enableAll}
+            </button>
+            <button
+              type="button"
+              className="admin-button"
+              disabled={bulkSaving}
+              onClick={() => setBulkTarget('disabled')}
+            >
+              {copy.plugins.bulk.disableAll}
+            </button>
+            <button
+              type="button"
+              className="admin-button admin-button--primary"
+              onClick={() => setCreateOpen(true)}
+            >
+              {copy.plugins.newPlugin}
+            </button>
+          </>
         ) : (
           <button
             type="button"
@@ -631,6 +693,24 @@ export function PluginsPage({
                 {activeCategoryOptions(categories, categoryCode).map((category) => (
                   <option key={category.value} value={category.value}>
                     {category.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="admin-field admin-field--compact">
+              <span className={LABEL_TEXT_CLASS}>{copy.plugins.filters.lifecycleLabel}</span>
+              <select
+                className={INPUT_CLASS}
+                value={lifecycleFilter}
+                onChange={(event) => {
+                  setLifecycleFilter(event.target.value);
+                  setPage(1);
+                }}
+              >
+                <option value="">{copy.plugins.filters.allLifecycles}</option>
+                {LIFECYCLE_FILTER_OPTIONS.map((status) => (
+                  <option key={status} value={status}>
+                    {copy.labels.status[status]}
                   </option>
                 ))}
               </select>
@@ -736,11 +816,6 @@ export function PluginsPage({
                       </div>
                     </td>
                     <td>
-                      {record.allowedRoleCodes.length === 0
-                        ? copy.roles.allRoles
-                        : record.allowedRoleCodes.join(', ')}
-                    </td>
-                    <td>
                       {categoryLabel(categories, record.categoryCode, copy.pluginForm.uncategorized)}
                     </td>
                     <td>
@@ -750,6 +825,11 @@ export function PluginsPage({
                       <Badge tone={visibilityTone(record.visibility)}>
                         {copy.labels.visibility[record.visibility]}
                       </Badge>
+                    </td>
+                    <td>
+                      {record.allowedRoleCodes.length === 0
+                        ? copy.roles.allRoles
+                        : record.allowedRoleCodes.join(', ')}
                     </td>
                     <td>
                       <Badge tone={statusTone(record.status)}>
@@ -861,6 +941,30 @@ export function PluginsPage({
           }}
         />
       ) : null}
+
+      <ConfirmModal
+        open={bulkTarget != null}
+        title={
+          bulkTarget === 'active'
+            ? copy.plugins.bulk.enableAllTitle
+            : copy.plugins.bulk.disableAllTitle
+        }
+        description={
+          bulkTarget === 'active'
+            ? copy.plugins.bulk.enableAllDescription(bulkScopeLabel)
+            : copy.plugins.bulk.disableAllDescription(bulkScopeLabel)
+        }
+        confirmLabel={
+          bulkTarget === 'active' ? copy.plugins.bulk.enableAll : copy.plugins.bulk.disableAll
+        }
+        cancelLabel={copy.selection.cancel}
+        busy={bulkSaving}
+        tone="default"
+        onCancel={() => setBulkTarget(null)}
+        onConfirm={() => {
+          void confirmBulkStatus();
+        }}
+      />
     </section>
   );
 }
@@ -1260,6 +1364,8 @@ export function PluginCategoriesPage() {
   const [keyword, setKeyword] = useState('');
   /** Debounced keyword; typing must not fire one list request per keystroke. */
   const [appliedKeyword, setAppliedKeyword] = useState('');
+  const [lifecycleFilter, setLifecycleFilter] = useState('');
+  const [bulkTarget, setBulkTarget] = useState<'active' | 'disabled' | null>(null);
   /** 1-based page requested from the category endpoint. */
   const [page, setPage] = useState(1);
   /** Rows requested per page; the bar offers the shared size options. */
@@ -1280,11 +1386,12 @@ export function PluginCategoriesPage() {
   }, []);
 
   /** True when the search box narrows the list, so the empty state can say so. */
-  const filtersActive = appliedKeyword.trim().length > 0;
+  const filtersActive = appliedKeyword.trim().length > 0 || lifecycleFilter.length > 0;
 
   const clearFilters = useCallback(() => {
     setKeyword('');
     setAppliedKeyword('');
+    setLifecycleFilter('');
     setPage(1);
   }, []);
 
@@ -1295,6 +1402,13 @@ export function PluginCategoriesPage() {
       page,
       pageSize,
       ...(appliedKeyword.trim().length > 0 ? { q: appliedKeyword } : {}),
+      ...(lifecycleFilter.length > 0
+        ? {
+            lifecycleStatus: lifecycleFilter as NonNullable<
+              Parameters<typeof listPluginCategories>[0]
+            >['lifecycleStatus'],
+          }
+        : {}),
     })
       .then((categoryPage) => {
         if (!active) return;
@@ -1321,7 +1435,7 @@ export function PluginCategoriesPage() {
     return () => {
       active = false;
     };
-  }, [reloadToken, page, pageSize, appliedKeyword]);
+  }, [reloadToken, page, pageSize, appliedKeyword, lifecycleFilter]);
 
   /**
    * A different page size renumbers every row, so the list restarts at page 1.
@@ -1366,6 +1480,28 @@ export function PluginCategoriesPage() {
     );
   };
 
+  /** Tenant-wide bulk category flip in one backend statement. */
+  const confirmBulkStatus = () => {
+    if (!bulkTarget) return;
+    const target = bulkTarget;
+    void (async () => {
+      setSaving(true);
+      setError(null);
+      setNotice(null);
+      try {
+        const result = await setPluginCategoriesStatus({ lifecycleStatus: target });
+        setNotice(copy.categories.bulk.done(result.updated_count, copy.labels.status[target]));
+        setBulkTarget(null);
+        setPage(1);
+        reload();
+      } catch (cause: unknown) {
+        setError(errorMessage(cause));
+      } finally {
+        setSaving(false);
+      }
+    })();
+  };
+
   const confirmDelete = () => {
     if (!deleteTarget) return;
     const target = deleteTarget;
@@ -1388,6 +1524,22 @@ export function PluginCategoriesPage() {
           <p className="admin-page-header__description">{copy.categories.description}</p>
         </div>
         <div className="admin-page-header__actions">
+          <button
+            type="button"
+            className={SECONDARY_BUTTON_CLASS}
+            disabled={saving}
+            onClick={() => setBulkTarget('active')}
+          >
+            {copy.categories.bulk.enableAll}
+          </button>
+          <button
+            type="button"
+            className={SECONDARY_BUTTON_CLASS}
+            disabled={saving}
+            onClick={() => setBulkTarget('disabled')}
+          >
+            {copy.categories.bulk.disableAll}
+          </button>
           <button
             type="button"
             className={PRIMARY_BUTTON_CLASS}
@@ -1421,6 +1573,24 @@ export function PluginCategoriesPage() {
                 onChange={(event) => setKeyword(event.target.value)}
                 placeholder={copy.categories.filterPlaceholder}
               />
+            </label>
+            <label className="admin-field admin-field--compact">
+              <span className={LABEL_TEXT_CLASS}>{copy.categories.lifecycleLabel}</span>
+              <select
+                className={INPUT_CLASS}
+                value={lifecycleFilter}
+                onChange={(event) => {
+                  setLifecycleFilter(event.target.value);
+                  setPage(1);
+                }}
+              >
+                <option value="">{copy.categories.allLifecycles}</option>
+                {LIFECYCLE_FILTER_OPTIONS.map((status) => (
+                  <option key={status} value={status}>
+                    {copy.labels.status[status]}
+                  </option>
+                ))}
+              </select>
             </label>
           </div>
           <div className="admin-list-toolbar__actions">
@@ -1605,6 +1775,28 @@ export function PluginCategoriesPage() {
         busy={saving}
         onConfirm={confirmDelete}
         onCancel={() => setDeleteTarget(null)}
+      />
+
+      <ConfirmModal
+        open={bulkTarget !== null}
+        title={
+          bulkTarget === 'active'
+            ? copy.categories.bulk.enableAllTitle
+            : copy.categories.bulk.disableAllTitle
+        }
+        description={
+          bulkTarget === 'active'
+            ? copy.categories.bulk.enableAllDescription
+            : copy.categories.bulk.disableAllDescription
+        }
+        confirmLabel={
+          bulkTarget === 'active' ? copy.categories.bulk.enableAll : copy.categories.bulk.disableAll
+        }
+        cancelLabel={copy.categoryForm.cancel}
+        busy={saving}
+        tone="default"
+        onConfirm={confirmBulkStatus}
+        onCancel={() => setBulkTarget(null)}
       />
     </section>
   );

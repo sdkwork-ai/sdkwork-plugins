@@ -288,10 +288,13 @@ async fn removal_uses_the_stored_snapshot_after_the_catalog_row_disappears() {
     assert_eq!(removed.install_spec, installed.install_spec);
 }
 
+/// An update sync is a catalog read: once the row is retired (or disabled),
+/// the host can no longer sync updates for it, while removal still reuses
+/// the stored snapshot so the installed copy stays removable.
 #[tokio::test]
-async fn update_uses_the_stored_snapshot_after_the_catalog_row_disappears() {
+async fn update_requires_a_visible_catalog_row_after_it_disappears() {
     let service = service_with_plugin().await;
-    let installed = service
+    service
         .sync_installation(TENANT, ORGANIZATION, USER, HOST, install_command())
         .await
         .expect("install");
@@ -313,14 +316,28 @@ async fn update_uses_the_stored_snapshot_after_the_catalog_row_disappears() {
                 ..install_command()
             },
         )
-        .await
-        .expect("update from the stored snapshot");
+        .await;
+    let error = updated.expect_err("a retired catalog row must not accept update syncs");
+    assert!(
+        format!("{error}").contains("demo-plugin"),
+        "expected the plugin not-found error, got {error}"
+    );
 
-    assert_eq!(updated.id, installed.id);
-    assert_eq!(updated.snapshot, installed.snapshot);
-    assert_eq!(updated.version.as_deref(), Some("1.2.5"));
-    assert_eq!(updated.status, PluginInstallationStatus::Installed);
-    assert!(updated.removed_at.is_none());
+    // Removal is the one sync that keeps working from the stored snapshot.
+    let removed = service
+        .sync_installation(
+            TENANT,
+            ORGANIZATION,
+            USER,
+            HOST,
+            PluginInstallationSyncCommand {
+                action: PluginInstallationAction::Removed,
+                ..install_command()
+            },
+        )
+        .await
+        .expect("removal from the stored snapshot");
+    assert_eq!(removed.status, PluginInstallationStatus::Removed);
 }
 
 #[tokio::test]

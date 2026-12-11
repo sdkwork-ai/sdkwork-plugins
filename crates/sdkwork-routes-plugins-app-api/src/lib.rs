@@ -228,8 +228,20 @@ where
         async {
             let tenant_id =
                 resolve_request_tenant_id(&ctx, context.as_ref(), state.default_tenant_id);
+            let (organization_id, user_id) = resolve_request_scope(context.as_ref());
+            let viewer_role_codes = resolve_viewer_role_codes(context.as_ref());
             let scope = featured_scope(&query);
-            ok_json(handlers::list_featured_shelves(state.service.as_ref(), tenant_id, scope).await?)
+            ok_json(
+                handlers::list_featured_shelves(
+                    state.service.as_ref(),
+                    tenant_id,
+                    organization_id,
+                    user_id,
+                    scope,
+                    &viewer_role_codes,
+                )
+                .await?,
+            )
         }
         .await,
     )

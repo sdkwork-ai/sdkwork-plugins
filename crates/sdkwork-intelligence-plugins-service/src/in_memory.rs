@@ -18,6 +18,22 @@ fn map_poison<T>(_: T) -> PluginsServiceError {
     PluginsServiceError::Repository("in-memory plugins registry lock poisoned".to_string())
 }
 
+/// Resolved-category gate mirroring the SQL catalog predicate: a plugin
+/// filed under a category whose registry row is not `active` stays hidden;
+/// an uncategorized plugin or a code the registry does not hold stays
+/// visible.
+fn category_gate_allows(
+    statuses: &HashMap<String, PluginLifecycleStatus>,
+    category_code: Option<&str>,
+) -> bool {
+    match category_code.map(str::trim).filter(|code| !code.is_empty()) {
+        None => true,
+        Some(code) => statuses
+            .get(&code.to_lowercase())
+            .is_none_or(|status| *status == PluginLifecycleStatus::Active),
+    }
+}
+
 /// Whether a catalog reader may see the record. Mirrors the SQL
 /// `plugin_scope_predicate`: `tenant`/`public` rows are open to every caller of
 /// the tenant, `organization` rows only to their own organization (`0` is the
@@ -137,6 +153,25 @@ impl InMemoryPluginRepository {
 
     fn allocate_id(&self) -> i64 {
         self.next_id.fetch_add(1, Ordering::SeqCst) + 1
+    }
+
+    /// Lifecycle per category code for catalog gates, keyed lowercase. The
+    /// double keeps only the tenant's own registry rows, so resolution is
+    /// the tenant row alone.
+    async fn resolved_category_statuses(
+        &self,
+        tenant_id: u64,
+    ) -> PluginsResult<HashMap<String, PluginLifecycleStatus>> {
+        let categories = self.list_categories(tenant_id).await?;
+        Ok(categories
+            .into_iter()
+            .map(|category| {
+                (
+                    category.category_code.to_lowercase(),
+                    category.lifecycle_status,
+                )
+            })
+            .collect())
     }
 
     fn stamp_created(&self, created_at: &mut String, updated_at: &mut String, version: &mut i64) {
@@ -263,6 +298,7 @@ impl PluginsRepository for InMemoryPluginRepository {
         tenant_id: u64,
         filter: &CatalogViewFilter,
         keyword: Option<&str>,
+        lifecycle_status: Option<PluginLifecycleStatus>,
         limit: i64,
         offset: i64,
     ) -> PluginsResult<(Vec<PluginCategoryRecord>, i64)> {
@@ -270,6 +306,9 @@ impl PluginsRepository for InMemoryPluginRepository {
         let filtered = records
             .into_iter()
             .filter(|record| category_in_view(record, filter, keyword))
+            .filter(|record| {
+                lifecycle_status.is_none_or(|status| record.lifecycle_status == status)
+            })
             .collect();
         Ok(slice_page(filtered, limit, offset))
     }
@@ -346,6 +385,26 @@ impl PluginsRepository for InMemoryPluginRepository {
         updated.version = existing.version + 1;
         state.categories.insert(key, updated.clone());
         Ok(updated)
+    }
+
+    async fn set_categories_status(
+        &self,
+        tenant_id: u64,
+        _operator_id: u64,
+        source_status: PluginLifecycleStatus,
+        target_status: PluginLifecycleStatus,
+    ) -> PluginsResult<u64> {
+        let mut state = self.state.lock().map_err(map_poison)?;
+        let mut moved = 0_u64;
+        for ((key_tenant, _), record) in state.categories.iter_mut() {
+            if *key_tenant != tenant_id || record.lifecycle_status != source_status {
+                continue;
+            }
+            record.lifecycle_status = target_status;
+            record.version += 1;
+            moved += 1;
+        }
+        Ok(moved)
     }
 
     async fn delete_category(
@@ -433,10 +492,12 @@ impl PluginsRepository for InMemoryPluginRepository {
         user_id: u64,
         visibility: &VisibilityFilter,
     ) -> PluginsResult<Vec<PluginRecord>> {
+        let statuses = self.resolved_category_statuses(tenant_id).await?;
         let mut records = self.list_plugins(tenant_id).await?;
         records.retain(|record| {
             record.lifecycle_status == PluginLifecycleStatus::Active
                 && plugin_in_scope(record, organization_id, user_id)
+                && category_gate_allows(&statuses, record.category_code.as_deref())
                 && visibility.allows_record(
                     !record.allowed_role_codes.is_empty(),
                     &record.allowed_role_codes,
@@ -450,6 +511,7 @@ impl PluginsRepository for InMemoryPluginRepository {
         tenant_id: u64,
         filter: &CatalogViewFilter,
         keyword: Option<&str>,
+        lifecycle_status: Option<PluginLifecycleStatus>,
         limit: i64,
         offset: i64,
     ) -> PluginsResult<(Vec<PluginRecord>, i64)> {
@@ -457,6 +519,9 @@ impl PluginsRepository for InMemoryPluginRepository {
         let filtered = records
             .into_iter()
             .filter(|record| plugin_in_view(record, filter, keyword))
+            .filter(|record| {
+                lifecycle_status.is_none_or(|status| record.lifecycle_status == status)
+            })
             .collect();
         Ok(slice_page(filtered, limit, offset))
     }
@@ -517,6 +582,7 @@ impl PluginsRepository for InMemoryPluginRepository {
         plugin_key: &str,
         visibility: &VisibilityFilter,
     ) -> PluginsResult<Option<PluginRecord>> {
+        let statuses = self.resolved_category_statuses(tenant_id).await?;
         let state = self.state.lock().map_err(map_poison)?;
         Ok(state
             .plugins
@@ -524,6 +590,7 @@ impl PluginsRepository for InMemoryPluginRepository {
             .filter(|record| {
                 record.lifecycle_status == PluginLifecycleStatus::Active
                     && plugin_in_scope(record, organization_id, user_id)
+                    && category_gate_allows(&statuses, record.category_code.as_deref())
                     && visibility.allows_record(
                         !record.allowed_role_codes.is_empty(),
                         &record.allowed_role_codes,
@@ -616,6 +683,41 @@ impl PluginsRepository for InMemoryPluginRepository {
         updated.version = existing.version + 1;
         state.plugins.insert(key, updated.clone());
         Ok(updated)
+    }
+
+    async fn set_plugins_status(
+        &self,
+        tenant_id: u64,
+        _operator_id: u64,
+        source_status: PluginLifecycleStatus,
+        target_status: PluginLifecycleStatus,
+        category_code: Option<&str>,
+    ) -> PluginsResult<u64> {
+        let mut state = self.state.lock().map_err(map_poison)?;
+        let narrowed = category_code
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .map(str::to_lowercase);
+        let mut moved = 0_u64;
+        for ((key_tenant, _), record) in state.plugins.iter_mut() {
+            if *key_tenant != tenant_id || record.lifecycle_status != source_status {
+                continue;
+            }
+            if let Some(expected) = &narrowed {
+                let filed = record
+                    .category_code
+                    .as_deref()
+                    .map(|code| code.to_lowercase())
+                    .unwrap_or_default();
+                if filed != *expected {
+                    continue;
+                }
+            }
+            record.lifecycle_status = target_status;
+            record.version += 1;
+            moved += 1;
+        }
+        Ok(moved)
     }
 
     async fn delete_plugin(&self, tenant_id: u64, plugin_key: &str) -> PluginsResult<PluginRecord> {

@@ -31,8 +31,10 @@ use sqlx::PgPool;
 
 pub use handlers::{
     create_category, create_plugin, default_category_record, default_plugin_record,
-    delete_category, delete_featured_shelf, delete_plugin, list_categories, list_plugins,
-    move_category, update_category, update_plugin, upsert_featured_shelf,
+    delete_category, delete_featured_shelf, delete_plugin, list_categories,
+    list_featured_shelves_admin, list_plugins, move_category, set_categories_status,
+    set_plugins_status, update_category, update_plugin, upsert_featured_shelf,
+    BulkSetStatusResult,
 };
 pub use health::DbReadinessCheck;
 pub use http_route_manifest::backend_route_manifest;
@@ -64,6 +66,32 @@ struct UpdateVisibilityPolicyRequest {
     expected_version: u64,
 }
 
+/// Tenant-wide bulk plugin status command (`POST .../plugins/bulk_status`).
+///
+/// `lifecycleStatus` is the target (`active` enables every disabled plugin,
+/// `disabled` disables every active one); the source status is derived from
+/// the target, never sent. `categoryCode` narrows the flip to one category.
+#[derive(Debug, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SetPluginsStatusRequest {
+    lifecycle_status: sdkwork_plugins_contract::PluginLifecycleStatus,
+    #[serde(default)]
+    category_code: Option<String>,
+}
+
+/// Tenant-wide bulk category status command (`POST .../plugin_categories/bulk_status`).
+#[derive(Debug, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SetCategoriesStatusRequest {
+    lifecycle_status: sdkwork_plugins_contract::PluginLifecycleStatus,
+}
+
+/// Featured-shelf scope selector for the admin shelf listing.
+#[derive(Debug, Default, serde::Deserialize)]
+struct FeaturedShelfScopeQuery {
+    scope: Option<String>,
+}
+
 fn business_routes<R>() -> Router<BackendState<R>>
 where
     R: PluginsRepository + Clone + Send + Sync + 'static,
@@ -77,7 +105,19 @@ where
             delete(delete_category_handler),
         )
         .route(paths::ADMIN_CATEGORY_MOVE, post(move_category_handler))
+        .route(
+            paths::ADMIN_CATEGORIES_BULK_STATUS,
+            post(set_categories_status_handler),
+        )
         .route(paths::ADMIN_PLUGINS_LIST, get(list_plugins_handler))
+        .route(
+            paths::ADMIN_PLUGINS_BULK_STATUS,
+            post(set_plugins_status_handler),
+        )
+        .route(
+            paths::ADMIN_FEATURED_SHELVES_LIST,
+            get(list_featured_shelves_handler),
+        )
         .route(paths::ADMIN_PLUGIN_CREATE, post(create_plugin_handler))
         .route(paths::ADMIN_PLUGIN_UPDATE, put(update_plugin_handler))
         .route(paths::ADMIN_PLUGIN_DELETE, delete(delete_plugin_handler))
@@ -439,6 +479,98 @@ where
                     body,
                 )
                 .await?,
+            )
+        }
+        .await,
+    )
+}
+
+async fn set_plugins_status_handler<R>(
+    ctx: WebRequestContext,
+    State(state): State<BackendState<R>>,
+    _headers: HeaderMap,
+    context: Option<Extension<PluginsBackendRequestContext>>,
+    Json(body): Json<SetPluginsStatusRequest>,
+) -> Response
+where
+    R: PluginsRepository + Send + Sync,
+{
+    response::finish_api_json(
+        &ctx,
+        async {
+            let tenant_id =
+                resolve_request_tenant_id(&ctx, context.as_ref(), state.default_tenant_id);
+            let operator_id = context
+                .as_ref()
+                .and_then(|value| value.0.operator_id)
+                .unwrap_or(0);
+            ok_json(
+                handlers::set_plugins_status(
+                    state.service.as_ref(),
+                    tenant_id,
+                    operator_id,
+                    body.lifecycle_status,
+                    body.category_code.as_deref(),
+                )
+                .await?,
+            )
+        }
+        .await,
+    )
+}
+
+async fn set_categories_status_handler<R>(
+    ctx: WebRequestContext,
+    State(state): State<BackendState<R>>,
+    _headers: HeaderMap,
+    context: Option<Extension<PluginsBackendRequestContext>>,
+    Json(body): Json<SetCategoriesStatusRequest>,
+) -> Response
+where
+    R: PluginsRepository + Send + Sync,
+{
+    response::finish_api_json(
+        &ctx,
+        async {
+            let tenant_id =
+                resolve_request_tenant_id(&ctx, context.as_ref(), state.default_tenant_id);
+            let operator_id = context
+                .as_ref()
+                .and_then(|value| value.0.operator_id)
+                .unwrap_or(0);
+            ok_json(
+                handlers::set_categories_status(
+                    state.service.as_ref(),
+                    tenant_id,
+                    operator_id,
+                    body.lifecycle_status,
+                )
+                .await?,
+            )
+        }
+        .await,
+    )
+}
+
+async fn list_featured_shelves_handler<R>(
+    ctx: WebRequestContext,
+    State(state): State<BackendState<R>>,
+    _headers: HeaderMap,
+    Query(query): Query<FeaturedShelfScopeQuery>,
+    context: Option<Extension<PluginsBackendRequestContext>>,
+) -> Response
+where
+    R: PluginsRepository + Send + Sync,
+{
+    response::finish_api_json(
+        &ctx,
+        async {
+            let tenant_id =
+                resolve_request_tenant_id(&ctx, context.as_ref(), state.default_tenant_id);
+            let scope = query.scope.as_deref().unwrap_or("plugin");
+            ok_json(
+                handlers::list_featured_shelves_admin(state.service.as_ref(), tenant_id, scope)
+                    .await?,
             )
         }
         .await,

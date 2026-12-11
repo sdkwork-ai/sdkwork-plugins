@@ -12,6 +12,8 @@ pub const OP_ADMIN_LIST_PLUGINS: &str = "pluginsAdmin.listPlugins";
 pub const OP_ADMIN_CREATE_PLUGIN: &str = "pluginsAdmin.createPlugin";
 pub const OP_ADMIN_UPDATE_PLUGIN: &str = "pluginsAdmin.updatePlugin";
 pub const OP_ADMIN_DELETE_PLUGIN: &str = "pluginsAdmin.deletePlugin";
+pub const OP_ADMIN_SET_PLUGINS_STATUS: &str = "pluginsAdmin.setPluginsStatus";
+pub const OP_ADMIN_SET_CATEGORIES_STATUS: &str = "pluginsAdmin.setCategoriesStatus";
 
 pub const OP_APP_LIST_PLUGINS: &str = "plugins.list";
 pub const OP_APP_RETRIEVE_PLUGIN: &str = "plugins.retrieve";

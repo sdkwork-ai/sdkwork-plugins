@@ -33,7 +33,7 @@
   "baseUrl": "http://127.0.0.1:18101",
   "standardProfile": "sdkwork-v3",
   "fixedSdkVersion": "0.1.0",
-  "ownerOnlyOperationCount": 13,
+  "ownerOnlyOperationCount": 16,
   "operations": [
     {
       "method": "POST",
@@ -61,6 +61,11 @@
       "path": "/backend/v3/api/plugins/featured_shelves/{scope}/{shelfCode}"
     },
     {
+      "method": "GET",
+      "operationId": "pluginsAdmin.featuredShelves.list",
+      "path": "/backend/v3/api/plugins/featured_shelves"
+    },
+    {
       "method": "PUT",
       "operationId": "pluginsAdmin.featuredShelves.upsert",
       "path": "/backend/v3/api/plugins/featured_shelves/{scope}/{shelfCode}"
@@ -84,6 +89,16 @@
       "method": "POST",
       "operationId": "pluginsAdmin.moveCategory",
       "path": "/backend/v3/api/plugin_categories/{categoryCode}/move_category"
+    },
+    {
+      "method": "POST",
+      "operationId": "pluginsAdmin.setCategoriesStatus",
+      "path": "/backend/v3/api/plugin_categories/bulk_status"
+    },
+    {
+      "method": "POST",
+      "operationId": "pluginsAdmin.setPluginsStatus",
+      "path": "/backend/v3/api/plugins/bulk_status"
     },
     {
       "method": "PATCH",

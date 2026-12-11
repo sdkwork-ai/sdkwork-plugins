@@ -64,7 +64,7 @@
     },
     {
       "path": "src/api/plugins-admin.ts",
-      "sha256": "253203b48d64b31a786499549b49710a9599bc641e62dd04297c89a939bccf0c"
+      "sha256": "88e434df2af585f0bbde1640364ec8fe1a62dbfd0c0ef1821ff59917a67d2d92"
     },
     {
       "path": "src/auth/index.ts",
@@ -116,7 +116,7 @@
     },
     {
       "path": "src/types/index.ts",
-      "sha256": "9324fbd599340f67d47e87474c7b4f110ce4d1f37398d3a67660042434a54ccb"
+      "sha256": "9dee9135de0aeaa92b05f963bff97e5286b9445431c50ebc8c10fb4d9629965b"
     },
     {
       "path": "src/types/move-plugin-category-command.ts",
@@ -141,6 +141,10 @@
     {
       "path": "src/types/plugin-artifact-source.ts",
       "sha256": "0f6d8231a72a337967328a7e867068ff593ad4a9fabc29bd982033e961f6e5a2"
+    },
+    {
+      "path": "src/types/plugin-bulk-set-status-result.ts",
+      "sha256": "be7c8f6e6dd91593b4e7633d50a574df092161c3dbfc111e52eaff6130ea13db"
     },
     {
       "path": "src/types/plugin-category-record.ts",
@@ -179,6 +183,10 @@
       "sha256": "86d79ba174cc11fcd54e56851d1794b6a48d672e78c8db373968e23205574f2c"
     },
     {
+      "path": "src/types/plugins-admin-featured-shelves-list-response.ts",
+      "sha256": "87421636707b9bb6ebfb0f8c056b9d1b42632b358a74dd54fedc6c83008ac904"
+    },
+    {
       "path": "src/types/plugins-admin-featured-shelves-upsert-response.ts",
       "sha256": "463739f95870a12bfd5d2252c67ed0812874b131b7b7940018d991e6fa9c7703"
     },
@@ -197,6 +205,14 @@
     {
       "path": "src/types/plugins-admin-move-category-response.ts",
       "sha256": "1233e773bc21e96497b47915308e3b5937dfa028f606e11e06fe4a4945666e3a"
+    },
+    {
+      "path": "src/types/plugins-admin-set-categories-status-response.ts",
+      "sha256": "71cb8bbebdcdfedc4bf58694ef15a654b0954768abe9b2d645ad4f06dec3d52a"
+    },
+    {
+      "path": "src/types/plugins-admin-set-status-response.ts",
+      "sha256": "59d72237ccd07989f076688a15cd529b57014a3f4c66be3a4b376d830ac7c026"
     },
     {
       "path": "src/types/plugins-admin-update-category-response.ts",
@@ -225,6 +241,14 @@
     {
       "path": "src/types/sdk-work-platform-error-code.ts",
       "sha256": "f5e30be72be3d1aebd8200627bfac368f10cdd69d2271d24e6b4a2d7edf97fb7"
+    },
+    {
+      "path": "src/types/set-plugin-categories-status-command.ts",
+      "sha256": "ec77831f087c0a22bfdb4c7ce9677f8601b5f5f39701c0c8eacdc154d404f7f2"
+    },
+    {
+      "path": "src/types/set-plugins-status-command.ts",
+      "sha256": "fa87a6884e6d20661cb3ae3a464e86451b4f8571bb3909c909009d9679b1a605"
     },
     {
       "path": "src/types/update-plugin-category-command.ts",

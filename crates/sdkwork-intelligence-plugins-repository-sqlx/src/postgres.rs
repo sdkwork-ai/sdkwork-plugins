@@ -33,6 +33,26 @@ macro_rules! catalog_visible_filter {
     };
 }
 
+/// Resolved-category gate for catalog reads: a plugin filed under a category
+/// whose resolved registry row (tenant override ahead of the platform row,
+/// the same resolution the category reads use) is not `active` stays hidden
+/// from the marketplace, exactly like a disabled plugin itself. A plugin
+/// with no category code, or a code the registry does not hold, has no
+/// resolving row and stays visible (`COALESCE` to active).
+macro_rules! plugin_category_active_predicate {
+    () => {
+        "COALESCE((SELECT pc.lifecycle_status FROM ai_plugin_category pc \
+         WHERE pc.tenant_id IN (0, ai_plugin.tenant_id) \
+           AND LOWER(pc.category_code) = LOWER(ai_plugin.category_code) \
+           AND pc.deleted_at IS NULL \
+         ORDER BY pc.tenant_id DESC LIMIT 1), 1) = 1"
+    };
+}
+
+/// The same gate as a plain constant for `format!` statements outside this
+/// module (the catalog snapshot fill); `concat!` sites use the macro above.
+pub(crate) const PLUGIN_CATEGORY_ACTIVE_PREDICATE: &str = "COALESCE((SELECT pc.lifecycle_status FROM ai_plugin_category pc WHERE pc.tenant_id IN (0, ai_plugin.tenant_id) AND LOWER(pc.category_code) = LOWER(ai_plugin.category_code) AND pc.deleted_at IS NULL ORDER BY pc.tenant_id DESC LIMIT 1), 1) = 1";
+
 const ACTIVE_ENTITY_FILTER: &str = active_entity_filter!();
 
 /// Catalog visibility: only `active` rows. The marketplace surface and the
@@ -207,12 +227,14 @@ const PLUGIN_PAGE_SQL_ADMIN: &str = concat!(
     category_code_predicate!("$3"),
     " AND ",
     plugin_role_predicate!("$4"),
+    " AND ($7::smallint IS NULL OR lifecycle_status = $7)",
     " ORDER BY updated_at DESC, plugin_key ASC LIMIT $5 OFFSET $6"
 );
 
 /// Catalog page predicates: the marketplace reads only `active` rows, inside
-/// the caller's visibility scope, so a page never includes admin-only or
-/// out-of-scope rows. Bind order: tenant, organization, user, keyword,
+/// the caller's visibility scope and filed under an active (or unregistered)
+/// category, so a page never includes admin-only, out-of-scope or
+/// closed-category rows. Bind order: tenant, organization, user, keyword,
 /// category, policy switch, roles; a page statement then binds its window.
 macro_rules! catalog_page_where {
     () => {
@@ -226,7 +248,9 @@ macro_rules! catalog_page_where {
             " AND ",
             category_code_predicate!("$5"),
             " AND ",
-            plugin_policy_predicate!("$6", "$7")
+            plugin_policy_predicate!("$6", "$7"),
+            " AND ",
+            plugin_category_active_predicate!()
         )
     };
 }
@@ -290,11 +314,35 @@ const CATALOG_STATE_REFRESH_SQL: &str = concat!(
     "INSERT INTO plugin_catalog_state (tenant_id, revision, item_count, refreshed_at) ",
     "SELECT $1, 1, COUNT(*), CURRENT_TIMESTAMP FROM ai_plugin WHERE tenant_id = $1 AND ",
     catalog_visible_filter!(),
+    " AND ",
+    plugin_category_active_predicate!(),
     " ON CONFLICT (tenant_id) DO UPDATE SET ",
     "revision = plugin_catalog_state.revision + 1, ",
     "item_count = EXCLUDED.item_count, ",
     "refreshed_at = CURRENT_TIMESTAMP"
 );
+
+/// Tenant-wide bulk plugin status flip: one statement moves every live row
+/// at the source status (`$2`) to the target status (`$3`), optionally
+/// narrowed to one normalized category code (`$4`). Rows already at the
+/// target are untouched, so a repeated call is a no-op reporting zero. The
+/// `(tenant_id, lifecycle_status)` index serves the tenant + source seek.
+const PLUGIN_SET_STATUS_SQL: &str = r#"
+    UPDATE ai_plugin
+    SET lifecycle_status = $3, version = version + 1,
+        updated_at = CURRENT_TIMESTAMP, updated_by = $5
+    WHERE tenant_id = $1 AND deleted_at IS NULL AND lifecycle_status = $2
+      AND ($4::text IS NULL OR LOWER(category_code) = $4)
+"#;
+
+/// Tenant-wide bulk category status flip, scoped to the caller's own tenant
+/// rows: platform rows at tenant `0` are shared registry rows.
+const CATEGORY_SET_STATUS_SQL: &str = r#"
+    UPDATE ai_plugin_category
+    SET lifecycle_status = $3, version = version + 1,
+        updated_at = CURRENT_TIMESTAMP, updated_by = $4
+    WHERE tenant_id = $1 AND deleted_at IS NULL AND lifecycle_status = $2
+"#;
 
 /// Admin category page; categories carry no role list, so the page predicate
 /// stops after the keyword and the selector.
@@ -308,6 +356,7 @@ const CATEGORY_PAGE_SQL_ADMIN: &str = concat!(
     category_keyword_predicate!("$2"),
     " AND ",
     category_code_predicate!("$3"),
+    " AND ($6::smallint IS NULL OR lifecycle_status = $6)",
     " ORDER BY sort_order ASC, category_code ASC LIMIT $4 OFFSET $5"
 );
 
@@ -1183,6 +1232,9 @@ pub async fn list_featured_shelves(
         return Ok(Vec::new());
     }
 
+    // Curation only: member visibility is a surface decision. The app handler
+    // drops members whose plugin is no longer catalog-visible; the admin
+    // listing keeps them so an editor round-trip never loses a placement.
     let item_rows = sqlx::query(
         r#"
         SELECT item.featured_id, item.item_key, item.sort_order,
@@ -1246,15 +1298,18 @@ pub async fn list_categories_page(
     tenant_id: u64,
     filter: &CatalogViewFilter,
     keyword: Option<&str>,
+    lifecycle_status: Option<PluginLifecycleStatus>,
     limit: i64,
     offset: i64,
 ) -> PluginsResult<(Vec<PluginCategoryRecord>, i64)> {
+    let lifecycle_code = lifecycle_status.map(|status| status.as_db_code());
     let rows = sqlx::query(CATEGORY_PAGE_SQL_ADMIN)
         .bind(tenant_id as i64)
         .bind(keyword_pattern(keyword))
         .bind(filter.category_code())
         .bind(limit)
         .bind(offset)
+        .bind(lifecycle_code)
         .fetch_all(pool)
         .await
         .map_err(map_sqlx)?;
@@ -1266,6 +1321,7 @@ pub async fn list_categories_page(
             .bind(filter.category_code())
             .bind(1_i64)
             .bind(0_i64)
+            .bind(lifecycle_code)
             .fetch_optional(pool)
             .await
             .map_err(map_sqlx)?
@@ -1404,7 +1460,13 @@ pub async fn create_category(
         .fetch_optional(pool)
         .await
         .map_err(map_sqlx)?;
-    row.as_ref().map(row_to_category).transpose()
+    let stored = row.as_ref().map(row_to_category).transpose()?;
+    if stored.is_some() {
+        // The resolved category gates the catalog, so a revive or create
+        // moves the maintained total with it.
+        refresh_catalog_state(pool, tenant_id).await;
+    }
+    Ok(stored)
 }
 
 /// Overwrites every writeable field of one live category.
@@ -1458,10 +1520,13 @@ pub async fn update_category(
         .fetch_optional(pool)
         .await
         .map_err(map_sqlx)?;
-    row.as_ref()
+    let stored = row
+        .as_ref()
         .map(row_to_category)
         .transpose()?
-        .ok_or_else(|| PluginsServiceError::NotFound(category_code.to_string()))
+        .ok_or_else(|| PluginsServiceError::NotFound(category_code.to_string()))?;
+    refresh_catalog_state(pool, tenant_id).await;
+    Ok(stored)
 }
 
 /// Soft-deletes one live category and returns the tombstoned record.
@@ -1490,10 +1555,13 @@ pub async fn delete_category(
         .fetch_optional(pool)
         .await
         .map_err(map_sqlx)?;
-    row.as_ref()
+    let deleted = row
+        .as_ref()
         .map(row_to_category)
         .transpose()?
-        .ok_or_else(|| PluginsServiceError::NotFound(category_code.to_string()))
+        .ok_or_else(|| PluginsServiceError::NotFound(category_code.to_string()))?;
+    refresh_catalog_state(pool, tenant_id).await;
+    Ok(deleted)
 }
 
 /// Number of live managed plugins filed under one category code.
@@ -1595,9 +1663,11 @@ pub async fn list_plugins_page(
     tenant_id: u64,
     filter: &CatalogViewFilter,
     keyword: Option<&str>,
+    lifecycle_status: Option<PluginLifecycleStatus>,
     limit: i64,
     offset: i64,
 ) -> PluginsResult<(Vec<PluginRecord>, i64)> {
+    let lifecycle_code = lifecycle_status.map(|status| status.as_db_code());
     let rows = sqlx::query(PLUGIN_PAGE_SQL_ADMIN)
         .bind(tenant_id as i64)
         .bind(keyword_pattern(keyword))
@@ -1605,6 +1675,7 @@ pub async fn list_plugins_page(
         .bind(filter.role_codes().to_vec())
         .bind(limit)
         .bind(offset)
+        .bind(lifecycle_code)
         .fetch_all(pool)
         .await
         .map_err(map_sqlx)?;
@@ -1617,6 +1688,7 @@ pub async fn list_plugins_page(
             .bind(filter.role_codes().to_vec())
             .bind(1_i64)
             .bind(0_i64)
+            .bind(lifecycle_code)
             .fetch_optional(pool)
             .await
             .map_err(map_sqlx)?
@@ -1650,9 +1722,11 @@ pub async fn list_catalog_plugins(
         WHERE tenant_id = $1 AND {CATALOG_VISIBLE_FILTER}
           AND {scope}
           AND {policy}
+          AND {category_active}
         ORDER BY updated_at DESC, plugin_key ASC
         "#,
-        policy = plugin_policy_predicate!("$4", "$5")
+        policy = plugin_policy_predicate!("$4", "$5"),
+        category_active = plugin_category_active_predicate!()
     );
     let rows = sqlx::query(sqlx::AssertSqlSafe(query.as_str()))
         .bind(tenant_id as i64)
@@ -1787,9 +1861,11 @@ pub async fn get_catalog_plugin(
         WHERE tenant_id = $1 AND plugin_key = $2 AND {CATALOG_VISIBLE_FILTER}
           AND {scope}
           AND {policy}
+          AND {category_active}
         LIMIT 1
         "#,
-        policy = plugin_policy_predicate!("$5", "$6")
+        policy = plugin_policy_predicate!("$5", "$6"),
+        category_active = plugin_category_active_predicate!()
     );
     let row = sqlx::query(sqlx::AssertSqlSafe(query.as_str()))
         .bind(tenant_id as i64)
@@ -2186,6 +2262,56 @@ pub async fn update_plugin(
     get_plugin(pool, tenant_id, plugin_key).await
 }
 
+/// Tenant-wide bulk plugin status flip in one statement, then one catalog
+/// state refresh (the maintained total and snapshot generation move with
+/// the flip, exactly like a per-row update).
+pub async fn set_plugins_status(
+    pool: &PgPool,
+    tenant_id: u64,
+    operator_id: u64,
+    source_status: PluginLifecycleStatus,
+    target_status: PluginLifecycleStatus,
+    category_code: Option<&str>,
+) -> PluginsResult<u64> {
+    let narrowed = category_code
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(str::to_lowercase);
+    let result = sqlx::query(PLUGIN_SET_STATUS_SQL)
+        .bind(tenant_id as i64)
+        .bind(source_status.as_db_code())
+        .bind(target_status.as_db_code())
+        .bind(narrowed)
+        .bind(operator_id as i64)
+        .execute(pool)
+        .await
+        .map_err(map_sqlx)?;
+    refresh_catalog_state(pool, tenant_id).await;
+    Ok(result.rows_affected())
+}
+
+/// Tenant-wide bulk category status flip in one statement. Category rows
+/// gate the catalog page and the snapshot fill, so the catalog state refresh
+/// shares the flip exactly like a per-row category write.
+pub async fn set_categories_status(
+    pool: &PgPool,
+    tenant_id: u64,
+    operator_id: u64,
+    source_status: PluginLifecycleStatus,
+    target_status: PluginLifecycleStatus,
+) -> PluginsResult<u64> {
+    let result = sqlx::query(CATEGORY_SET_STATUS_SQL)
+        .bind(tenant_id as i64)
+        .bind(source_status.as_db_code())
+        .bind(target_status.as_db_code())
+        .bind(operator_id as i64)
+        .execute(pool)
+        .await
+        .map_err(map_sqlx)?;
+    refresh_catalog_state(pool, tenant_id).await;
+    Ok(result.rows_affected())
+}
+
 /// Replaces every role grant of one plugin and keeps `role_restricted` in the
 /// same transaction.
 async fn replace_visibility_grants(
@@ -2300,6 +2426,7 @@ mod tests {
         assert!(admin_plugin_sql.contains(plugin_keyword_predicate!("$2")));
         assert!(admin_plugin_sql.contains(category_code_predicate!("$3")));
         assert!(admin_plugin_sql.contains(plugin_role_predicate!("$4")));
+        assert!(admin_plugin_sql.contains("($7::smallint IS NULL OR lifecycle_status = $7)"));
 
         for sql in [CATEGORY_PAGE_SQL_ADMIN, CATEGORY_PAGE_SQL_CATALOG] {
             assert!(sql.contains("COUNT(*) OVER()"));
@@ -2309,6 +2436,36 @@ mod tests {
             assert!(sql.contains(category_code_predicate!("$3")));
             // Categories carry no role list, so no role predicate is applied.
             assert!(!sql.contains("allowed_role_codes_json"));
+        }
+        assert!(CATEGORY_PAGE_SQL_ADMIN.contains("($6::smallint IS NULL OR lifecycle_status = $6)"));
+        assert!(!CATEGORY_PAGE_SQL_CATALOG.contains("::smallint IS NULL"));
+    }
+
+    /// The bulk enable/disable commands must stay single statements keyed on
+    /// tenant + source status, so "close all" never degrades into one update
+    /// per row and a repeated call is a no-op.
+    #[test]
+    fn bulk_status_statements_flip_one_source_status_in_one_statement() {
+        for sql in [PLUGIN_SET_STATUS_SQL, CATEGORY_SET_STATUS_SQL] {
+            assert_eq!(
+                sql.matches("UPDATE ai_plugin").count(),
+                1,
+                "the bulk flip must be one statement"
+            );
+            assert!(sql.contains("tenant_id = $1"));
+            assert!(sql.contains("deleted_at IS NULL"));
+            assert!(sql.contains("lifecycle_status = $2"));
+            assert!(sql.contains("lifecycle_status = $3"));
+            assert!(sql.contains("version = version + 1"));
+        }
+        assert!(PLUGIN_SET_STATUS_SQL.contains("LOWER(category_code) = $4"));
+        assert!(
+            !CATEGORY_SET_STATUS_SQL.contains("tenant_id IN (0, $1)"),
+            "bulk category flips must never move shared platform rows"
+        );
+        // Every catalog page shape carries the resolved-category gate.
+        for sql in CATALOG_PAGE_STATEMENTS {
+            assert!(sql.contains(plugin_category_active_predicate!()));
         }
     }
 
@@ -2407,6 +2564,7 @@ mod tests {
             "SELECT item_count FROM plugin_catalog_state WHERE tenant_id = $1"
         );
         assert!(CATALOG_STATE_REFRESH_SQL.contains(CATALOG_VISIBLE_FILTER));
+        assert!(CATALOG_STATE_REFRESH_SQL.contains(plugin_category_active_predicate!()));
         assert!(CATALOG_STATE_REFRESH_SQL.contains("ON CONFLICT (tenant_id) DO UPDATE"));
         assert!(CATALOG_STATE_REFRESH_SQL
             .contains("revision = plugin_catalog_state.revision + 1"));
@@ -2415,11 +2573,20 @@ mod tests {
         for sql in [PLUGIN_CATALOG_COUNT_SQL, PLUGIN_CATALOG_COUNT_FEATURED_SQL] {
             assert!(sql.contains("SELECT COUNT(*) AS __catalog_total"));
             assert!(sql.contains(catalog_page_where!()));
-            assert!(!sql.contains("ORDER BY"));
-            assert!(!sql.contains("LIMIT"));
+            assert!(sql.contains(plugin_category_active_predicate!()));
+            // The only ORDER BY allowed is the resolved-category subquery's.
+            assert!(
+                !sql.replace(plugin_category_active_predicate!(), "")
+                    .contains("ORDER BY")
+            );
+            assert!(
+                !sql.replace(plugin_category_active_predicate!(), "")
+                    .contains("LIMIT")
+            );
             assert!(!sql.contains("COUNT(*) OVER()"));
         }
-        assert!(PLUGIN_CATALOG_COUNT_SQL.ends_with(plugin_policy_predicate!("$6", "$7")));
+        assert!(PLUGIN_CATALOG_COUNT_SQL.contains(plugin_policy_predicate!("$6", "$7")));
+        assert!(PLUGIN_CATALOG_COUNT_SQL.ends_with(plugin_category_active_predicate!()));
         assert!(PLUGIN_CATALOG_COUNT_FEATURED_SQL.ends_with(" AND is_featured"));
     }
 

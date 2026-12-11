@@ -156,13 +156,10 @@ export interface PluginsFeaturedPageProps {
  * Members are plugin keys: the catalog resolves them into its own records, so
  * the editor never copies plugin data onto the shelf.
  *
- * The page reuses the existing admin service: reads come from the catalog
- * (`listFeaturedShelves`), writes from the backend client
- * (`upsertFeaturedShelf` / `deleteFeaturedShelf`). It never builds transport.
- *
- * The composing host must therefore bind `getCatalogSdkClient` (the plugins app
- * SDK) in `configurePluginsAdminRuntime` as well as the backend client; without
- * that port the catalog read answers an empty list.
+ * The page reuses the existing admin service: reads and writes both go
+ * through the backend client (`listFeaturedShelves` /
+ * `upsertFeaturedShelf` / `deleteFeaturedShelf`), so the editor keeps
+ * placements whose plugin is currently disabled. It never builds transport.
  */
 export function PluginsFeaturedPage({
   assignableRoles,

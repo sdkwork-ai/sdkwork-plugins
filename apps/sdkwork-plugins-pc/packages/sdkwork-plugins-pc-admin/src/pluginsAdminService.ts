@@ -4,8 +4,11 @@ import {
   type CreatePluginCommand,
   type FeaturedShelfRecord,
   type MovePluginCategoryCommand,
+  type PluginBulkSetStatusResult,
   type PluginCategoryRecord,
   type PluginRecord,
+  type SetPluginCategoriesStatusCommand,
+  type SetPluginsStatusCommand,
   type UpdatePluginCategoryCommand,
   type UpdatePluginCommand,
   type UpdateVisibilityPolicyCommand,
@@ -40,8 +43,11 @@ export type {
   CreatePluginCommand,
   FeaturedShelfRecord,
   MovePluginCategoryCommand,
+  PluginBulkSetStatusResult,
   PluginCategoryRecord,
   PluginRecord,
+  SetPluginCategoriesStatusCommand,
+  SetPluginsStatusCommand,
   UpdatePluginCategoryCommand,
   UpdatePluginCommand,
   UpsertFeaturedShelfCommand,
@@ -59,9 +65,9 @@ export interface PluginsAdminRuntime {
   /** Drive client used by the three-mode artifact source editor. */
   getDriveSdkClient: () => SdkworkDriveAppClient;
   /**
-   * Catalog client, used to read the curated shelves the catalog serves. Writes
-   * stay on the backend client; a host that does not bind this port simply
-   * cannot list shelves.
+   * Catalog client, used to resolve marketplace records (shelf member
+   * candidates). Shelf listing itself reads through the backend client so
+   * the editor keeps placements whose plugin is currently disabled.
    */
   getCatalogSdkClient?: () => SdkworkCatalogSdkClient;
   /**
@@ -167,18 +173,19 @@ export interface PluginsAdminFeaturedShelf {
 }
 
 /**
- * The curated shelves of one scope.
+ * The curated shelves of one scope, for curation editing.
  *
- * Curation is read from the catalog, which is what a visitor sees, so the admin
- * list and the cover page can never disagree. A host that has not bound a
- * catalog client answers an empty list instead of failing the page.
+ * The editor reads through the backend listing, which keeps every member —
+ * including placements whose plugin is currently disabled — so saving a shelf
+ * never silently drops a placement the market merely hides today. The
+ * marketplace keeps its own visibility-gated read on the app surface.
  */
 export async function listFeaturedShelves(
   scope: 'plugin' | 'skill' | 'mcp' | 'expert' = 'plugin',
 ): Promise<PluginsAdminFeaturedShelf[]> {
-  const client = runtime?.getCatalogSdkClient?.();
-  if (client === undefined) return [];
-  const page = await client.plugins.listFeaturedShelves({ scope });
+  const page = await getPluginsAdminBackendSdkClient().pluginsAdmin.featuredShelves.list({
+    scope,
+  });
   return (page.items ?? []).map(shelf => {
     // The generated catalog record does not type the two access fields, but a
     // backend may already send them. Read them through a guarded widening so
@@ -275,6 +282,27 @@ export async function updatePlugin(
 
 export async function deletePlugin(pluginKey: string): Promise<void> {
   return getPluginsAdminBackendSdkClient().pluginsAdmin.deletePlugin(pluginKey);
+}
+
+/**
+ * Tenant-wide bulk plugin enable/disable in one backend statement: `active`
+ * enables every disabled plugin, `disabled` disables every active one,
+ * optionally narrowed to one category. Drafts and archived plugins never
+ * move.
+ */
+export async function setPluginsStatus(
+  body: SetPluginsStatusCommand,
+): Promise<PluginBulkSetStatusResult> {
+  return getPluginsAdminBackendSdkClient().pluginsAdmin.setPluginsStatus(body);
+}
+
+/**
+ * Tenant-wide bulk category enable/disable, scoped to the caller's tenant.
+ */
+export async function setPluginCategoriesStatus(
+  body: SetPluginCategoriesStatusCommand,
+): Promise<PluginBulkSetStatusResult> {
+  return getPluginsAdminBackendSdkClient().pluginsAdmin.setCategoriesStatus(body);
 }
 
 function isFeaturedVisibility(

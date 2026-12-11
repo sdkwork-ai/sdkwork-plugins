@@ -1,5 +1,6 @@
 use serde::Deserialize;
 
+use sdkwork_plugins_contract::PluginLifecycleStatus;
 use sdkwork_utils_rust::{CatalogViewFilter, CatalogViewQuery};
 
 use crate::response::ApiProblem;
@@ -20,6 +21,10 @@ pub struct SdkWorkListQuery {
     pub page_size: Option<i32>,
     pub cursor: Option<String>,
     pub q: Option<String>,
+    /// Optional lifecycle narrowing for the backend-admin listings
+    /// (`draft|active|disabled|archived`). This DTO is backend-only; the app
+    /// catalog queries already pin `active` in the store.
+    pub lifecycle_status: Option<String>,
     /// The shared catalog view vocabulary: one registry category code (`all`
     /// keeps every category) plus the caller's comma-separated IAM role codes.
     #[serde(flatten)]
@@ -68,6 +73,29 @@ impl SdkWorkListQuery {
             .as_deref()
             .map(str::trim)
             .filter(|value| !value.is_empty())
+    }
+
+    /// Parses the admin lifecycle narrowing. Unknown values and `deleted`
+    /// (soft-deleted rows are never listable) are a typed `40003` rejection
+    /// instead of a silently widened listing.
+    pub fn lifecycle_status_filter(&self) -> Result<Option<PluginLifecycleStatus>, ApiProblem> {
+        let Some(raw) = self
+            .lifecycle_status
+            .as_deref()
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+        else {
+            return Ok(None);
+        };
+        match raw.to_ascii_lowercase().as_str() {
+            "draft" => Ok(Some(PluginLifecycleStatus::Draft)),
+            "active" => Ok(Some(PluginLifecycleStatus::Active)),
+            "disabled" => Ok(Some(PluginLifecycleStatus::Disabled)),
+            "archived" => Ok(Some(PluginLifecycleStatus::Archived)),
+            _ => Err(ApiProblem::invalid_parameter(format!(
+                "lifecycle_status must be one of draft, active, disabled, archived; got {raw}"
+            ))),
+        }
     }
 
     /// Normalized catalog view: the default keeps every category and role.
@@ -150,6 +178,37 @@ mod tests {
         }
         .validate()
         .is_ok());
+    }
+
+    /// The admin lifecycle narrowing parses the four listable statuses and
+    /// rejects everything else (including `deleted`) instead of widening.
+    #[test]
+    fn lifecycle_status_filter_parses_only_listable_statuses() {
+        let query = |value: Option<&str>| SdkWorkListQuery {
+            lifecycle_status: value.map(str::to_string),
+            ..Default::default()
+        };
+        assert_eq!(query(None).lifecycle_status_filter().expect("omitted"), None);
+        let rejected = query(Some("disordered"))
+            .lifecycle_status_filter()
+            .expect_err("unknown status must be rejected");
+        assert!(
+            format!("{rejected:?}").contains("lifecycle_status must be one of"),
+            "expected the lifecycle narrowing message, got {rejected:?}"
+        );
+        assert_eq!(
+            query(Some("ACTIVE"))
+                .lifecycle_status_filter()
+                .expect("active"),
+            Some(PluginLifecycleStatus::Active)
+        );
+        assert_eq!(
+            query(Some(" disabled "))
+                .lifecycle_status_filter()
+                .expect("disabled"),
+            Some(PluginLifecycleStatus::Disabled)
+        );
+        assert!(query(Some("deleted")).lifecycle_status_filter().is_err());
     }
 
     #[test]

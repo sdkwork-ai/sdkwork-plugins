@@ -27,6 +27,7 @@ use sdkwork_web_bootstrap::CatalogLoader;
 use sqlx::{PgPool, Row};
 
 use crate::postgres::CATALOG_VISIBLE_FILTER;
+use crate::postgres::PLUGIN_CATEGORY_ACTIVE_PREDICATE;
 use crate::postgres::PLUGIN_SELECT;
 
 /// The catalog generation probe: one primary-key read per refresh tick.
@@ -119,8 +120,10 @@ pub async fn read_plugin_catalog(
         SELECT {PLUGIN_SELECT}
         FROM ai_plugin
         WHERE tenant_id = $1 AND {CATALOG_VISIBLE_FILTER}
+          AND {category_active}
         ORDER BY updated_at DESC, plugin_key ASC
-        "#
+        "#,
+        category_active = PLUGIN_CATEGORY_ACTIVE_PREDICATE
     );
     let rows = sqlx::query(sqlx::AssertSqlSafe(query.as_str()))
         .bind(tenant_id as i64)
