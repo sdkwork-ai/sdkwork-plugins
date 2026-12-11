@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useMemo, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 
 import { isBlank, trim } from '@sdkwork/utils';
 import type {
@@ -579,15 +579,55 @@ export function PluginsPage({
    * above the table. Each section publishes its one create action here, so
    * the featured panel renders no second header row above its table.
    */
+
+  /**
+   * Tab strip keyboard pattern (WAI-ARIA tabs, automatic activation): the
+   * arrow keys move both focus and selection, Home/End jump to the ends, and
+   * the roving tabindex on the tabs keeps the strip to a single tab stop.
+   * Every tabbed admin page (experts, skills, plugins, MCP) ships the same
+   * strip, so the key map is identical on all four.
+   */
+  const handleTabListKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) {
+      return;
+    }
+    const tabs = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('[role="tab"]'));
+    const current = tabs.findIndex((tab) => tab.getAttribute('aria-selected') === 'true');
+    if (current < 0 || tabs.length === 0) {
+      return;
+    }
+    let next = current;
+    if (event.key === 'ArrowRight') {
+      next = (current + 1) % tabs.length;
+    } else if (event.key === 'ArrowLeft') {
+      next = (current - 1 + tabs.length) % tabs.length;
+    } else if (event.key === 'Home') {
+      next = 0;
+    } else {
+      next = tabs.length - 1;
+    }
+    event.preventDefault();
+    tabs[next]?.focus();
+    tabs[next]?.click();
+  };
+
   const pageHeader = (
     <div className="admin-page-tabs">
-      <nav className="admin-page-tabs__list" role="tablist" aria-label={copy.plugins.sections.label}>
+      <nav
+        className="admin-page-tabs__list"
+        role="tablist"
+        aria-label={copy.plugins.sections.label}
+        onKeyDown={handleTabListKeyDown}
+      >
         {PLUGINS_PAGE_SECTIONS.map((option) => (
           <button
             key={option}
+            id={`plugins-admin-tab-${option}`}
             type="button"
             role="tab"
             aria-selected={section === option}
+            aria-controls={`plugins-admin-tabpanel-${option}`}
+            tabIndex={section === option ? 0 : -1}
             className="admin-page-tabs__tab"
             onClick={() => setSection(option)}
           >
@@ -602,7 +642,7 @@ export function PluginsPage({
           <>
             <button
               type="button"
-              className="admin-button"
+              className="admin-button admin-button--secondary"
               disabled={bulkSaving}
               onClick={() => setBulkTarget('active')}
             >
@@ -610,7 +650,7 @@ export function PluginsPage({
             </button>
             <button
               type="button"
-              className="admin-button"
+              className="admin-button admin-button--secondary"
               disabled={bulkSaving}
               onClick={() => setBulkTarget('disabled')}
             >
@@ -641,7 +681,12 @@ export function PluginsPage({
     return (
       <section className="embedded-fill-page">
         {pageHeader}
-        <div className="flex min-h-0 flex-1 flex-col">
+        <div
+          className="admin-page-tabs__panel"
+          role="tabpanel"
+          id="plugins-admin-tabpanel-featured"
+          aria-labelledby="plugins-admin-tab-featured"
+        >
           <PluginsFeaturedPage
             assignableRoles={assignableRoles}
             createRequest={featuredCreateRequest}
@@ -656,6 +701,12 @@ export function PluginsPage({
     <section className="embedded-fill-page">
       {pageHeader}
 
+      <div
+        className="admin-page-tabs__panel"
+        role="tabpanel"
+        id="plugins-admin-tabpanel-catalog"
+        aria-labelledby="plugins-admin-tab-catalog"
+      >
       {error ? (
         <div role="alert" className="admin-alert admin-alert--error">
           {error}
@@ -941,6 +992,8 @@ export function PluginsPage({
           }}
         />
       ) : null}
+
+      </div>
 
       <ConfirmModal
         open={bulkTarget != null}
