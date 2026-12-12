@@ -140,6 +140,7 @@ const en = {
     actions: {
       edit: 'Edit',
       delete: 'Delete',
+      more: 'More actions',
     },
     transitions: {
       activate: 'Activate',
@@ -570,6 +571,7 @@ const zh: PluginsAdminCopy = {
     actions: {
       edit: '编辑',
       delete: '删除',
+      more: '更多操作',
     },
     transitions: {
       activate: '启用',

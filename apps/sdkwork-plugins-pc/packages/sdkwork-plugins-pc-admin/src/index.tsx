@@ -37,6 +37,7 @@ import { CategorySelect } from './components/CategorySelect.tsx';
 import { PluginImageFields, type PluginImageDraft } from './components/PluginImageFields.tsx';
 import { PluginThumbnail } from './components/PluginThumbnail.tsx';
 import { RoleMultiSelect } from './components/RoleMultiSelect.tsx';
+import { RowActionsMenu } from './components/RowActionsMenu.tsx';
 import { SurfaceDrawer, ConfirmModal } from './components/SurfaceOverlay.tsx';
 import { PluginsFeaturedPage } from './pages/PluginsFeaturedPage.tsx';
 import {
@@ -98,6 +99,26 @@ const STATUS_TRANSITIONS: Record<string, readonly StatusTransition[]> = {
   ],
   archived: [{ label: 'activate', targetStatus: 'active' }],
 };
+
+/**
+ * The lifecycle command that earns the row's inline button: enable or disable.
+ *
+ * Starting, stopping and re-enabling are the everyday switch an operator flips
+ * while scanning the catalog. Archive is a different decision with a different
+ * consequence, so it stays in the row's overflow menu together with delete
+ * instead of competing for the same visual weight.
+ */
+function inlineStatusTransition(status: string): StatusTransition | undefined {
+  return (STATUS_TRANSITIONS[status] ?? []).find(
+    (transition) => transition.targetStatus === 'active' || transition.targetStatus === 'disabled',
+  );
+}
+
+/** Lifecycle commands that are not the row's enable/disable switch. */
+function overflowStatusTransitions(status: string): readonly StatusTransition[] {
+  const inline = inlineStatusTransition(status);
+  return (STATUS_TRANSITIONS[status] ?? []).filter((transition) => transition !== inline);
+}
 
 function isImplementationOption(value: string): value is ImplementationOption {
   return (IMPLEMENTATION_OPTIONS as readonly string[]).includes(value);
@@ -898,7 +919,6 @@ export function PluginsPage({
                     </td>
                     <td>
                       <div className="flex flex-wrap justify-end gap-2">
-                        {pluginActions?.(record)}
                         <button
                           type="button"
                           className={SECONDARY_BUTTON_CLASS}
@@ -906,34 +926,59 @@ export function PluginsPage({
                         >
                           {copy.plugins.actions.edit}
                         </button>
-                        {(STATUS_TRANSITIONS[record.status] ?? []).map((transition) => (
-                          <button
-                            key={transition.label}
-                            type="button"
-                            className={SECONDARY_BUTTON_CLASS}
-                            onClick={() =>
-                              void runAction(
-                                () =>
-                                  updatePlugin(record.pluginKey, {
-                                    lifecycleStatus: transition.targetStatus,
-                                  }),
-                                copy.plugins.notices.statusChanged(
-                                  record.name,
-                                  copy.labels.status[transition.targetStatus],
+                        {(() => {
+                          const transition = inlineStatusTransition(record.status);
+                          if (!transition) return null;
+                          return (
+                            <button
+                              type="button"
+                              className={SECONDARY_BUTTON_CLASS}
+                              onClick={() =>
+                                void runAction(
+                                  () =>
+                                    updatePlugin(record.pluginKey, {
+                                      lifecycleStatus: transition.targetStatus,
+                                    }),
+                                  copy.plugins.notices.statusChanged(
+                                    record.name,
+                                    copy.labels.status[transition.targetStatus],
+                                  ),
+                                )
+                              }
+                            >
+                              {copy.plugins.transitions[transition.label]}
+                            </button>
+                          );
+                        })()}
+                        <RowActionsMenu
+                          items={[
+                            ...overflowStatusTransitions(record.status).map((transition) => ({
+                              key: `status-${transition.label}`,
+                              label: copy.plugins.transitions[transition.label],
+                              onSelect: () =>
+                                void runAction(
+                                  () =>
+                                    updatePlugin(record.pluginKey, {
+                                      lifecycleStatus: transition.targetStatus,
+                                    }),
+                                  copy.plugins.notices.statusChanged(
+                                    record.name,
+                                    copy.labels.status[transition.targetStatus],
+                                  ),
                                 ),
-                              )
-                            }
-                          >
-                            {copy.plugins.transitions[transition.label]}
-                          </button>
-                        ))}
-                        <button
-                          type="button"
-                          className={DANGER_BUTTON_CLASS}
-                          onClick={() => handleDelete(record)}
+                            })),
+                            {
+                              key: 'delete',
+                              label: copy.plugins.actions.delete,
+                              tone: 'danger',
+                              onSelect: () => handleDelete(record),
+                            },
+                          ]}
+                          label={copy.plugins.actions.more}
+                          testId="plugin-catalog"
                         >
-                          {copy.plugins.actions.delete}
-                        </button>
+                          {pluginActions?.(record)}
+                        </RowActionsMenu>
                       </div>
                     </td>
                   </tr>
