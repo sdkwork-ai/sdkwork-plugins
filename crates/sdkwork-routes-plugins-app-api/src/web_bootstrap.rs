@@ -37,9 +37,10 @@ fn plugins_app_context_from_web_request(
     let principal = context.principal.as_ref()?;
     let tenant_id = principal.tenant_id().parse().ok()?;
     let actor_id = principal.user_id().parse().ok();
-    let organization_id = principal
-        .organization_id()
-        .and_then(|value| value.parse().ok());
+    // Canonical numeric organization scope: IAM string-plane ids
+    // (`iamorg-<uuid>`) project deterministically instead of collapsing
+    // enterprise sessions to the tenant sentinel.
+    let organization_id = sdkwork_utils_rust::organization_scope_id(principal.organization_id());
     let session_id = principal.session_id().map(str::to_owned);
     Some(PluginsAppRequestContext {
         tenant_id,
