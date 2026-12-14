@@ -26,9 +26,55 @@ pub use commands::{
 pub use in_memory::InMemoryPluginRepository;
 use sdkwork_plugins_contract::{
     PluginCategoryRecord, PluginInstallationRecord, PluginInstallationSyncCommand,
-    PluginLifecycleStatus, PluginRecord, VisibilityPolicyRecord,
+    PluginLifecycleStatus, PluginRecord, PluginVisibility, VisibilityPolicyRecord,
 };
-use sdkwork_utils_rust::data_visibility::{VisibilityFilter, VisibilityPolicy, VisibilityViewer};
+use sdkwork_utils_rust::data_visibility::{
+    grants_restrict_visibility, VisibilityFilter, VisibilityPolicy, VisibilityViewer,
+};
+
+/// A curated shelf together with the governance columns that decide whether a
+/// consuming catalog audience may see the shelf itself.
+///
+/// The shared [`FeaturedShelfRecord`] projects curation only. The admin surface
+/// keeps reading that shape through [`PluginsRepository::list_featured_shelves`];
+/// the consuming App surface reads this projection so a shelf's own visibility
+/// and granted roles narrow the same list as its members.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FeaturedShelfAccessRecord {
+    pub shelf: FeaturedShelfRecord,
+    pub visibility: PluginVisibility,
+    pub organization_id: u64,
+    /// Creator of the shelf, used as the owner for `private` shelves; the
+    /// curation table has no separate owner column.
+    pub owner_user_id: u64,
+    pub allowed_role_codes: Vec<String>,
+}
+
+impl FeaturedShelfAccessRecord {
+    /// Whether the shelf's own audience lane admits the caller.
+    ///
+    /// Mirrors the plugin audience rule: `tenant`/`public` shelves stay open to
+    /// every caller of the tenant, `organization` shelves only to their own
+    /// organization scope, and `private` shelves only to their creator.
+    pub fn audience_allows(&self, organization_id: u64, user_id: u64) -> bool {
+        match self.visibility {
+            PluginVisibility::Tenant | PluginVisibility::Public => true,
+            PluginVisibility::Organization => self.organization_id == organization_id,
+            PluginVisibility::Private => self.owner_user_id == user_id,
+        }
+    }
+
+    /// Whether the shelf's own role grants admit the viewer.
+    ///
+    /// An empty grant list leaves the shelf open to every viewer; a populated
+    /// list is checked only while the catalog's tenant policy is enabled.
+    pub fn role_allows(&self, visibility: &VisibilityFilter) -> bool {
+        visibility.allows_record(
+            grants_restrict_visibility(&self.allowed_role_codes),
+            &self.allowed_role_codes,
+        )
+    }
+}
 
 /// Disabled-policy viewer used by internal callers that do not carry a role
 /// scope (tests and owner-only paths).
@@ -298,6 +344,15 @@ pub trait PluginsRepository: Send + Sync {
         scope: &str,
     ) -> PluginsResult<Vec<FeaturedShelfRecord>>;
 
+    /// Curated shelves of one scope plus their own audience and role-grant
+    /// columns. The App surface filters with this projection; the admin surface
+    /// keeps [`Self::list_featured_shelves`] and its full curation.
+    async fn list_featured_shelves_with_access(
+        &self,
+        tenant_id: u64,
+        scope: &str,
+    ) -> PluginsResult<Vec<FeaturedShelfAccessRecord>>;
+
     /// Existing installation used to remove a plugin without exposing a hidden
     /// or newly private catalog record.
     async fn get_installation(
@@ -369,6 +424,24 @@ impl<R: PluginsRepository> PluginsService<R> {
             )));
         }
         self.repository.list_featured_shelves(tenant_id, scope).await
+    }
+
+    /// Curated shelves together with the governance columns the consuming
+    /// surface must evaluate before showing a shelf or any of its members.
+    pub async fn list_featured_shelves_with_access(
+        &self,
+        tenant_id: u64,
+        scope: &str,
+    ) -> PluginsResult<Vec<FeaturedShelfAccessRecord>> {
+        const SCOPES: [&str; 4] = ["plugin", "skill", "mcp", "expert"];
+        if !SCOPES.contains(&scope) {
+            return Err(PluginsServiceError::InvalidArgument(format!(
+                "unsupported featured scope: {scope}"
+            )));
+        }
+        self.repository
+            .list_featured_shelves_with_access(tenant_id, scope)
+            .await
     }
 
     pub async fn list_categories(

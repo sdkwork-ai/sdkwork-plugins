@@ -4,9 +4,8 @@ use sdkwork_plugins_contract::{
 use sdkwork_featured_contract::{FeaturedShelfRecord};
 use sdkwork_utils_rust::{SdkWorkPageData, SdkWorkResourceData};
 use sdkwork_utils_rust::data_visibility::{
-    VisibilityFilter, VisibilityPolicy, VisibilityPolicyCache, VisibilityViewer,
+    VisibilityFilter, VisibilityPolicy, VisibilityViewer,
 };
-use std::sync::OnceLock;
 
 use crate::list_query::SdkWorkListQuery;
 use crate::response::{ApiProblem, ApiResult, item_data, page_data_from_total};
@@ -16,22 +15,14 @@ async fn catalog_visibility<R: sdkwork_intelligence_plugins_service::PluginsRepo
     tenant_id: u64,
     viewer_role_codes: &[String],
 ) -> ApiResult<VisibilityFilter> {
-    fn policy_cache() -> &'static VisibilityPolicyCache {
-        static POLICY_CACHE: OnceLock<VisibilityPolicyCache> = OnceLock::new();
-        POLICY_CACHE.get_or_init(|| VisibilityPolicyCache::new(30, 4096))
-    }
-    let cache = policy_cache();
-    let policy = match cache.get("plugins", tenant_id) {
-        Some(policy) => policy,
-        None => {
-            let record = service.get_visibility_policy(tenant_id).await?;
-            let policy = VisibilityPolicy {
-                role_restriction_enabled: record.role_restriction_enabled,
-                version: record.version,
-            };
-            cache.insert("plugins", tenant_id, policy.clone());
-            policy
-        }
+    // The policy row is the single authority. Reading it per request keeps an
+    // admin switch effective immediately in this process and in every other
+    // instance, with no TTL window that could keep a newly restricted catalog
+    // open. The read is one primary-key lookup.
+    let record = service.get_visibility_policy(tenant_id).await?;
+    let policy = VisibilityPolicy {
+        role_restriction_enabled: record.role_restriction_enabled,
+        version: record.version,
     };
     Ok(VisibilityFilter::new(
         &policy,
@@ -75,11 +66,16 @@ pub async fn list_plugins_with_roles<R: sdkwork_intelligence_plugins_service::Pl
 ///
 /// A shelf is a single placement or a collection, and its members are item keys
 /// the catalog resolves against the records it already loaded — so this surface
-/// returns curation only, never a second copy of a catalog record. Plugin
-/// members additionally resolve against the caller's catalog visibility: a
-/// plugin an administrator has disabled (or filed under a disabled category)
-/// leaves the shelf here instead of leaking its key through a guessed shelf,
-/// while the admin listing keeps the placement for the editor.
+/// returns curation only, never a second copy of a catalog record.
+///
+/// The plugin catalog is the catalog this application owns, so its App
+/// surface enforces both halves of the shelf security boundary: the shelf's own
+/// audience/role grants, and each plugin member's catalog visibility (role
+/// policy, organization/owner audience, active lifecycle and category). A shelf
+/// whose visible member set is empty disappears instead of leaking its title or
+/// a hidden member key. The admin listing keeps every shelf and member for
+/// editing. Other scopes are curation owned by their own catalogs; their
+/// policies cannot be evaluated from this repository and stay unchanged here.
 pub async fn list_featured_shelves<R: sdkwork_intelligence_plugins_service::PluginsRepository>(
     service: &sdkwork_intelligence_plugins_service::PluginsService<R>,
     tenant_id: u64,
@@ -88,10 +84,19 @@ pub async fn list_featured_shelves<R: sdkwork_intelligence_plugins_service::Plug
     scope: &str,
     viewer_role_codes: &[String],
 ) -> ApiResult<SdkWorkPageData<FeaturedShelfRecord>> {
-    let mut shelves = service.list_featured_shelves(tenant_id, scope).await?;
-    if scope == "plugin" {
+    let shelves = if scope == "plugin" {
         let visibility = catalog_visibility(service, tenant_id, viewer_role_codes).await?;
-        for shelf in &mut shelves {
+        let mut visible_shelves = Vec::new();
+        for record in service
+            .list_featured_shelves_with_access(tenant_id, scope)
+            .await?
+        {
+            if !record.audience_allows(organization_id, user_id)
+                || !record.role_allows(&visibility)
+            {
+                continue;
+            }
+            let mut shelf = record.shelf;
             let mut visible_items = Vec::with_capacity(shelf.items.len());
             for item in shelf.items.drain(..) {
                 let visible = service
@@ -109,8 +114,19 @@ pub async fn list_featured_shelves<R: sdkwork_intelligence_plugins_service::Plug
                 }
             }
             shelf.items = visible_items;
+            if !shelf.items.is_empty() {
+                visible_shelves.push(shelf);
+            }
         }
-    }
+        visible_shelves
+    } else {
+        // Skills, MCP and experts own their catalogs and their role policies.
+        // This repository cannot read those policies or their resource
+        // visibility, so it keeps returning their curation unchanged for the
+        // existing clients; each owning catalog's dedicated App route must
+        // enforce its own shelf/member filtering.
+        service.list_featured_shelves(tenant_id, scope).await?
+    };
     let total = shelves.len() as i64;
     Ok(SdkWorkPageData {
         items: shelves,
@@ -411,6 +427,10 @@ mod tests {
             .collect::<Vec<_>>();
         keys.sort();
         keys
+    }
+
+    fn roles(values: &[&str]) -> Vec<String> {
+        values.iter().map(|value| value.to_string()).collect()
     }
 
     #[test]
@@ -1165,12 +1185,15 @@ mod tests {
         let page = list_featured_shelves(&service, 7, 0, 0, "plugin", &[])
             .await
             .expect("list featured shelves");
-        assert_eq!(page.items.len(), 2);
+        assert_eq!(
+            page.items.len(),
+            1,
+            "a shelf whose members are all filtered out is hidden instead of leaking an empty shelf"
+        );
         assert_eq!(page.items[0].shelf_code, "editor-picks");
         assert_eq!(page.items[0].items.len(), 1);
         assert_eq!(page.items[0].items[0].item_key, "alpha");
-        assert_eq!(page.items[1].items.len(), 0);
-        assert_eq!(page.page_info.total_items.as_deref(), Some("2"));
+        assert_eq!(page.page_info.total_items.as_deref(), Some("1"));
         assert_eq!(page.page_info.has_more, Some(false));
 
         // Another catalog's scope does not borrow this one's curation.
@@ -1178,6 +1201,451 @@ mod tests {
             .await
             .expect("list skill shelves");
         assert!(skills.items.is_empty());
+    }
+
+    #[tokio::test]
+    async fn role_policy_update_changes_the_next_catalog_read_immediately() {
+        use sdkwork_intelligence_plugins_service::{
+            InMemoryPluginRepository, PluginsService,
+        };
+
+        let repository = InMemoryPluginRepository::default();
+        seed(&repository, 7, plugin("open", Some("code-development"), &[])).await;
+        seed(
+            &repository,
+            7,
+            plugin("finance", Some("code-development"), &["org_finance"]),
+        )
+        .await;
+        let service = PluginsService::new(repository);
+        let query = SdkWorkListQuery::default();
+
+        // Before the admin turns restriction on, grants do not narrow the
+        // marketplace: every caller sees both records.
+        let before = list_plugins_with_roles(&service, 7, 0, 0, &query, &[])
+            .await
+            .expect("catalog before policy update");
+        assert_eq!(sorted_keys(&before.items), vec!["finance", "open"]);
+        assert_eq!(before.page_info.total_items.as_deref(), Some("2"));
+
+        // The policy write through the service must be visible to the very next
+        // read in the same process: no TTL or stale cache may keep the old
+        // disabled policy open.
+        let updated = service
+            .update_visibility_policy(7, true, 1, 99)
+            .await
+            .expect("enable role restriction");
+        assert!(updated.role_restriction_enabled);
+        let stored = service
+            .get_visibility_policy(7)
+            .await
+            .expect("read the stored policy");
+        assert!(stored.role_restriction_enabled);
+        assert_eq!(stored.version, updated.version);
+
+        let no_roles = list_plugins_with_roles(&service, 7, 0, 0, &query, &[])
+            .await
+            .expect("catalog with no viewer roles");
+        assert_eq!(sorted_keys(&no_roles.items), vec!["open"]);
+        assert_eq!(no_roles.page_info.total_items.as_deref(), Some("1"));
+
+        let matched = list_plugins_with_roles(&service, 7, 0, 0, &query, &roles(&["org_finance"]))
+            .await
+            .expect("catalog with the granted role");
+        assert_eq!(sorted_keys(&matched.items), vec!["finance", "open"]);
+        assert_eq!(matched.page_info.total_items.as_deref(), Some("2"));
+
+        let unmatched = list_plugins_with_roles(&service, 7, 0, 0, &query, &roles(&["org_admin"]))
+            .await
+            .expect("catalog with an unrelated role");
+        assert_eq!(sorted_keys(&unmatched.items), vec!["open"]);
+        assert_eq!(unmatched.page_info.total_items.as_deref(), Some("1"));
+
+        // Turning restriction off is equally immediate.
+        service
+            .update_visibility_policy(7, false, updated.version, 99)
+            .await
+            .expect("disable role restriction");
+        let reopened = list_plugins_with_roles(&service, 7, 0, 0, &query, &[])
+            .await
+            .expect("catalog after disabling the policy");
+        assert_eq!(sorted_keys(&reopened.items), vec!["finance", "open"]);
+        assert_eq!(reopened.page_info.total_items.as_deref(), Some("2"));
+    }
+
+    fn shelf_access(
+        code: &str,
+        members: &[&str],
+        visibility: PluginVisibility,
+        organization_id: u64,
+        owner_user_id: u64,
+        roles: &[&str],
+    ) -> sdkwork_intelligence_plugins_service::FeaturedShelfAccessRecord {
+        sdkwork_intelligence_plugins_service::FeaturedShelfAccessRecord {
+            shelf: featured_shelf(code, "collection", members),
+            visibility,
+            organization_id,
+            owner_user_id,
+            allowed_role_codes: roles.iter().map(|role| role.to_string()).collect(),
+        }
+    }
+
+    #[tokio::test]
+    async fn featured_shelf_own_roles_and_member_visibility_both_apply() {
+        use sdkwork_intelligence_plugins_service::{
+            InMemoryPluginRepository, PluginsService,
+        };
+
+        let repository = InMemoryPluginRepository::default();
+        seed(&repository, 7, plugin("open-plugin", Some("code-development"), &[])).await;
+        seed(
+            &repository,
+            7,
+            plugin("finance-plugin", Some("code-development"), &["org_finance"]),
+        )
+        .await;
+        repository.seed_featured_shelves_with_access(
+            7,
+            "plugin",
+            vec![
+                shelf_access(
+                    "finance-shelf",
+                    &["finance-plugin"],
+                    PluginVisibility::Public,
+                    0,
+                    0,
+                    &["org_finance"],
+                ),
+                shelf_access(
+                    "open-shelf",
+                    &["open-plugin", "finance-plugin"],
+                    PluginVisibility::Public,
+                    0,
+                    0,
+                    &[],
+                ),
+            ],
+        );
+        let service = PluginsService::new(repository);
+
+        // Policy disabled: the shelf role grants are ignored, just like plugin
+        // grants, so a no-role viewer still sees both shelves and all members.
+        let unrestricted = list_featured_shelves(&service, 7, 0, 0, "plugin", &[])
+            .await
+            .expect("shelves with the policy disabled");
+        assert_eq!(
+            sorted_keys_from_shelves(&unrestricted.items),
+            vec!["finance-shelf", "open-shelf"]
+        );
+        let open = unrestricted
+            .items
+            .iter()
+            .find(|shelf| shelf.shelf_code == "open-shelf")
+            .expect("the open shelf");
+        assert_eq!(open.items.len(), 2, "disabled policy ignores member grants too");
+
+        service
+            .update_visibility_policy(7, true, 1, 1)
+            .await
+            .expect("enable role restriction");
+
+        // No viewer roles: the shelf restricted to org_finance disappears with
+        // its title/member keys, and the open shelf only shows its open member.
+        let no_roles = list_featured_shelves(&service, 7, 0, 0, "plugin", &[])
+            .await
+            .expect("shelves with no viewer roles");
+        assert_eq!(
+            sorted_keys_from_shelves(&no_roles.items),
+            vec!["open-shelf"]
+        );
+        assert_eq!(no_roles.items[0].items.len(), 1);
+        assert_eq!(no_roles.items[0].items[0].item_key, "open-plugin");
+        assert_eq!(no_roles.page_info.total_items.as_deref(), Some("1"));
+
+        // An unrelated role gets the same narrowed result.
+        let unrelated = list_featured_shelves(&service, 7, 0, 0, "plugin", &roles(&["org_admin"]))
+            .await
+            .expect("shelves with an unrelated role");
+        assert_eq!(
+            sorted_keys_from_shelves(&unrelated.items),
+            vec!["open-shelf"]
+        );
+        assert_eq!(unrelated.items[0].items.len(), 1);
+        assert_eq!(unrelated.page_info.total_items.as_deref(), Some("1"));
+
+        // The matching finance role sees its own shelf and the restricted
+        // member inside the open shelf, with the total matching the visible set.
+        let finance = list_featured_shelves(&service, 7, 0, 0, "plugin", &roles(&["org_finance"]))
+            .await
+            .expect("shelves with the granted role");
+        assert_eq!(
+            sorted_keys_from_shelves(&finance.items),
+            vec!["finance-shelf", "open-shelf"]
+        );
+        let open = finance
+            .items
+            .iter()
+            .find(|shelf| shelf.shelf_code == "open-shelf")
+            .expect("the open shelf");
+        assert_eq!(
+            open.items
+                .iter()
+                .map(|item| item.item_key.as_str())
+                .collect::<Vec<_>>(),
+            vec!["open-plugin", "finance-plugin"]
+        );
+        assert_eq!(finance.page_info.total_items.as_deref(), Some("2"));
+    }
+
+    #[tokio::test]
+    async fn featured_shelf_own_audience_visibility_scopes_the_shelf() {
+        use sdkwork_intelligence_plugins_service::{
+            InMemoryPluginRepository, PluginsService,
+        };
+
+        let repository = InMemoryPluginRepository::default();
+        seed(&repository, 7, plugin("visible", Some("code-development"), &[])).await;
+        repository.seed_featured_shelves_with_access(
+            7,
+            "plugin",
+            vec![
+                shelf_access(
+                    "public-shelf",
+                    &["visible"],
+                    PluginVisibility::Public,
+                    0,
+                    0,
+                    &[],
+                ),
+                shelf_access(
+                    "org-shelf",
+                    &["visible"],
+                    PluginVisibility::Organization,
+                    7,
+                    0,
+                    &[],
+                ),
+                shelf_access(
+                    "private-shelf",
+                    &["visible"],
+                    PluginVisibility::Private,
+                    0,
+                    42,
+                    &[],
+                ),
+            ],
+        );
+        let service = PluginsService::new(repository);
+
+        let org_member = list_featured_shelves(&service, 7, 7, 1, "plugin", &[])
+            .await
+            .expect("organization member shelves");
+        assert_eq!(
+            sorted_keys_from_shelves(&org_member.items),
+            vec!["org-shelf", "public-shelf"]
+        );
+        assert_eq!(org_member.page_info.total_items.as_deref(), Some("2"));
+
+        let owner = list_featured_shelves(&service, 7, 0, 42, "plugin", &[])
+            .await
+            .expect("private shelf owner");
+        assert_eq!(
+            sorted_keys_from_shelves(&owner.items),
+            vec!["private-shelf", "public-shelf"]
+        );
+
+        let outsider = list_featured_shelves(&service, 7, 8, 99, "plugin", &[])
+            .await
+            .expect("unrelated organization and user");
+        assert_eq!(
+            sorted_keys_from_shelves(&outsider.items),
+            vec!["public-shelf"]
+        );
+        assert_eq!(outsider.page_info.total_items.as_deref(), Some("1"));
+    }
+
+    #[tokio::test]
+    async fn featured_shelf_with_no_visible_members_is_hidden_but_admin_keeps_it() {
+        use sdkwork_intelligence_plugins_service::{
+            InMemoryPluginRepository, PluginsService,
+        };
+
+        let repository = InMemoryPluginRepository::default();
+        seed(
+            &repository,
+            7,
+            plugin("finance-plugin", Some("code-development"), &["org_finance"]),
+        )
+        .await;
+        repository.seed_featured_shelves(7, "plugin", vec![
+            featured_shelf("only-hidden", "item", &["finance-plugin"]),
+        ]);
+        let service = PluginsService::new(repository);
+        service
+            .update_visibility_policy(7, true, 1, 1)
+            .await
+            .expect("enable role restriction");
+
+        let no_roles = list_featured_shelves(&service, 7, 0, 0, "plugin", &[])
+            .await
+            .expect("app shelves with no viewer roles");
+        assert!(no_roles.items.is_empty());
+        assert_eq!(no_roles.page_info.total_items.as_deref(), Some("0"));
+        assert_eq!(no_roles.page_info.total_pages, Some(0));
+
+        // The admin read is the full curation, never the consumer filter: the
+        // shelf and its hidden member stay editable.
+        let admin = service
+            .list_featured_shelves(7, "plugin")
+            .await
+            .expect("admin shelves");
+        assert_eq!(admin.len(), 1);
+        assert_eq!(admin[0].items.len(), 1);
+        assert_eq!(admin[0].items[0].item_key, "finance-plugin");
+    }
+
+    #[tokio::test]
+    async fn catalog_total_pages_and_empty_pages_follow_role_and_audience_filters() {
+        use sdkwork_intelligence_plugins_service::{
+            InMemoryPluginRepository, PluginsService,
+        };
+
+        let repository = InMemoryPluginRepository::default();
+        seed(&repository, 7, plugin("open", Some("code-development"), &[])).await;
+        seed(
+            &repository,
+            7,
+            plugin("finance", Some("code-development"), &["org_finance"]),
+        )
+        .await;
+        let mut org_only = scoped_plugin(
+            "org-7",
+            PluginVisibility::Organization,
+            7,
+            0,
+        );
+        org_only.category_code = Some("code-development".to_string());
+        seed(&repository, 7, org_only).await;
+        let mut mine = scoped_plugin("mine", PluginVisibility::Private, 0, 42);
+        mine.category_code = Some("code-development".to_string());
+        seed(&repository, 7, mine).await;
+        let service = PluginsService::new(repository);
+        service
+            .update_visibility_policy(7, true, 1, 1)
+            .await
+            .expect("enable role restriction");
+
+        // Caller org 7 / user 42 / role org_finance: open, finance, org-7 and
+        // its own private row are visible; total and pages count all four.
+        let first = list_plugins_with_roles(
+            &service,
+            7,
+            7,
+            42,
+            &paged_query(1, 2, Some("code-development")),
+            &roles(&["org_finance"]),
+        )
+        .await
+        .expect("first role-filtered page");
+        assert_eq!(first.items.len(), 2);
+        assert_eq!(first.page_info.total_items.as_deref(), Some("4"));
+        assert_eq!(first.page_info.total_pages, Some(2));
+        assert_eq!(first.page_info.has_more, Some(true));
+
+        let second = list_plugins_with_roles(
+            &service,
+            7,
+            7,
+            42,
+            &paged_query(2, 2, Some("code-development")),
+            &roles(&["org_finance"]),
+        )
+        .await
+        .expect("second role-filtered page");
+        assert_eq!(second.items.len(), 2);
+        assert_eq!(second.page_info.total_items.as_deref(), Some("4"));
+        assert_eq!(second.page_info.has_more, Some(false));
+
+        // A page past the end is empty but still reports the filtered total.
+        let empty = list_plugins_with_roles(
+            &service,
+            7,
+            7,
+            42,
+            &paged_query(3, 2, Some("code-development")),
+            &roles(&["org_finance"]),
+        )
+        .await
+        .expect("empty page beyond the filtered tail");
+        assert!(empty.items.is_empty());
+        assert_eq!(empty.page_info.total_items.as_deref(), Some("4"));
+        assert_eq!(empty.page_info.total_pages, Some(2));
+        assert_eq!(empty.page_info.has_more, Some(false));
+
+        // A no-role caller in organization 7, user 1 sees only the open and
+        // organization rows: total is 2, never the tenant-wide state count.
+        let no_roles = list_plugins_with_roles(
+            &service,
+            7,
+            7,
+            1,
+            &paged_query(1, 20, Some("code-development")),
+            &[],
+        )
+        .await
+        .expect("no-role audience-filtered page");
+        assert_eq!(sorted_keys(&no_roles.items), vec!["open", "org-7"]);
+        assert_eq!(no_roles.page_info.total_items.as_deref(), Some("2"));
+        assert_eq!(no_roles.page_info.total_pages, Some(1));
+    }
+
+    #[tokio::test]
+    async fn app_query_role_codes_cannot_widen_the_policy_result() {
+        use sdkwork_intelligence_plugins_service::{
+            InMemoryPluginRepository, PluginsService,
+        };
+
+        let repository = InMemoryPluginRepository::default();
+        seed(&repository, 7, plugin("open", Some("code-development"), &[])).await;
+        seed(
+            &repository,
+            7,
+            plugin("finance", Some("code-development"), &["org_finance"]),
+        )
+        .await;
+        let service = PluginsService::new(repository);
+        service
+            .update_visibility_policy(7, true, 1, 1)
+            .await
+            .expect("enable role restriction");
+
+        let forged = SdkWorkListQuery {
+            catalog: CatalogViewQuery {
+                category_code: Some("code-development".to_string()),
+                role_codes: Some("org_finance".to_string()),
+            },
+            ..Default::default()
+        };
+        let page = list_plugins_with_roles(&service, 7, 0, 0, &forged, &[])
+            .await
+            .expect("catalog with a forged query role");
+        assert_eq!(
+            sorted_keys(&page.items),
+            vec!["open"],
+            "the request role_codes filter must not substitute for server IAM roles"
+        );
+        assert_eq!(page.page_info.total_items.as_deref(), Some("1"));
+    }
+
+    fn sorted_keys_from_shelves(
+        items: &[FeaturedShelfRecord],
+    ) -> Vec<&str> {
+        let mut keys = items
+            .iter()
+            .map(|item| item.shelf_code.as_str())
+            .collect::<Vec<_>>();
+        keys.sort_unstable();
+        keys
     }
 
     #[tokio::test]

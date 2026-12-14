@@ -9,7 +9,9 @@ use sdkwork_featured_contract::{FeaturedShelfItemRecord, FeaturedShelfRecord};
 
 use async_trait::async_trait;
 use sdkwork_id_core::SnowflakeIdGenerator;
-use sdkwork_intelligence_plugins_service::{PluginCatalogSort, PluginsRepository, PluginsResult};
+use sdkwork_intelligence_plugins_service::{
+    FeaturedShelfAccessRecord, PluginCatalogSort, PluginsRepository, PluginsResult,
+};
 use sdkwork_plugins_contract::{
     PluginCategoryRecord, PluginInstallationRecord, PluginLifecycleStatus, PluginRecord,
     VisibilityPolicyRecord,
@@ -134,6 +136,14 @@ impl PluginsRepository for SqlxPluginsRepository {
         scope: &str,
     ) -> PluginsResult<Vec<FeaturedShelfRecord>> {
         postgres::list_featured_shelves(&self.pool, tenant_id, scope).await
+    }
+
+    async fn list_featured_shelves_with_access(
+        &self,
+        tenant_id: u64,
+        scope: &str,
+    ) -> PluginsResult<Vec<FeaturedShelfAccessRecord>> {
+        postgres::list_featured_shelves_with_access(&self.pool, tenant_id, scope).await
     }
 
     async fn list_catalog_categories(

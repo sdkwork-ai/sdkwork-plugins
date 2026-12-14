@@ -12,7 +12,10 @@ use sdkwork_plugins_contract::{
 use sdkwork_utils_rust::{uuid, CatalogViewFilter};
 use sdkwork_utils_rust::data_visibility::VisibilityFilter;
 
-use crate::{PluginCatalogSort, PluginsRepository, PluginsResult, PluginsServiceError};
+use crate::{
+    FeaturedShelfAccessRecord, PluginCatalogSort, PluginsRepository, PluginsResult,
+    PluginsServiceError,
+};
 
 fn map_poison<T>(_: T) -> PluginsServiceError {
     PluginsServiceError::Repository("in-memory plugins registry lock poisoned".to_string())
@@ -130,7 +133,41 @@ struct InMemoryState {
     installations: HashMap<(u64, u64, u64, String, String), PluginInstallationRecord>,
     /// Curated shelves by (tenant, scope); the in-memory store answers them as
     /// seeded and keeps no curation commands of its own.
-    featured_shelves: HashMap<(u64, String), Vec<FeaturedShelfRecord>>,
+    featured_shelves: HashMap<(u64, String), Vec<StoredFeaturedShelf>>,
+    /// Per-tenant role-restriction policy. A missing row is the default
+    /// (disabled, version 1), matching the PostgreSQL reader.
+    visibility_policies: HashMap<u64, VisibilityPolicyRecord>,
+}
+
+#[derive(Clone)]
+struct StoredFeaturedShelf {
+    shelf: FeaturedShelfRecord,
+    visibility: PluginVisibility,
+    organization_id: u64,
+    owner_user_id: u64,
+    allowed_role_codes: Vec<String>,
+}
+
+impl StoredFeaturedShelf {
+    fn public(shelf: FeaturedShelfRecord) -> Self {
+        Self {
+            shelf,
+            visibility: PluginVisibility::Public,
+            organization_id: 0,
+            owner_user_id: 0,
+            allowed_role_codes: Vec::new(),
+        }
+    }
+
+    fn access(&self) -> FeaturedShelfAccessRecord {
+        FeaturedShelfAccessRecord {
+            shelf: self.shelf.clone(),
+            visibility: self.visibility,
+            organization_id: self.organization_id,
+            owner_user_id: self.owner_user_id,
+            allowed_role_codes: self.allowed_role_codes.clone(),
+        }
+    }
 }
 
 impl InMemoryPluginRepository {
@@ -148,7 +185,38 @@ impl InMemoryPluginRepository {
     /// panic inside the store.
     pub fn seed_featured_shelves(&self, tenant_id: u64, scope: &str, shelves: Vec<FeaturedShelfRecord>) {
         let mut state = self.state.lock().expect("in-memory plugins store poisoned");
-        state.featured_shelves.insert((tenant_id, scope.to_string()), shelves);
+        state.featured_shelves.insert(
+            (tenant_id, scope.to_string()),
+            shelves.into_iter().map(StoredFeaturedShelf::public).collect(),
+        );
+    }
+
+    /// Seeds curated shelves together with their own visibility and role
+    /// grants, for tests that exercise the consuming shelf filter.
+    ///
+    /// # Panics
+    /// Panics when the state lock is poisoned, which only happens after another
+    /// panic inside the store.
+    pub fn seed_featured_shelves_with_access(
+        &self,
+        tenant_id: u64,
+        scope: &str,
+        shelves: Vec<FeaturedShelfAccessRecord>,
+    ) {
+        let mut state = self.state.lock().expect("in-memory plugins store poisoned");
+        state.featured_shelves.insert(
+            (tenant_id, scope.to_string()),
+            shelves
+                .into_iter()
+                .map(|record| StoredFeaturedShelf {
+                    shelf: record.shelf,
+                    visibility: record.visibility,
+                    organization_id: record.organization_id,
+                    owner_user_id: record.owner_user_id,
+                    allowed_role_codes: record.allowed_role_codes,
+                })
+                .collect(),
+        );
     }
 
     fn allocate_id(&self) -> i64 {
@@ -204,7 +272,7 @@ impl PluginsRepository for InMemoryPluginRepository {
     async fn upsert_featured_shelf(
         &self,
         tenant_id: u64,
-        _operator_id: u64,
+        operator_id: u64,
         command: &crate::UpsertFeaturedShelfCommand,
     ) -> PluginsResult<FeaturedShelfRecord> {
         let mut state = self.state.lock().map_err(map_poison)?;
@@ -212,13 +280,13 @@ impl PluginsRepository for InMemoryPluginRepository {
         let shelves = state.featured_shelves.entry(key).or_default();
         let existing = shelves
             .iter()
-            .position(|shelf| shelf.shelf_code == command.shelf_code);
+            .position(|shelf| shelf.shelf.shelf_code == command.shelf_code);
         let mut record = FeaturedShelfRecord {
             id: existing
-                .map(|index| shelves[index].id.clone())
+                .map(|index| shelves[index].shelf.id.clone())
                 .unwrap_or_else(|| self.allocate_id().to_string()),
             uuid: existing
-                .map(|index| shelves[index].uuid.clone())
+                .map(|index| shelves[index].shelf.uuid.clone())
                 .unwrap_or_else(uuid),
             shelf_code: command.shelf_code.clone(),
             scope: command.scope.clone(),
@@ -246,14 +314,30 @@ impl PluginsRepository for InMemoryPluginRepository {
                 .cmp(&right.sort_order)
                 .then_with(|| left.item_key.cmp(&right.item_key))
         });
+        let visibility = command
+            .visibility
+            .as_deref()
+            .and_then(PluginVisibility::parse)
+            .unwrap_or(PluginVisibility::Public);
+        let owner_user_id = existing
+            .map(|index| shelves[index].owner_user_id)
+            .unwrap_or(operator_id);
+        let stored = StoredFeaturedShelf {
+            shelf: record.clone(),
+            visibility,
+            organization_id: 0,
+            owner_user_id,
+            allowed_role_codes: command.allowed_role_codes.clone(),
+        };
         match existing {
-            Some(index) => shelves[index] = record.clone(),
-            None => shelves.push(record.clone()),
+            Some(index) => shelves[index] = stored,
+            None => shelves.push(stored),
         }
         shelves.sort_by(|left, right| {
-            left.sort_order
-                .cmp(&right.sort_order)
-                .then_with(|| left.shelf_code.cmp(&right.shelf_code))
+            left.shelf
+                .sort_order
+                .cmp(&right.shelf.sort_order)
+                .then_with(|| left.shelf.shelf_code.cmp(&right.shelf.shelf_code))
         });
         Ok(record)
     }
@@ -266,7 +350,7 @@ impl PluginsRepository for InMemoryPluginRepository {
     ) -> PluginsResult<()> {
         let mut state = self.state.lock().map_err(map_poison)?;
         if let Some(shelves) = state.featured_shelves.get_mut(&(tenant_id, scope.to_string())) {
-            shelves.retain(|shelf| shelf.shelf_code != shelf_code);
+            shelves.retain(|shelf| shelf.shelf.shelf_code != shelf_code);
         }
         Ok(())
     }
@@ -280,7 +364,20 @@ impl PluginsRepository for InMemoryPluginRepository {
         Ok(state
             .featured_shelves
             .get(&(tenant_id, scope.to_string()))
-            .cloned()
+            .map(|shelves| shelves.iter().map(|shelf| shelf.shelf.clone()).collect())
+            .unwrap_or_default())
+    }
+
+    async fn list_featured_shelves_with_access(
+        &self,
+        tenant_id: u64,
+        scope: &str,
+    ) -> PluginsResult<Vec<FeaturedShelfAccessRecord>> {
+        let state = self.state.lock().map_err(map_poison)?;
+        Ok(state
+            .featured_shelves
+            .get(&(tenant_id, scope.to_string()))
+            .map(|shelves| shelves.iter().map(StoredFeaturedShelf::access).collect())
             .unwrap_or_default())
     }
 
@@ -603,29 +700,50 @@ impl PluginsRepository for InMemoryPluginRepository {
         &self,
         tenant_id: u64,
     ) -> PluginsResult<VisibilityPolicyRecord> {
-        let _ = tenant_id;
-        Ok(VisibilityPolicyRecord {
-            role_restriction_enabled: false,
-            version: 1,
-            updated_at: String::new(),
-            updated_by: 0,
-        })
+        let state = self.state.lock().map_err(map_poison)?;
+        Ok(state
+            .visibility_policies
+            .get(&tenant_id)
+            .cloned()
+            .unwrap_or(VisibilityPolicyRecord {
+                role_restriction_enabled: false,
+                version: 1,
+                updated_at: String::new(),
+                updated_by: 0,
+            }))
     }
 
     async fn update_visibility_policy(
         &self,
         tenant_id: u64,
         role_restriction_enabled: bool,
-        _expected_version: u64,
+        expected_version: u64,
         updated_by: u64,
     ) -> PluginsResult<VisibilityPolicyRecord> {
-        let _ = tenant_id;
-        Ok(VisibilityPolicyRecord {
+        let mut state = self.state.lock().map_err(map_poison)?;
+        let existing = state.visibility_policies.get(&tenant_id).cloned();
+        let version = match existing {
+            None if expected_version > 1 => {
+                return Err(PluginsServiceError::Conflict(
+                    "visibility policy was created concurrently".to_string(),
+                ));
+            }
+            None => 1,
+            Some(record) if record.version != expected_version => {
+                return Err(PluginsServiceError::Conflict(
+                    "visibility policy version changed".to_string(),
+                ));
+            }
+            Some(record) => record.version.saturating_add(1),
+        };
+        let record = VisibilityPolicyRecord {
             role_restriction_enabled,
-            version: 2,
+            version,
             updated_at: String::new(),
             updated_by,
-        })
+        };
+        state.visibility_policies.insert(tenant_id, record.clone());
+        Ok(record)
     }
 
     async fn get_plugin(&self, tenant_id: u64, plugin_key: &str) -> PluginsResult<PluginRecord> {

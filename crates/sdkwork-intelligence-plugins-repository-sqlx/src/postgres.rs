@@ -2,7 +2,9 @@ use std::collections::{BTreeMap, HashMap};
 use sdkwork_featured_contract::{FeaturedShelfItemRecord, FeaturedShelfRecord};
 
 use sdkwork_id_core::SnowflakeIdGenerator;
-use sdkwork_intelligence_plugins_service::{PluginCatalogSort, PluginsResult, PluginsServiceError};
+use sdkwork_intelligence_plugins_service::{
+    FeaturedShelfAccessRecord, PluginCatalogSort, PluginsResult, PluginsServiceError,
+};
 use sdkwork_plugins_contract::{
     PluginCategoryRecord, PluginImplementationType,
     PluginInstallStatus, PluginInstallTarget, PluginLifecycleStatus, PluginMarketplaceMetadata,
@@ -284,9 +286,8 @@ const PLUGIN_CATALOG_PAGE_SQL_FEATURED: &str = concat!(
     " AND is_featured ORDER BY featured_order ASC, plugin_key ASC LIMIT $8 OFFSET $9"
 );
 
-/// Exact total of one page's filtered set, for the shapes the maintained state
-/// row cannot answer (a keyword, a category selector, the featured shelf or the
-/// role policy) and for a catalog whose state row does not exist yet.
+/// Exact total of one caller-scoped page's filtered set (audience, keyword,
+/// category, featured placement and role policy included).
 const PLUGIN_CATALOG_COUNT_SQL: &str = concat!(
     "SELECT COUNT(*) AS __catalog_total",
     catalog_page_where!()
@@ -300,16 +301,11 @@ const PLUGIN_CATALOG_COUNT_FEATURED_SQL: &str = concat!(
     " AND is_featured"
 );
 
-/// The maintained per-tenant catalog size, written by every plugin write
-/// (see [`refresh_catalog_state`]).
-const CATALOG_STATE_TOTAL_SQL: &str =
-    "SELECT item_count FROM plugin_catalog_state WHERE tenant_id = $1";
-
 /// Rewrites one tenant's state row and bumps its revision in one statement.
 ///
-/// `item_count` is the tenant's catalog-visible size, the same set an
-/// unfiltered marketplace page is cut from. The row is derived data: losing it
-/// only sends the page total back to `COUNT(*)`.
+/// `item_count` is the tenant's whole catalog-visible size; the marketplace
+/// page total is counted from the caller-scoped predicates instead. The row is
+/// derived data and its revision drives the catalog snapshot generation.
 const CATALOG_STATE_REFRESH_SQL: &str = concat!(
     "INSERT INTO plugin_catalog_state (tenant_id, revision, item_count, refreshed_at) ",
     "SELECT $1, 1, COUNT(*), CURRENT_TIMESTAMP FROM ai_plugin WHERE tenant_id = $1 AND ",
@@ -417,12 +413,12 @@ fn catalog_page_sql(featured_only: bool, sort: PluginCatalogSort) -> &'static st
     }
 }
 
-/// True when a catalog page narrows the tenant's catalog further than the
-/// maintained state row counts, so its total must be counted from the rows.
+/// True when a catalog page narrows the tenant's catalog beyond the full,
+/// unfiltered snapshot shape.
 ///
-/// The state row holds the tenant's catalog-visible size. A keyword, a category
-/// selector, the featured shelf or the role policy each select a subset of it,
-/// and none of those subsets can be derived from one number.
+/// The snapshot holds the whole tenant catalog-visible set, so a keyword, a
+/// category selector, the featured shelf or the role policy selects a different
+/// set and keeps the statement path.
 pub(crate) fn catalog_page_is_narrowed(
     keyword: Option<&str>,
     filter: &CatalogViewFilter,
@@ -437,24 +433,14 @@ pub(crate) fn catalog_page_is_narrowed(
 
 /// The exact `total_items` of one catalog page.
 ///
-/// The unfiltered marketplace page is the hot path the read indexes serve, so
-/// it reads the maintained `plugin_catalog_state.item_count` — one primary-key
-/// row — instead of counting the tenant's rows per request. Two shapes fall
-/// back to an exact `COUNT(*)` over the page's own predicates:
-///
-/// - a page narrowed by a keyword, a category, the featured shelf or the role
-///   policy, whose set is smaller than the catalog the state row counts;
-/// - a tenant without a state row yet (first boot before the first plugin
-///   write, or a database that has not run
-///   `0010_plugin_catalog_read_indexes`).
-///
-/// Both fallbacks are the same set the page cuts from, so `total_items`,
-/// `total_pages` and `has_more` keep their meaning in every shape.
-///
-/// `item_count` counts every catalog-visible plugin of the tenant, which is the
-/// set a tenant-wide marketplace call lists. A page whose caller scope hides
-/// another organization's or owner's scoped rows therefore still reports the
-/// tenant catalogue size; only the filters above make the total page-relative.
+/// The total is always the `COUNT(*)` of the page's own predicates — tenant,
+/// lifecycle/category gates, caller organization/owner audience, keyword,
+/// category and role policy. The maintained
+/// `plugin_catalog_state.item_count` counts every organization's and owner's
+/// catalog row of the tenant, so it can never answer a caller-scoped page: even
+/// an unfiltered tenant page may hide another organization's or another owner's
+/// rows. Counting the same predicate set keeps `total_items`, `total_pages` and
+/// `has_more` derived from exactly the set the page cuts from.
 async fn catalog_page_total(
     pool: &PgPool,
     tenant_id: u64,
@@ -465,11 +451,6 @@ async fn catalog_page_total(
     keyword: Option<&str>,
     visibility: &VisibilityFilter,
 ) -> PluginsResult<i64> {
-    if !catalog_page_is_narrowed(keyword, filter, featured_only, visibility) {
-        if let Some(total) = read_catalog_state_total(pool, tenant_id).await? {
-            return Ok(total);
-        }
-    }
     let row = sqlx::query(if featured_only {
         PLUGIN_CATALOG_COUNT_FEATURED_SQL
     } else {
@@ -488,43 +469,11 @@ async fn catalog_page_total(
     row.try_get::<i64, _>("__catalog_total").map_err(map_sqlx)
 }
 
-/// One tenant's maintained catalog size, or `None` when the row is absent.
-async fn read_catalog_state_total(pool: &PgPool, tenant_id: u64) -> PluginsResult<Option<i64>> {
-    let row = sqlx::query(CATALOG_STATE_TOTAL_SQL)
-        .bind(tenant_id as i64)
-        .fetch_optional(pool)
-        .await;
-    match row {
-        Ok(row) => row
-            .map(|row| row.try_get::<i64, _>("item_count").map_err(map_sqlx))
-            .transpose(),
-        Err(error) if is_missing_state_table(&error) => {
-            tracing::warn!(
-                tenant_id,
-                error = %error,
-                "plugin catalog state row is not readable yet; the page total falls back to COUNT(*)"
-            );
-            Ok(None)
-        }
-        Err(error) => Err(map_sqlx(error)),
-    }
-}
-
-/// True when the state row cannot be read because its table does not exist:
-/// the database was provisioned before `0010_plugin_catalog_read_indexes`.
-fn is_missing_state_table(error: &sqlx::Error) -> bool {
-    matches!(
-        error,
-        sqlx::Error::Database(database)
-            if matches!(database.code().as_deref(), Some("42P01") | Some("42703"))
-    )
-}
-
 /// Rewrites one tenant's catalog state row after a plugin write.
 ///
-/// Best-effort by design: the row is derived data kept for the page total, so a
-/// plugin write must not fail because its refresh did. A failed refresh leaves
-/// the previous count, and the reader that finds no row counts instead.
+/// Best-effort by design: the row is derived data kept for the snapshot
+/// generation, so a plugin write must not fail because its refresh did. A
+/// failed refresh leaves the previous generation and count.
 async fn refresh_catalog_state(pool: &PgPool, tenant_id: u64) {
     let result = sqlx::query(CATALOG_STATE_REFRESH_SQL)
         .bind(tenant_id as i64)
@@ -534,7 +483,7 @@ async fn refresh_catalog_state(pool: &PgPool, tenant_id: u64) {
         tracing::warn!(
             tenant_id,
             error = %error,
-            "refreshing the plugin catalog state row failed; the page total falls back to COUNT(*)"
+            "refreshing the plugin catalog state row failed; the snapshot generation stays at its previous value"
         );
     }
 }
@@ -1032,9 +981,9 @@ pub async fn upsert_featured_shelf(
         INSERT INTO ai_featured_shelf (
             id, uuid, tenant_id, organization_id, shelf_code, scope, kind, title, description,
             title_locales_json, description_locales_json, artwork_url, sort_order, visibility,
-            allowed_role_codes_json, version, updated_by
+            allowed_role_codes_json, version, created_by, updated_by
         )
-        VALUES ($1, $2, $3, 0, $4, $5, $6, $7, $8, $9::jsonb, $10::jsonb, $11, $12, $13, $14::jsonb, 1, $15)
+        VALUES ($1, $2, $3, 0, $4, $5, $6, $7, $8, $9::jsonb, $10::jsonb, $11, $12, $13, $14::jsonb, 1, $15, $15)
         ON CONFLICT (tenant_id, scope, shelf_code) DO UPDATE SET
             kind = EXCLUDED.kind,
             title = EXCLUDED.title,
@@ -1200,23 +1149,25 @@ pub async fn delete_featured_shelf(
     Ok(())
 }
 
-/// Curated shelves of one scope, each with its members in curation order.
+/// Curated shelves of one scope, projected with the governance columns the
+/// consuming surface evaluates for the shelf itself.
 ///
-/// Curation is its own model: the shelf rows carry the copy and the presentation
-/// kind, the member rows carry the logical item keys. The store reads them in
-/// two queries and groups the members by shelf, so a catalog renders a
-/// collection without ever loading a record it did not ask for.
-pub async fn list_featured_shelves(
+/// The shared [`FeaturedShelfRecord`] carries curation only, so this projection
+/// keeps the shelf's own visibility, organization scope, creator (the owner of
+/// a `private` shelf) and role grants beside it. Admin reads use
+/// [`list_featured_shelves`] and keep every shelf and member for editing.
+pub async fn list_featured_shelves_with_access(
     pool: &PgPool,
     tenant_id: u64,
     scope: &str,
-) -> PluginsResult<Vec<FeaturedShelfRecord>> {
+) -> PluginsResult<Vec<FeaturedShelfAccessRecord>> {
     let shelf_rows = sqlx::query(
         r#"
         SELECT id, uuid, shelf_code, scope, kind, title, description,
                title_locales_json::text AS title_locales_json,
                description_locales_json::text AS description_locales_json,
-               artwork_url, sort_order
+               artwork_url, sort_order, visibility, organization_id,
+               created_by, allowed_role_codes_json::text AS allowed_role_codes_json
         FROM ai_featured_shelf
         WHERE tenant_id = $1 AND scope = $2 AND lifecycle_status = 1
         ORDER BY sort_order ASC, shelf_code ASC
@@ -1274,22 +1225,61 @@ pub async fn list_featured_shelves(
         let title_locales: String = row.try_get("title_locales_json").map_err(map_sqlx)?;
         let description_locales: String =
             row.try_get("description_locales_json").map_err(map_sqlx)?;
-        shelves.push(FeaturedShelfRecord {
-            id: id.to_string(),
-            uuid: row.try_get("uuid").map_err(map_sqlx)?,
-            shelf_code: row.try_get("shelf_code").map_err(map_sqlx)?,
-            scope: row.try_get("scope").map_err(map_sqlx)?,
-            kind: row.try_get("kind").map_err(map_sqlx)?,
-            title: row.try_get("title").map_err(map_sqlx)?,
-            description: row.try_get("description").map_err(map_sqlx)?,
-            title_locales: json_from_text(&title_locales, "featured title locales")?,
-            description_locales: json_from_text(&description_locales, "featured description locales")?,
-            artwork_url: row.try_get("artwork_url").map_err(map_sqlx)?,
-            sort_order: row.try_get("sort_order").map_err(map_sqlx)?,
-            items: items_by_shelf.remove(&id).unwrap_or_default(),
+        let allowed_role_codes: String = row
+            .try_get("allowed_role_codes_json")
+            .map_err(map_sqlx)?;
+        let visibility: String = row.try_get("visibility").map_err(map_sqlx)?;
+        let visibility = PluginVisibility::parse(&visibility).ok_or_else(|| {
+            PluginsServiceError::Repository(format!(
+                "invalid featured shelf visibility: {visibility}"
+            ))
+        })?;
+        shelves.push(FeaturedShelfAccessRecord {
+            shelf: FeaturedShelfRecord {
+                id: id.to_string(),
+                uuid: row.try_get("uuid").map_err(map_sqlx)?,
+                shelf_code: row.try_get("shelf_code").map_err(map_sqlx)?,
+                scope: row.try_get("scope").map_err(map_sqlx)?,
+                kind: row.try_get("kind").map_err(map_sqlx)?,
+                title: row.try_get("title").map_err(map_sqlx)?,
+                description: row.try_get("description").map_err(map_sqlx)?,
+                title_locales: json_from_text(&title_locales, "featured title locales")?,
+                description_locales: json_from_text(
+                    &description_locales,
+                    "featured description locales",
+                )?,
+                artwork_url: row.try_get("artwork_url").map_err(map_sqlx)?,
+                sort_order: row.try_get("sort_order").map_err(map_sqlx)?,
+                items: items_by_shelf.remove(&id).unwrap_or_default(),
+            },
+            visibility,
+            organization_id: row.try_get::<i64, _>("organization_id").map_err(map_sqlx)? as u64,
+            owner_user_id: row.try_get::<i64, _>("created_by").map_err(map_sqlx)? as u64,
+            allowed_role_codes: string_list_from_json(
+                &allowed_role_codes,
+                "featured shelf roles",
+            )?,
         });
     }
     Ok(shelves)
+}
+
+/// Curated shelves of one scope, each with its members in curation order.
+///
+/// Curation is its own model: the shelf rows carry the copy and the presentation
+/// kind, the member rows carry the logical item keys. The store reads them in
+/// two queries and groups the members by shelf, so a catalog renders a
+/// collection without ever loading a record it did not ask for.
+pub async fn list_featured_shelves(
+    pool: &PgPool,
+    tenant_id: u64,
+    scope: &str,
+) -> PluginsResult<Vec<FeaturedShelfRecord>> {
+    Ok(list_featured_shelves_with_access(pool, tenant_id, scope)
+        .await?
+        .into_iter()
+        .map(|record| record.shelf)
+        .collect())
 }
 
 /// Admin category page with store-side filtering and an exact filtered total.
@@ -2525,7 +2515,7 @@ mod tests {
     }
 
     #[test]
-    fn catalog_totals_reuse_the_state_row_only_for_the_unfiltered_catalog() {
+    fn catalog_snapshot_eligibility_keeps_only_the_unfiltered_shape() {
         use sdkwork_utils_rust::data_visibility::{VisibilityPolicy, VisibilityViewer};
 
         let viewer = || VisibilityViewer::new(Vec::new());
@@ -2540,9 +2530,9 @@ mod tests {
         let all_data = CatalogViewFilter::all_data();
         let one_category = CatalogViewFilter::from_query(Some("code-development"), None);
 
-        // The tenant-wide catalog: the maintained row is the exact total.
+        // The plain tenant-wide catalog is the one shape the snapshot holds.
         assert!(!catalog_page_is_narrowed(None, &all_data, false, &open));
-        // Each remaining predicate selects a subset the row cannot answer.
+        // Each remaining predicate selects a set the snapshot does not hold.
         assert!(catalog_page_is_narrowed(Some("catalog"), &all_data, false, &open));
         assert!(catalog_page_is_narrowed(None, &one_category, false, &open));
         assert!(catalog_page_is_narrowed(None, &all_data, true, &open));
@@ -2558,11 +2548,7 @@ mod tests {
     }
 
     #[test]
-    fn catalog_state_row_is_read_and_refreshed_by_one_statement_each() {
-        assert_eq!(
-            CATALOG_STATE_TOTAL_SQL,
-            "SELECT item_count FROM plugin_catalog_state WHERE tenant_id = $1"
-        );
+    fn catalog_state_row_is_refreshed_by_one_statement_and_totals_reuse_the_page_predicates() {
         assert!(CATALOG_STATE_REFRESH_SQL.contains(CATALOG_VISIBLE_FILTER));
         assert!(CATALOG_STATE_REFRESH_SQL.contains(plugin_category_active_predicate!()));
         assert!(CATALOG_STATE_REFRESH_SQL.contains("ON CONFLICT (tenant_id) DO UPDATE"));
@@ -2588,6 +2574,14 @@ mod tests {
         assert!(PLUGIN_CATALOG_COUNT_SQL.contains(plugin_policy_predicate!("$6", "$7")));
         assert!(PLUGIN_CATALOG_COUNT_SQL.ends_with(plugin_category_active_predicate!()));
         assert!(PLUGIN_CATALOG_COUNT_FEATURED_SQL.ends_with(" AND is_featured"));
+        // The total is counted over the same caller audience as the page rows;
+        // no tenant-wide state number may stand in for the filtered set.
+        for sql in [PLUGIN_CATALOG_COUNT_SQL, PLUGIN_CATALOG_COUNT_FEATURED_SQL] {
+            assert!(sql.contains(plugin_scope_predicate!("$2", "$3")));
+            assert!(sql.contains(category_code_predicate!("$5")));
+            assert!(sql.contains(plugin_keyword_predicate!("$4")));
+            assert!(sql.contains(plugin_policy_predicate!("$6", "$7")));
+        }
     }
 
     #[test]

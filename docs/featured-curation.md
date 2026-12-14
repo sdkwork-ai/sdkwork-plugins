@@ -27,6 +27,36 @@ order and membership, and the write is one transaction: it either lands
 entirely or not at all. Validation rejects a `kind` that disagrees with its
 member count, duplicate member keys, an unknown scope, and a missing title.
 
+## Visibility
+
+For `scope=plugin` the App route enforces the shelf as a security boundary in
+two independent steps:
+
+1. The shelf's own `visibility` and `allowed_role_codes`. `tenant`/`public`
+   shelves are open to the caller's tenant, `organization` shelves match the
+   caller's organization scope, and `private` shelves belong to their creator.
+   Role grants further narrow the shelf only while the tenant's
+   `plugin_visibility_policy` is enabled.
+2. Each member's plugin catalog visibility: role policy, organization/owner
+   audience, active lifecycle and a non-disabled category.
+
+A shelf whose visible member set is empty is omitted, and `totalItems`/page
+information are computed from the filtered shelf set. The admin route keeps the
+full curation, including hidden members, for editing. The plugin App API reads
+the policy row on every request; there is no process-local policy cache, so an
+admin policy change applies to the next read in every instance.
+
+The shared route also answers `scope=skill|mcp|expert` because existing clients
+already rely on it for those curated shelves. Those catalogs' role policies and
+resource visibility live in their own repositories and are not available to
+this repository, so for those scopes the shared route still returns curation
+unchanged. The owning catalog's dedicated App API must enforce its own
+shelf-and-member visibility: MCP has `/app/v3/api/mcp/featured_shelves`; Skills
+and Agents still need their own dedicated App routes (or an equivalent
+cross-catalog visibility contract). This remains an open cross-repository gap,
+not something the plugins repository can close safely without breaking the
+existing shared-route clients.
+
 ## Rendering
 
 `MarketplacePage` maps the served shelves with `shelvesFromPayload` and renders

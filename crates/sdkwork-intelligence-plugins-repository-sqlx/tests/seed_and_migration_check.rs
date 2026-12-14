@@ -7,12 +7,15 @@ use sdkwork_intelligence_plugins_repository_sqlx::{
     PluginCatalogLoader, SqlxPluginsRepository,
 };
 use sdkwork_intelligence_plugins_service::{
-    CreatePluginCommand, PluginsService, UpdatePluginCommand,
+    CreatePluginCommand, FeaturedShelfMemberCommand, PluginCatalogSort, PluginsService,
+    UpdatePluginCommand, UpsertFeaturedShelfCommand,
 };
 use sdkwork_plugins_contract::{
     PluginArtifactSource, PluginImplementationType, PluginInstallationAction,
     PluginInstallationStatus, PluginInstallationSyncCommand, PluginVisibility,
 };
+use sdkwork_utils_rust::data_visibility::{VisibilityFilter, VisibilityPolicy, VisibilityViewer};
+use sdkwork_utils_rust::CatalogViewFilter;
 use sdkwork_web_bootstrap::CatalogLoader;
 
 const BASELINE: &str =
@@ -1492,5 +1495,231 @@ async fn catalog_snapshot_loader_reads_generation_and_rows() {
     .execute(&admin)
     .await
     .expect("drop catalog snapshot test schema");
+    admin.close().await;
+}
+
+#[tokio::test]
+async fn role_policy_audience_and_featured_access_match_the_consumed_sets() {
+    let url = match std::env::var("SDKWORK_PLUGINS_POSTGRES_URL") {
+        Ok(value) if !value.trim().is_empty() => value,
+        _ => return,
+    };
+    let admin = connect(&url).await;
+    let schema = format!(
+        "plugins_role_visibility_{}_{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .expect("time")
+            .as_nanos()
+    );
+    create_schema(&admin, &schema).await;
+    let pool = connect(&url).await;
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "SET search_path TO \"{schema}\""
+    )))
+    .execute(&pool)
+    .await
+    .expect("set role visibility test search path");
+    sqlx::raw_sql(BASELINE)
+        .execute(&pool)
+        .await
+        .expect("apply plugin baseline");
+
+    let generator = Arc::new(SnowflakeIdGenerator::new(736).expect("create generator"));
+    let service = PluginsService::new(SqlxPluginsRepository::new(pool.clone(), generator));
+    for (key, organization_id, operator_id, visibility, roles) in [
+        (
+            "open",
+            0_u64,
+            1_u64,
+            PluginVisibility::Tenant,
+            Vec::<String>::new(),
+        ),
+        (
+            "finance",
+            0,
+            1,
+            PluginVisibility::Tenant,
+            vec!["org_finance".to_string()],
+        ),
+        (
+            "org-7",
+            7,
+            1,
+            PluginVisibility::Organization,
+            Vec::new(),
+        ),
+        ("mine", 0, 42, PluginVisibility::Private, Vec::new()),
+    ] {
+        service
+            .create_plugin(
+                100001,
+                organization_id,
+                operator_id,
+                CreatePluginCommand {
+                    plugin_key: key.to_string(),
+                    name: key.to_string(),
+                    description: None,
+                    name_locales: serde_json::json!({}),
+                    description_locales: serde_json::json!({}),
+                    icon_url: None,
+                    featured: false,
+                    featured_order: 0,
+                    featured_title_locales: serde_json::json!({}),
+                    featured_description_locales: serde_json::json!({}),
+                    featured_image_url: None,
+                    category_id: None,
+                    category_code: Some("code-development".to_string()),
+                    version_label: Some("1.0.0".to_string()),
+                    provider: None,
+                    implementation_type: PluginImplementationType::SdkworkNative,
+                    visibility: Some(visibility),
+                    manifest: Some(serde_json::json!({})),
+                    source: None,
+                    marketplace_metadata: None,
+                    tags: Vec::new(),
+                    allowed_role_codes: roles,
+                },
+            )
+            .await
+            .expect("create role visibility plugin");
+    }
+
+    let updated = service
+        .update_visibility_policy(100001, true, 1, 1)
+        .await
+        .expect("enable role restriction");
+    assert!(updated.role_restriction_enabled);
+    let policy = VisibilityPolicy {
+        role_restriction_enabled: true,
+        version: updated.version,
+    };
+    let finance_roles = VisibilityFilter::new(
+        &policy,
+        VisibilityViewer::new(vec!["org_finance".to_string()]),
+    );
+    let no_roles = VisibilityFilter::new(&policy, VisibilityViewer::default());
+
+    // Real PostgreSQL: caller org 7 / user 42 / role org_finance sees the open,
+    // finance, organization-7 and own-private rows. The total and the empty
+    // page beyond the tail both come from that same filtered set.
+    let (first_items, total) = service
+        .list_catalog_plugins_page(
+            100001,
+            7,
+            42,
+            &CatalogViewFilter::all_data(),
+            false,
+            PluginCatalogSort::UpdatedAtDesc,
+            None,
+            2,
+            0,
+            &finance_roles,
+        )
+        .await
+        .expect("first scoped catalog page");
+    assert_eq!(first_items.len(), 2);
+    assert_eq!(total, 4);
+    let (empty_items, total) = service
+        .list_catalog_plugins_page(
+            100001,
+            7,
+            42,
+            &CatalogViewFilter::all_data(),
+            false,
+            PluginCatalogSort::UpdatedAtDesc,
+            None,
+            2,
+            4,
+            &finance_roles,
+        )
+        .await
+        .expect("empty page beyond the scoped tail");
+    assert!(empty_items.is_empty());
+    assert_eq!(total, 4, "the empty page still reports the filtered total");
+
+    // Without the granted role, only the open and organization-7 rows remain.
+    let (no_role_items, total) = service
+        .list_catalog_plugins_page(
+            100001,
+            7,
+            1,
+            &CatalogViewFilter::all_data(),
+            false,
+            PluginCatalogSort::UpdatedAtDesc,
+            None,
+            20,
+            0,
+            &no_roles,
+        )
+        .await
+        .expect("no-role catalog page");
+    let mut keys = no_role_items
+        .iter()
+        .map(|item| item.plugin_key.clone())
+        .collect::<Vec<_>>();
+    keys.sort();
+    assert_eq!(keys, vec!["open".to_string(), "org-7".to_string()]);
+    assert_eq!(total, 2);
+    assert!(service
+        .get_catalog_plugin_for_viewer(100001, 7, 1, "finance", &no_roles)
+        .await
+        .expect("hidden detail read")
+        .is_none());
+
+    // The feature-curation projection carries the shelf's own visibility, owner
+    // and grants so the App surface can apply the shelf-level boundary.
+    service
+        .upsert_featured_shelf(
+            100001,
+            1,
+            &UpsertFeaturedShelfCommand {
+                scope: "plugin".to_string(),
+                shelf_code: "finance-shelf".to_string(),
+                kind: "collection".to_string(),
+                title: "Finance shelf".to_string(),
+                description: None,
+                title_locales: serde_json::json!({}),
+                description_locales: serde_json::json!({}),
+                artwork_url: None,
+                sort_order: 10,
+                visibility: Some("public".to_string()),
+                allowed_role_codes: vec!["org_finance".to_string()],
+                members: vec![FeaturedShelfMemberCommand {
+                    item_key: "finance".to_string(),
+                    sort_order: 10,
+                    install_with_collection: true,
+                    display_name: None,
+                    display_description: None,
+                }],
+            },
+        )
+        .await
+        .expect("place the restricted shelf");
+    let shelves = service
+        .list_featured_shelves_with_access(100001, "plugin")
+        .await
+        .expect("read the shelf access projection");
+    assert_eq!(shelves.len(), 1);
+    assert_eq!(shelves[0].allowed_role_codes, vec!["org_finance".to_string()]);
+    assert_eq!(shelves[0].visibility, PluginVisibility::Public);
+    assert_eq!(shelves[0].owner_user_id, 1);
+    assert!(shelves[0].role_allows(&finance_roles));
+    assert!(!shelves[0].role_allows(&no_roles));
+    let admin_shelves = service
+        .list_featured_shelves(100001, "plugin")
+        .await
+        .expect("admin keeps the full curation");
+    assert_eq!(admin_shelves.len(), 1);
+    assert_eq!(admin_shelves[0].items[0].item_key, "finance");
+
+    pool.close().await;
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "DROP SCHEMA \"{schema}\" CASCADE"
+    )))
+    .execute(&admin)
+    .await
+    .expect("drop role visibility test schema");
     admin.close().await;
 }

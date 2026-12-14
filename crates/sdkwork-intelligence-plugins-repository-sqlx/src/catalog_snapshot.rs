@@ -55,11 +55,9 @@ pub struct PluginCatalogSnapshot {
     /// The `plugin_catalog_state.revision` the rows were read at.
     pub generation: u64,
     /// The tenant wide catalog size at `generation` (the maintained
-    /// `item_count`), or `None` when the tenant has no state row yet.
-    ///
-    /// Without a state row the unfiltered statement counts the caller-scoped
-    /// page predicate instead, so the snapshot keeps the distinction and counts
-    /// its own scope-filtered rows for that shape.
+    /// `item_count`), or `None` when the tenant has no state row yet. A page
+    /// total is always counted from the caller-scoped rows, never from this
+    /// tenant-wide number.
     pub total_items: Option<i64>,
     /// Catalog-visible plugin rows in page order.
     pub rows: Vec<PluginRecord>,
@@ -241,11 +239,11 @@ fn scope_allows(record: &PluginRecord, organization_id: u64, user_id: u64) -> bo
 /// Slices one page out of the snapshot, or `None` when the shape is not the
 /// unfiltered newest-first catalog.
 ///
-/// The page total is the snapshot's catalog size when the tenant has a state
-/// row, not the caller-scoped page size: the unfiltered statement reports the
-/// tenant catalogue size even when the caller scope hides another
-/// organization's or owner's rows. Without a state row the statement counts the
-/// caller-scoped rows instead, so the snapshot counts its own filtered rows.
+/// The page total is counted from the rows left after the caller scope
+/// (organization/owner audience) is applied, exactly like the statement path's
+/// `COUNT(*)` over the same predicate set. The tenant-wide `total_items` hint
+/// is deliberately not used: it includes other organizations' and owners' rows
+/// the caller cannot see.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn page_from_snapshot(
     snapshot: &PluginCatalogSnapshot,
@@ -281,19 +279,14 @@ pub(crate) fn page_from_snapshot(
         .take(limit)
         .cloned()
         .collect();
-    let total = match snapshot.total_items {
-        Some(total) => total,
-        // Without a state row the statement counts the caller-scoped rows, so
-        // the snapshot counts its own scoped set rather than the page.
-        None => i64::try_from(
-            snapshot
-                .rows
-                .iter()
-                .filter(|record| scope_allows(record, organization_id, user_id))
-                .count(),
-        )
-        .unwrap_or(i64::MAX),
-    };
+    let total = i64::try_from(
+        snapshot
+            .rows
+            .iter()
+            .filter(|record| scope_allows(record, organization_id, user_id))
+            .count(),
+    )
+    .unwrap_or(i64::MAX);
     Some((items, total))
 }
 
@@ -421,7 +414,7 @@ mod tests {
     }
 
     #[test]
-    fn snapshot_page_keeps_the_caller_scope_and_the_tenant_total() {
+    fn snapshot_page_keeps_the_caller_scope_and_counts_the_scoped_total() {
         let rows = vec![
             record("tenant", PluginVisibility::Tenant, 0, 0),
             record("mine", PluginVisibility::Organization, 5, 0),
@@ -451,7 +444,37 @@ mod tests {
             vec!["tenant", "mine", "owned"],
             "another organization's scoped row stays hidden"
         );
-        assert_eq!(total, 4, "the total stays the tenant catalogue size");
+        assert_eq!(
+            total, 3,
+            "the total counts the caller-scoped rows, never the tenant-wide state count"
+        );
+    }
+
+    #[test]
+    fn snapshot_empty_page_beyond_the_scope_filtered_tail_keeps_the_scoped_total() {
+        let rows = vec![
+            record("tenant", PluginVisibility::Tenant, 0, 0),
+            record("mine", PluginVisibility::Organization, 5, 0),
+            record("theirs", PluginVisibility::Organization, 6, 0),
+            record("owned", PluginVisibility::Private, 0, 42),
+        ];
+        let snapshot = snapshot(rows);
+        let (items, total) = page_from_snapshot(
+            &snapshot,
+            100_001,
+            5,
+            42,
+            &CatalogViewFilter::all_data(),
+            false,
+            PluginCatalogSort::UpdatedAtDesc,
+            None,
+            2,
+            3,
+            &open_visibility(),
+        )
+        .expect("the scoped page still uses the snapshot");
+        assert!(items.is_empty(), "a page past the filtered tail has no items");
+        assert_eq!(total, 3, "the empty page still reports the scoped total");
     }
 
     #[test]
