@@ -22,9 +22,7 @@
     "@sdkwork/plugins-pc-admin": "workspace:*",
     "@sdkwork/plugins-backend-sdk": "workspace:*",
     "@sdkwork/plugins-app-sdk": "workspace:*",
-    "@sdkwork/utils": "workspace:*",
-    "react": "^19.1.0",
-    "react-dom": "^19.1.0"
+    "@sdkwork/utils": "workspace:*"
   },
   "devDependencies": {
     "@types/react": "^19.1.0",
@@ -39,5 +37,9 @@
     "domain": "intelligence",
     "capability": "plugins",
     "status": "scaffold"
+  },
+  "peerDependencies": {
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0"
   }
 }

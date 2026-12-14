@@ -17,7 +17,7 @@ packages:
 # (`DRIVE_SPEC.md` §18). Only the keys those packages reference are declared
 # here; every other package in this workspace keeps its explicit version range.
 catalog:
-  react: ^19.1.0
-  react-dom: ^19.1.0
+  react: ^19.3.1
+  react-dom: ^19.3.1
   typescript: ^5.9.0
   tsx: ^4.23.12
