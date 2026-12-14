@@ -48,5 +48,11 @@
     "_sdkwork:clean": "cargo clean",
     "verify:market-catalog": "node tools/verify_dsh_market_catalog.mjs",
     "test:tools": "node --test tools/import_dsh_market_catalog.test.mjs"
+  },
+  "pnpm": {
+    "overrides": {
+      "react": "19.3.1",
+      "react-dom": "19.3.1"
+    }
   }
 }
