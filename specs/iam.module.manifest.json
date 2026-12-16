@@ -15,7 +15,8 @@
         "action": "read",
         "status": "active",
         "since": "1.0.0",
-        "replacementCode": null
+        "replacementCode": null,
+        "group": "plugins.plugins_plugin_category"
       },
       {
         "code": "plugins.admin.category.manage",
@@ -24,7 +25,8 @@
         "action": "manage",
         "status": "active",
         "since": "1.0.0",
-        "replacementCode": null
+        "replacementCode": null,
+        "group": "plugins.plugins_plugin_category"
       },
       {
         "code": "plugins.admin.plugin.read",
@@ -33,7 +35,8 @@
         "action": "read",
         "status": "active",
         "since": "1.0.0",
-        "replacementCode": null
+        "replacementCode": null,
+        "group": "plugins.plugins_plugin"
       },
       {
         "code": "plugins.admin.plugin.manage",
@@ -42,7 +45,8 @@
         "action": "manage",
         "status": "active",
         "since": "1.0.0",
-        "replacementCode": null
+        "replacementCode": null,
+        "group": "plugins.plugins_plugin"
       },
       {
         "code": "plugins.marketplace.read",
@@ -51,7 +55,8 @@
         "action": "read",
         "status": "active",
         "since": "1.0.0",
-        "replacementCode": null
+        "replacementCode": null,
+        "group": "plugins.plugins_plugin_marketplace"
       },
       {
         "code": "plugins.marketplace.install",
@@ -60,7 +65,46 @@
         "action": "install",
         "status": "active",
         "since": "1.0.0",
-        "replacementCode": null
+        "replacementCode": null,
+        "group": "plugins.plugins_plugin_installation"
+      }
+    ],
+    "groups": [
+      {
+        "code": "plugins.plugins_plugin",
+        "name": "Plugin",
+        "description": "Permission bundle owned by plugins for plugin",
+        "kind": "feature",
+        "status": "active",
+        "since": "1.0.0",
+        "replacementGroup": null
+      },
+      {
+        "code": "plugins.plugins_plugin_category",
+        "name": "Plugin Category",
+        "description": "Permission bundle owned by plugins for plugin_category",
+        "kind": "feature",
+        "status": "active",
+        "since": "1.0.0",
+        "replacementGroup": null
+      },
+      {
+        "code": "plugins.plugins_plugin_installation",
+        "name": "Plugin Installation",
+        "description": "Permission bundle owned by plugins for plugin_installation",
+        "kind": "feature",
+        "status": "active",
+        "since": "1.0.0",
+        "replacementGroup": null
+      },
+      {
+        "code": "plugins.plugins_plugin_marketplace",
+        "name": "Plugin Marketplace",
+        "description": "Permission bundle owned by plugins for plugin_marketplace",
+        "kind": "feature",
+        "status": "active",
+        "since": "1.0.0",
+        "replacementGroup": null
       }
     ]
   },
@@ -85,7 +129,9 @@
     "roleGrantExtensions": [
       {
         "roleCode": "org_admin",
-        "patterns": ["plugins.*"]
+        "patterns": [
+          "plugins.*"
+        ]
       },
       {
         "roleCode": "org_operations",
@@ -109,6 +155,8 @@
     "supportedAttributes": []
   },
   "dependencies": {
-    "requiresModules": ["iam-kernel"]
+    "requiresModules": [
+      "iam-kernel"
+    ]
   }
 }
