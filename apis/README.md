@@ -19,6 +19,7 @@ crate manifests and handlers exactly.
 | POST | `/backend/v3/api/plugin_categories/{categoryCode}/move_category` | `pluginsAdmin.moveCategory` | `plugins.admin.category.manage` | 200 `data.accepted` |
 | GET | `/backend/v3/api/plugins` | `pluginsAdmin.listPlugins` | `plugins.admin.plugin.read` | 200 `data.items` + `data.pageInfo` |
 | POST | `/backend/v3/api/plugins` | `pluginsAdmin.createPlugin` | `plugins.admin.plugin.manage` | 201 `data.item` |
+| POST | `/backend/v3/api/plugins/upload_archive` | `pluginsAdmin.uploadArchive` | `plugins.admin.plugin.manage` | 200 `data` (stored-archive descriptor) |
 | PUT | `/backend/v3/api/plugins/{pluginKey}` | `pluginsAdmin.updatePlugin` | `plugins.admin.plugin.manage` | 200 `data.item` |
 | DELETE | `/backend/v3/api/plugins/{pluginKey}` | `pluginsAdmin.deletePlugin` | `plugins.admin.plugin.manage` | 204, no JSON body |
 
@@ -87,6 +88,14 @@ and no SDKWork-side install permission gates it.
   stay tenant-wide and unscoped.
 - Record and command property names are camelCase, matching the Rust serde
   `rename_all = "camelCase"` projections in `sdkwork-plugins-contract`.
+- Plugin artifact sources mirror the Skills contract: `drive_file`,
+  `drive_directory`, `git`, and `upload`. The `upload` descriptor
+  (`storageKey` = lowercase SHA-256 + `.zip`, `checksumSha256`, decimal-string
+  `sizeBytes`) is only issued by `pluginsAdmin.uploadArchive`, which stores
+  the ZIP (10 MiB decoded bound, entry/expansion safety checks, optional
+  `plugin.json`/`manifest.json` detection) content-addressed under
+  `SDKWORK_PLUGINS_ARCHIVE_ROOT`; plugin create/update reject an upload
+  source whose bytes were never stored.
 
 ## SDK generation
 

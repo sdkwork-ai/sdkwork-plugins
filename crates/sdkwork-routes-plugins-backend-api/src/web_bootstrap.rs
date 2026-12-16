@@ -37,8 +37,11 @@ fn plugins_backend_context_from_web_request(
     let principal = context.principal.as_ref()?;
     let tenant_id = principal.tenant_id().parse().ok()?;
     let operator_id = principal.user_id().parse().ok();
+    let organization_id =
+        sdkwork_utils_rust::organization_scope_id(principal.organization_id()).unwrap_or(0);
     Some(PluginsBackendRequestContext {
         tenant_id,
+        organization_id,
         operator_id,
     })
 }

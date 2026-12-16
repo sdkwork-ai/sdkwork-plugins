@@ -7,7 +7,7 @@ Locale-specific display copy lives under `seeds/locales/{locale}/`.
 - `001_plugin_categories.sql` seeds the SDKWork product plugin categories: code
   and development, data retrieval, document processing, database apps, image
   processing, and business apps. The inserts are idempotent and keyed by
-  `(tenant_id, category_code)`.
+  `(tenant_id, organization_id, category_code)`.
 - `002_plugin_catalog.sql` seeds the SDKWork-authored plugin records. Four of
   them carry featured placement (orders 10, 20, 30 and 40), so the marketplace's
   featured shelf renders a full grid on a fresh deployment; a trailing

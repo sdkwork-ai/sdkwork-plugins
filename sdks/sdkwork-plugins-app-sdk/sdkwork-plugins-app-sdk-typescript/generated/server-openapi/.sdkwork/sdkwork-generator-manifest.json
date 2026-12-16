@@ -104,7 +104,7 @@
     },
     {
       "path": "src/types/index.ts",
-      "sha256": "f91a272ad2ca87f2ce15940d51a92723a367e9080d4fcb5888c7c3656eac1181"
+      "sha256": "09438815306c3a19eb22cae4cbab6bd48d5ba84a1d61078bbade1dabfdeb71a6"
     },
     {
       "path": "src/types/page-info.ts",
@@ -124,7 +124,11 @@
     },
     {
       "path": "src/types/plugin-artifact-source.ts",
-      "sha256": "0f6d8231a72a337967328a7e867068ff593ad4a9fabc29bd982033e961f6e5a2"
+      "sha256": "9bee231a03f4e1becc6e372c280b52136cb96f6072a57fd3de2807978454267b"
+    },
+    {
+      "path": "src/types/plugin-artifact-upload-source.ts",
+      "sha256": "6f508558128146b103c98315d0bd31a915da7b4a4d7ad4cb9f53ef3b8192289b"
     },
     {
       "path": "src/types/plugin-category-record.ts",

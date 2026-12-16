@@ -222,6 +222,7 @@ const PLUGIN_PAGE_SQL_ADMIN: &str = concat!(
     "SELECT ",
     plugin_columns!(),
     ", COUNT(*) OVER() AS __list_total FROM ai_plugin WHERE tenant_id = $1 AND ",
+    "organization_id = $8 AND ",
     active_entity_filter!(),
     " AND ",
     plugin_keyword_predicate!("$2"),
@@ -327,7 +328,8 @@ const PLUGIN_SET_STATUS_SQL: &str = r#"
     UPDATE ai_plugin
     SET lifecycle_status = $3, version = version + 1,
         updated_at = CURRENT_TIMESTAMP, updated_by = $5
-    WHERE tenant_id = $1 AND deleted_at IS NULL AND lifecycle_status = $2
+    WHERE tenant_id = $1 AND organization_id = $6
+      AND deleted_at IS NULL AND lifecycle_status = $2
       AND ($4::text IS NULL OR LOWER(category_code) = $4)
 "#;
 
@@ -337,7 +339,8 @@ const CATEGORY_SET_STATUS_SQL: &str = r#"
     UPDATE ai_plugin_category
     SET lifecycle_status = $3, version = version + 1,
         updated_at = CURRENT_TIMESTAMP, updated_by = $4
-    WHERE tenant_id = $1 AND deleted_at IS NULL AND lifecycle_status = $2
+    WHERE tenant_id = $1 AND organization_id = $5
+      AND deleted_at IS NULL AND lifecycle_status = $2
 "#;
 
 /// Admin category page; categories carry no role list, so the page predicate
@@ -346,7 +349,7 @@ const CATEGORY_PAGE_SQL_ADMIN: &str = concat!(
     "SELECT ",
     category_columns!(),
     ", COUNT(*) OVER() AS __list_total FROM ai_plugin_category ",
-    "WHERE tenant_id IN (0, $1) AND ",
+    "WHERE tenant_id IN (0, $1) AND organization_id IN (0, $7) AND ",
     active_entity_filter!(),
     " AND ",
     category_keyword_predicate!("$2"),
@@ -361,7 +364,7 @@ const CATEGORY_PAGE_SQL_CATALOG: &str = concat!(
     "SELECT ",
     category_columns!(),
     ", COUNT(*) OVER() AS __list_total FROM ai_plugin_category ",
-    "WHERE tenant_id IN (0, $1) AND ",
+    "WHERE tenant_id IN (0, $1) AND organization_id IN (0, $6) AND ",
     catalog_visible_filter!(),
     " AND ",
     category_keyword_predicate!("$2"),
@@ -746,6 +749,9 @@ fn row_to_category(row: &sqlx::postgres::PgRow) -> PluginsResult<PluginCategoryR
     Ok(PluginCategoryRecord {
         id: row.try_get::<i64, _>("id").map_err(map_sqlx)?,
         uuid: row.try_get("uuid").map_err(map_sqlx)?,
+        organization_id: row
+            .try_get::<i64, _>("organization_id")
+            .map_err(map_sqlx)? as u64,
         category_code: row.try_get("category_code").map_err(map_sqlx)?,
         name: row.try_get("name").map_err(map_sqlx)?,
         description: row.try_get("description").map_err(map_sqlx)?,
@@ -904,17 +910,19 @@ fn decode_marketplace_metadata(
 pub async fn list_categories(
     pool: &PgPool,
     tenant_id: u64,
+    organization_id: u64,
 ) -> PluginsResult<Vec<PluginCategoryRecord>> {
     let query = format!(
         r#"
         SELECT {CATEGORY_SELECT}
         FROM ai_plugin_category
-        WHERE tenant_id IN (0, $1) AND {ACTIVE_ENTITY_FILTER}
+        WHERE tenant_id IN (0, $1) AND organization_id IN (0, $2) AND {ACTIVE_ENTITY_FILTER}
         ORDER BY sort_order ASC, category_code ASC
         "#
     );
     let rows = sqlx::query(sqlx::AssertSqlSafe(query.as_str()))
         .bind(tenant_id as i64)
+        .bind(organization_id as i64)
         .fetch_all(pool)
         .await
         .map_err(map_sqlx)?;
@@ -929,17 +937,19 @@ pub async fn list_categories(
 pub async fn list_catalog_categories(
     pool: &PgPool,
     tenant_id: u64,
+    organization_id: u64,
 ) -> PluginsResult<Vec<PluginCategoryRecord>> {
     let query = format!(
         r#"
         SELECT {CATEGORY_SELECT}
         FROM ai_plugin_category
-        WHERE tenant_id IN (0, $1) AND {CATALOG_VISIBLE_FILTER}
+        WHERE tenant_id IN (0, $1) AND organization_id IN (0, $2) AND {CATALOG_VISIBLE_FILTER}
         ORDER BY sort_order ASC, category_code ASC
         "#
     );
     let rows = sqlx::query(sqlx::AssertSqlSafe(query.as_str()))
         .bind(tenant_id as i64)
+        .bind(organization_id as i64)
         .fetch_all(pool)
         .await
         .map_err(map_sqlx)?;
@@ -962,6 +972,7 @@ pub async fn upsert_featured_shelf(
     pool: &PgPool,
     id_generator: &SnowflakeIdGenerator,
     tenant_id: u64,
+    organization_id: u64,
     operator_id: u64,
     command: &sdkwork_intelligence_plugins_service::UpsertFeaturedShelfCommand,
 ) -> PluginsResult<FeaturedShelfRecord> {
@@ -983,8 +994,8 @@ pub async fn upsert_featured_shelf(
             title_locales_json, description_locales_json, artwork_url, sort_order, visibility,
             allowed_role_codes_json, version, created_by, updated_by
         )
-        VALUES ($1, $2, $3, 0, $4, $5, $6, $7, $8, $9::jsonb, $10::jsonb, $11, $12, $13, $14::jsonb, 1, $15, $15)
-        ON CONFLICT (tenant_id, scope, shelf_code) DO UPDATE SET
+        VALUES ($1, $2, $3, $16, $4, $5, $6, $7, $8, $9::jsonb, $10::jsonb, $11, $12, $13, $14::jsonb, 1, $15, $15)
+        ON CONFLICT (tenant_id, organization_id, scope, shelf_code) DO UPDATE SET
             kind = EXCLUDED.kind,
             title = EXCLUDED.title,
             description = EXCLUDED.description,
@@ -1020,6 +1031,7 @@ pub async fn upsert_featured_shelf(
     .bind(visibility)
     .bind(roles)
     .bind(operator_id as i64)
+    .bind(organization_id as i64)
     .fetch_one(&mut *tx)
     .await
     .map_err(map_sqlx)?;
@@ -1117,6 +1129,7 @@ pub async fn upsert_featured_shelf(
 pub async fn delete_featured_shelf(
     pool: &PgPool,
     tenant_id: u64,
+    organization_id: u64,
     scope: &str,
     shelf_code: &str,
 ) -> PluginsResult<()> {
@@ -1127,21 +1140,24 @@ pub async fn delete_featured_shelf(
         WHERE featured_id IN (
             SELECT id FROM ai_featured_shelf
             WHERE tenant_id = $1 AND scope = $2 AND shelf_code = $3
+              AND organization_id = $4
         )
         "#,
     )
     .bind(tenant_id as i64)
     .bind(scope)
     .bind(shelf_code)
+    .bind(organization_id as i64)
     .execute(&mut *tx)
     .await
     .map_err(map_sqlx)?;
     sqlx::query(
-        "DELETE FROM ai_featured_shelf WHERE tenant_id = $1 AND scope = $2 AND shelf_code = $3",
+        "DELETE FROM ai_featured_shelf WHERE tenant_id = $1 AND scope = $2 AND shelf_code = $3 AND organization_id = $4",
     )
     .bind(tenant_id as i64)
     .bind(scope)
     .bind(shelf_code)
+    .bind(organization_id as i64)
     .execute(&mut *tx)
     .await
     .map_err(map_sqlx)?;
@@ -1159,6 +1175,7 @@ pub async fn delete_featured_shelf(
 pub async fn list_featured_shelves_with_access(
     pool: &PgPool,
     tenant_id: u64,
+    organization_id: u64,
     scope: &str,
 ) -> PluginsResult<Vec<FeaturedShelfAccessRecord>> {
     let shelf_rows = sqlx::query(
@@ -1169,12 +1186,14 @@ pub async fn list_featured_shelves_with_access(
                artwork_url, sort_order, visibility, organization_id,
                created_by, allowed_role_codes_json::text AS allowed_role_codes_json
         FROM ai_featured_shelf
-        WHERE tenant_id = $1 AND scope = $2 AND lifecycle_status = 1
+        WHERE tenant_id = $1 AND scope = $2
+          AND organization_id IN (0, $3) AND lifecycle_status = 1
         ORDER BY sort_order ASC, shelf_code ASC
         "#,
     )
     .bind(tenant_id as i64)
     .bind(scope)
+    .bind(organization_id as i64)
     .fetch_all(pool)
     .await
     .map_err(map_sqlx)?;
@@ -1193,12 +1212,14 @@ pub async fn list_featured_shelves_with_access(
         FROM ai_featured_shelf_item AS item
         JOIN ai_featured_shelf AS shelf ON shelf.id = item.featured_id
         WHERE shelf.tenant_id = $1 AND shelf.scope = $2
+          AND shelf.organization_id IN (0, $3)
           AND shelf.lifecycle_status = 1 AND item.lifecycle_status = 1
         ORDER BY item.sort_order ASC, item.item_key ASC
         "#,
     )
     .bind(tenant_id as i64)
     .bind(scope)
+    .bind(organization_id as i64)
     .fetch_all(pool)
     .await
     .map_err(map_sqlx)?;
@@ -1273,9 +1294,10 @@ pub async fn list_featured_shelves_with_access(
 pub async fn list_featured_shelves(
     pool: &PgPool,
     tenant_id: u64,
+    organization_id: u64,
     scope: &str,
 ) -> PluginsResult<Vec<FeaturedShelfRecord>> {
-    Ok(list_featured_shelves_with_access(pool, tenant_id, scope)
+    Ok(list_featured_shelves_with_access(pool, tenant_id, organization_id, scope)
         .await?
         .into_iter()
         .map(|record| record.shelf)
@@ -1286,6 +1308,7 @@ pub async fn list_featured_shelves(
 pub async fn list_categories_page(
     pool: &PgPool,
     tenant_id: u64,
+    organization_id: u64,
     filter: &CatalogViewFilter,
     keyword: Option<&str>,
     lifecycle_status: Option<PluginLifecycleStatus>,
@@ -1300,6 +1323,7 @@ pub async fn list_categories_page(
         .bind(limit)
         .bind(offset)
         .bind(lifecycle_code)
+        .bind(organization_id as i64)
         .fetch_all(pool)
         .await
         .map_err(map_sqlx)?;
@@ -1312,6 +1336,7 @@ pub async fn list_categories_page(
             .bind(1_i64)
             .bind(0_i64)
             .bind(lifecycle_code)
+            .bind(organization_id as i64)
             .fetch_optional(pool)
             .await
             .map_err(map_sqlx)?
@@ -1325,6 +1350,7 @@ pub async fn list_categories_page(
 pub async fn list_catalog_categories_page(
     pool: &PgPool,
     tenant_id: u64,
+    organization_id: u64,
     filter: &CatalogViewFilter,
     keyword: Option<&str>,
     limit: i64,
@@ -1336,6 +1362,7 @@ pub async fn list_catalog_categories_page(
         .bind(filter.category_code())
         .bind(limit)
         .bind(offset)
+        .bind(organization_id as i64)
         .fetch_all(pool)
         .await
         .map_err(map_sqlx)?;
@@ -1347,6 +1374,7 @@ pub async fn list_catalog_categories_page(
             .bind(filter.category_code())
             .bind(1_i64)
             .bind(0_i64)
+            .bind(organization_id as i64)
             .fetch_optional(pool)
             .await
             .map_err(map_sqlx)?
@@ -1359,13 +1387,15 @@ pub async fn list_catalog_categories_page(
 pub async fn get_category(
     pool: &PgPool,
     tenant_id: u64,
+    organization_id: u64,
     category_code: &str,
 ) -> PluginsResult<PluginCategoryRecord> {
     let query = format!(
         r#"
         SELECT {CATEGORY_SELECT}
         FROM ai_plugin_category
-        WHERE tenant_id = $1 AND category_code = $2 AND deleted_at IS NULL
+        WHERE tenant_id = $1 AND category_code = $2 AND organization_id IN (0, $3)
+          AND deleted_at IS NULL
         LIMIT 1
         "#
     );
@@ -1390,6 +1420,7 @@ pub async fn create_category(
     pool: &PgPool,
     id_generator: &SnowflakeIdGenerator,
     tenant_id: u64,
+    organization_id: u64,
     operator_id: u64,
     record: PluginCategoryRecord,
 ) -> PluginsResult<Option<PluginCategoryRecord>> {
@@ -1406,11 +1437,11 @@ pub async fn create_category(
         INSERT INTO ai_plugin_category (
             id, uuid, tenant_id, category_code, name, description, name_locales_json,
             description_locales_json, parent_id, sort_order, icon_ref, tags_json,
-            attributes_json, lifecycle_status, version, created_by, updated_by
+            attributes_json, lifecycle_status, version, created_by, updated_by, organization_id
         ) VALUES (
-            $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17
+            $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18
         )
-        ON CONFLICT (tenant_id, category_code) DO UPDATE SET
+        ON CONFLICT (tenant_id, organization_id, category_code) DO UPDATE SET
             name = EXCLUDED.name,
             description = EXCLUDED.description,
             name_locales_json = EXCLUDED.name_locales_json,
@@ -1445,8 +1476,9 @@ pub async fn create_category(
         .bind(attributes_json)
         .bind(record.lifecycle_status.as_db_code())
         .bind(record.version)
-        .bind(operator_id as i64)
-        .bind(operator_id as i64)
+    .bind(operator_id as i64)
+    .bind(operator_id as i64)
+    .bind(organization_id as i64)
         .fetch_optional(pool)
         .await
         .map_err(map_sqlx)?;
@@ -1463,6 +1495,7 @@ pub async fn create_category(
 pub async fn update_category(
     pool: &PgPool,
     tenant_id: u64,
+    organization_id: u64,
     operator_id: u64,
     category_code: &str,
     record: PluginCategoryRecord,
@@ -1489,7 +1522,8 @@ pub async fn update_category(
             version = version + 1,
             updated_by = $13,
             updated_at = CURRENT_TIMESTAMP
-        WHERE tenant_id = $1 AND category_code = $2 AND deleted_at IS NULL
+        WHERE tenant_id = $1 AND category_code = $2
+          AND organization_id = $14 AND deleted_at IS NULL
         RETURNING {CATEGORY_SELECT}
         "#
     );
@@ -1505,8 +1539,9 @@ pub async fn update_category(
         .bind(&record.icon_ref)
         .bind(tags_json)
         .bind(attributes_json)
-        .bind(record.lifecycle_status.as_db_code())
-        .bind(operator_id as i64)
+    .bind(record.lifecycle_status.as_db_code())
+    .bind(operator_id as i64)
+    .bind(organization_id as i64)
         .fetch_optional(pool)
         .await
         .map_err(map_sqlx)?;
@@ -1523,6 +1558,7 @@ pub async fn update_category(
 pub async fn delete_category(
     pool: &PgPool,
     tenant_id: u64,
+    organization_id: u64,
     operator_id: u64,
     category_code: &str,
 ) -> PluginsResult<PluginCategoryRecord> {
@@ -1534,14 +1570,16 @@ pub async fn delete_category(
             version = version + 1,
             updated_by = $3,
             updated_at = CURRENT_TIMESTAMP
-        WHERE tenant_id = $1 AND category_code = $2 AND deleted_at IS NULL
+        WHERE tenant_id = $1 AND category_code = $2
+          AND organization_id = $4 AND deleted_at IS NULL
         RETURNING {CATEGORY_SELECT}
         "#
     );
     let row = sqlx::query(sqlx::AssertSqlSafe(query.as_str()))
         .bind(tenant_id as i64)
-        .bind(category_code)
-        .bind(operator_id as i64)
+    .bind(category_code)
+    .bind(operator_id as i64)
+    .bind(organization_id as i64)
         .fetch_optional(pool)
         .await
         .map_err(map_sqlx)?;
@@ -1558,17 +1596,22 @@ pub async fn delete_category(
 pub async fn count_plugins_in_category(
     pool: &PgPool,
     tenant_id: u64,
+    organization_id: u64,
     category_code: &str,
 ) -> PluginsResult<i64> {
     let row = sqlx::query(
         r#"
         SELECT COUNT(*) AS plugin_count
         FROM ai_plugin
-        WHERE tenant_id = $1 AND category_code = $2 AND deleted_at IS NULL AND lifecycle_status <> 4
+        WHERE tenant_id = $1 AND category_code = $2
+          AND ($3 = 0::bigint OR organization_id = $3)
+          AND deleted_at IS NULL AND lifecycle_status <> 4
         "#,
     )
     .bind(tenant_id as i64)
     .bind(category_code)
+    .bind(organization_id as i64)
+    .bind(organization_id as i64)
     .fetch_one(pool)
     .await
     .map_err(map_sqlx)?;
@@ -1584,6 +1627,7 @@ pub async fn count_plugins_in_category(
 pub async fn apply_category_order(
     pool: &PgPool,
     tenant_id: u64,
+    organization_id: u64,
     operator_id: u64,
     orders: &[(i64, i32)],
 ) -> PluginsResult<()> {
@@ -1605,6 +1649,7 @@ pub async fn apply_category_order(
             updated_at = CURRENT_TIMESTAMP
         FROM ordered
         WHERE category.tenant_id = $1
+          AND category.organization_id = $5
           AND category.id = ordered.category_id
           AND category.deleted_at IS NULL
         "#,
@@ -1613,6 +1658,7 @@ pub async fn apply_category_order(
     .bind(ids)
     .bind(sort_orders)
     .bind(operator_id as i64)
+    .bind(organization_id as i64)
     .execute(pool)
     .await
     .map_err(map_sqlx)?;
@@ -1651,6 +1697,7 @@ pub async fn list_plugins(pool: &PgPool, tenant_id: u64) -> PluginsResult<Vec<Pl
 pub async fn list_plugins_page(
     pool: &PgPool,
     tenant_id: u64,
+    organization_id: u64,
     filter: &CatalogViewFilter,
     keyword: Option<&str>,
     lifecycle_status: Option<PluginLifecycleStatus>,
@@ -1666,6 +1713,7 @@ pub async fn list_plugins_page(
         .bind(limit)
         .bind(offset)
         .bind(lifecycle_code)
+        .bind(organization_id as i64)
         .fetch_all(pool)
         .await
         .map_err(map_sqlx)?;
@@ -1679,6 +1727,7 @@ pub async fn list_plugins_page(
             .bind(1_i64)
             .bind(0_i64)
             .bind(lifecycle_code)
+            .bind(organization_id as i64)
             .fetch_optional(pool)
             .await
             .map_err(map_sqlx)?
@@ -1809,19 +1858,22 @@ pub async fn list_catalog_plugins_page(
 pub async fn get_plugin(
     pool: &PgPool,
     tenant_id: u64,
+    organization_id: u64,
     plugin_key: &str,
 ) -> PluginsResult<PluginRecord> {
     let query = format!(
         r#"
         SELECT {PLUGIN_SELECT}
         FROM ai_plugin
-        WHERE tenant_id = $1 AND plugin_key = $2 AND deleted_at IS NULL
+        WHERE tenant_id = $1 AND plugin_key = $2 AND organization_id = $3
+          AND deleted_at IS NULL
         LIMIT 1
         "#
     );
     let row = sqlx::query(sqlx::AssertSqlSafe(query.as_str()))
-        .bind(tenant_id as i64)
-        .bind(plugin_key)
+    .bind(tenant_id as i64)
+    .bind(plugin_key)
+    .bind(organization_id as i64)
         .fetch_optional(pool)
         .await
         .map_err(map_sqlx)?;
@@ -1878,12 +1930,14 @@ pub async fn get_catalog_plugin(
 pub async fn get_visibility_policy(
     pool: &PgPool,
     tenant_id: u64,
+    organization_id: u64,
 ) -> PluginsResult<VisibilityPolicyRecord> {
     let row = sqlx::query(
         "SELECT role_restriction_enabled, version, updated_at, updated_by
-         FROM plugin_visibility_policy WHERE tenant_id = $1",
+         FROM plugin_visibility_policy WHERE tenant_id = $1 AND organization_id = $2",
     )
     .bind(tenant_id as i64)
+    .bind(organization_id as i64)
     .fetch_optional(pool)
     .await
     .map_err(map_sqlx)?;
@@ -1907,16 +1961,20 @@ pub async fn get_visibility_policy(
 pub async fn update_visibility_policy(
     pool: &PgPool,
     tenant_id: u64,
+    organization_id: u64,
     role_restriction_enabled: bool,
     expected_version: u64,
     updated_by: u64,
 ) -> PluginsResult<VisibilityPolicyRecord> {
     let mut tx = pool.begin().await.map_err(map_sqlx)?;
     let tenant = tenant_id as i64;
+    let organization = organization_id as i64;
     let existing = sqlx::query_scalar::<_, i64>(
-        "SELECT version FROM plugin_visibility_policy WHERE tenant_id = $1 FOR UPDATE",
+        "SELECT version FROM plugin_visibility_policy
+         WHERE tenant_id = $1 AND organization_id = $2 FOR UPDATE",
     )
     .bind(tenant)
+    .bind(organization)
     .fetch_optional(&mut *tx)
     .await
     .map_err(map_sqlx)?;
@@ -1930,10 +1988,11 @@ pub async fn update_visibility_policy(
         None => {
             sqlx::query(
                 "INSERT INTO plugin_visibility_policy
-                     (tenant_id, role_restriction_enabled, version, updated_at, updated_by)
-                 VALUES ($1, $2, 1, CURRENT_TIMESTAMP, $3)",
+                     (tenant_id, organization_id, role_restriction_enabled, version, updated_at, updated_by)
+                 VALUES ($1, $2, $3, 1, CURRENT_TIMESTAMP, $4)",
             )
             .bind(tenant)
+            .bind(organization)
             .bind(role_restriction_enabled)
             .bind(updated_by as i64)
             .execute(&mut *tx)
@@ -1948,13 +2007,14 @@ pub async fn update_visibility_policy(
         Some(_) => {
             sqlx::query(
                 "UPDATE plugin_visibility_policy
-                 SET role_restriction_enabled = $2,
+                 SET role_restriction_enabled = $3,
                      version = version + 1,
                      updated_at = CURRENT_TIMESTAMP,
-                     updated_by = $3
-                 WHERE tenant_id = $1",
+                     updated_by = $4
+                 WHERE tenant_id = $1 AND organization_id = $2",
             )
             .bind(tenant)
+            .bind(organization)
             .bind(role_restriction_enabled)
             .bind(updated_by as i64)
             .execute(&mut *tx)
@@ -1965,9 +2025,10 @@ pub async fn update_visibility_policy(
 
     let row = sqlx::query(
         "SELECT role_restriction_enabled, version, updated_at, updated_by
-         FROM plugin_visibility_policy WHERE tenant_id = $1",
+         FROM plugin_visibility_policy WHERE tenant_id = $1 AND organization_id = $2",
     )
     .bind(tenant)
+    .bind(organization)
     .fetch_one(&mut *tx)
     .await
     .map_err(map_sqlx)?;
@@ -2095,12 +2156,13 @@ pub async fn create_plugin(
     )
     .await?;
     refresh_catalog_state(pool, tenant_id).await;
-    get_plugin(pool, tenant_id, &created.plugin_key).await
+    get_plugin(pool, tenant_id, created.organization_id, &created.plugin_key).await
 }
 
 pub async fn update_plugin(
     pool: &PgPool,
     tenant_id: u64,
+    organization_id: u64,
     operator_id: u64,
     plugin_key: &str,
     record: PluginRecord,
@@ -2173,7 +2235,8 @@ pub async fn update_plugin(
             replaced_by_catalog_url = $47,
             catalog_revision = $48,
             updated_at = CURRENT_TIMESTAMP
-        WHERE tenant_id = $1 AND plugin_key = $2 AND deleted_at IS NULL
+        WHERE tenant_id = $1 AND plugin_key = $2 AND organization_id = $49
+          AND deleted_at IS NULL
         RETURNING {PLUGIN_SELECT}
         "#
     );
@@ -2235,6 +2298,7 @@ pub async fn update_plugin(
         .bind(record.is_deprecated)
         .bind(&record.replaced_by_catalog_url)
         .bind(&record.catalog_revision)
+        .bind(organization_id as i64)
         .fetch_optional(pool)
         .await
         .map_err(map_sqlx)?;
@@ -2249,7 +2313,7 @@ pub async fn update_plugin(
     )
     .await?;
     refresh_catalog_state(pool, tenant_id).await;
-    get_plugin(pool, tenant_id, plugin_key).await
+    get_plugin(pool, tenant_id, organization_id, plugin_key).await
 }
 
 /// Tenant-wide bulk plugin status flip in one statement, then one catalog
@@ -2258,6 +2322,7 @@ pub async fn update_plugin(
 pub async fn set_plugins_status(
     pool: &PgPool,
     tenant_id: u64,
+    organization_id: u64,
     operator_id: u64,
     source_status: PluginLifecycleStatus,
     target_status: PluginLifecycleStatus,
@@ -2273,6 +2338,7 @@ pub async fn set_plugins_status(
         .bind(target_status.as_db_code())
         .bind(narrowed)
         .bind(operator_id as i64)
+        .bind(organization_id as i64)
         .execute(pool)
         .await
         .map_err(map_sqlx)?;
@@ -2286,6 +2352,7 @@ pub async fn set_plugins_status(
 pub async fn set_categories_status(
     pool: &PgPool,
     tenant_id: u64,
+    organization_id: u64,
     operator_id: u64,
     source_status: PluginLifecycleStatus,
     target_status: PluginLifecycleStatus,
@@ -2295,6 +2362,7 @@ pub async fn set_categories_status(
         .bind(source_status.as_db_code())
         .bind(target_status.as_db_code())
         .bind(operator_id as i64)
+        .bind(organization_id as i64)
         .execute(pool)
         .await
         .map_err(map_sqlx)?;
@@ -2348,19 +2416,22 @@ async fn replace_visibility_grants(
 pub async fn delete_plugin(
     pool: &PgPool,
     tenant_id: u64,
+    organization_id: u64,
     plugin_key: &str,
 ) -> PluginsResult<PluginRecord> {
     let query = format!(
         r#"
         UPDATE ai_plugin
         SET lifecycle_status = 4, deleted_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
-        WHERE tenant_id = $1 AND plugin_key = $2 AND deleted_at IS NULL
+        WHERE tenant_id = $1 AND plugin_key = $2 AND organization_id = $3
+          AND deleted_at IS NULL
         RETURNING {PLUGIN_SELECT}
         "#
     );
     let row = sqlx::query(sqlx::AssertSqlSafe(query.as_str()))
-        .bind(tenant_id as i64)
-        .bind(plugin_key)
+    .bind(tenant_id as i64)
+    .bind(plugin_key)
+    .bind(organization_id as i64)
         .fetch_optional(pool)
         .await
         .map_err(map_sqlx)?;

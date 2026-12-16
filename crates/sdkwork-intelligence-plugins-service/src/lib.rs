@@ -108,7 +108,11 @@ pub enum PluginCatalogSort {
 /// identities are explicit parameters: the wire records stay projection-only.
 #[async_trait]
 pub trait PluginsRepository: Send + Sync {
-    async fn list_categories(&self, tenant_id: u64) -> PluginsResult<Vec<PluginCategoryRecord>>;
+    async fn list_categories(
+        &self,
+        tenant_id: u64,
+        organization_id: u64,
+    ) -> PluginsResult<Vec<PluginCategoryRecord>>;
 
     /// Paged admin categories: `filter`, `keyword` and the optional lifecycle
     /// narrowing narrow in the store and the returned total is the filtered
@@ -116,6 +120,7 @@ pub trait PluginsRepository: Send + Sync {
     async fn list_categories_page(
         &self,
         tenant_id: u64,
+        organization_id: u64,
         filter: &CatalogViewFilter,
         keyword: Option<&str>,
         lifecycle_status: Option<PluginLifecycleStatus>,
@@ -130,6 +135,7 @@ pub trait PluginsRepository: Send + Sync {
     async fn list_catalog_categories(
         &self,
         tenant_id: u64,
+        organization_id: u64,
     ) -> PluginsResult<Vec<PluginCategoryRecord>>;
 
     /// Paged catalog-visible categories; the total is the filtered, visible
@@ -137,6 +143,7 @@ pub trait PluginsRepository: Send + Sync {
     async fn list_catalog_categories_page(
         &self,
         tenant_id: u64,
+        organization_id: u64,
         filter: &CatalogViewFilter,
         keyword: Option<&str>,
         limit: i64,
@@ -146,6 +153,7 @@ pub trait PluginsRepository: Send + Sync {
     async fn get_category(
         &self,
         tenant_id: u64,
+        organization_id: u64,
         category_code: &str,
     ) -> PluginsResult<PluginCategoryRecord>;
 
@@ -154,6 +162,7 @@ pub trait PluginsRepository: Send + Sync {
     async fn create_category(
         &self,
         tenant_id: u64,
+        organization_id: u64,
         operator_id: u64,
         record: PluginCategoryRecord,
     ) -> PluginsResult<Option<PluginCategoryRecord>>;
@@ -162,6 +171,7 @@ pub trait PluginsRepository: Send + Sync {
     async fn update_category(
         &self,
         tenant_id: u64,
+        organization_id: u64,
         operator_id: u64,
         category_code: &str,
         record: PluginCategoryRecord,
@@ -173,6 +183,7 @@ pub trait PluginsRepository: Send + Sync {
     async fn set_categories_status(
         &self,
         tenant_id: u64,
+        organization_id: u64,
         operator_id: u64,
         source_status: PluginLifecycleStatus,
         target_status: PluginLifecycleStatus,
@@ -182,6 +193,7 @@ pub trait PluginsRepository: Send + Sync {
     async fn delete_category(
         &self,
         tenant_id: u64,
+        organization_id: u64,
         operator_id: u64,
         category_code: &str,
     ) -> PluginsResult<PluginCategoryRecord>;
@@ -192,6 +204,7 @@ pub trait PluginsRepository: Send + Sync {
     async fn count_plugins_in_category(
         &self,
         tenant_id: u64,
+        organization_id: u64,
         category_code: &str,
     ) -> PluginsResult<i64>;
 
@@ -200,6 +213,7 @@ pub trait PluginsRepository: Send + Sync {
     async fn apply_category_order(
         &self,
         tenant_id: u64,
+        organization_id: u64,
         operator_id: u64,
         orders: &[(i64, i32)],
     ) -> PluginsResult<()>;
@@ -212,6 +226,7 @@ pub trait PluginsRepository: Send + Sync {
     async fn list_plugins_page(
         &self,
         tenant_id: u64,
+        organization_id: u64,
         filter: &CatalogViewFilter,
         keyword: Option<&str>,
         lifecycle_status: Option<PluginLifecycleStatus>,
@@ -262,17 +277,26 @@ pub trait PluginsRepository: Send + Sync {
         visibility: &VisibilityFilter,
     ) -> PluginsResult<Option<PluginRecord>>;
 
-    async fn get_visibility_policy(&self, tenant_id: u64)
-        -> PluginsResult<VisibilityPolicyRecord>;
+    async fn get_visibility_policy(
+        &self,
+        tenant_id: u64,
+        organization_id: u64,
+    ) -> PluginsResult<VisibilityPolicyRecord>;
     async fn update_visibility_policy(
         &self,
         tenant_id: u64,
+        organization_id: u64,
         role_restriction_enabled: bool,
         expected_version: u64,
         updated_by: u64,
     ) -> PluginsResult<VisibilityPolicyRecord>;
 
-    async fn get_plugin(&self, tenant_id: u64, plugin_key: &str) -> PluginsResult<PluginRecord>;
+    async fn get_plugin(
+        &self,
+        tenant_id: u64,
+        organization_id: u64,
+        plugin_key: &str,
+    ) -> PluginsResult<PluginRecord>;
 
     async fn create_plugin(
         &self,
@@ -284,12 +308,18 @@ pub trait PluginsRepository: Send + Sync {
     async fn update_plugin(
         &self,
         tenant_id: u64,
+        organization_id: u64,
         operator_id: u64,
         plugin_key: &str,
         record: PluginRecord,
     ) -> PluginsResult<PluginRecord>;
 
-    async fn delete_plugin(&self, tenant_id: u64, plugin_key: &str) -> PluginsResult<PluginRecord>;
+    async fn delete_plugin(
+        &self,
+        tenant_id: u64,
+        organization_id: u64,
+        plugin_key: &str,
+    ) -> PluginsResult<PluginRecord>;
 
     /// Tenant-wide bulk plugin status flip in one statement: every live
     /// plugin of the tenant at `source_status` moves to `target_status`,
@@ -298,6 +328,7 @@ pub trait PluginsRepository: Send + Sync {
     async fn set_plugins_status(
         &self,
         tenant_id: u64,
+        organization_id: u64,
         operator_id: u64,
         source_status: PluginLifecycleStatus,
         target_status: PluginLifecycleStatus,
@@ -321,6 +352,7 @@ pub trait PluginsRepository: Send + Sync {
     async fn upsert_featured_shelf(
         &self,
         tenant_id: u64,
+        organization_id: u64,
         operator_id: u64,
         command: &UpsertFeaturedShelfCommand,
     ) -> PluginsResult<FeaturedShelfRecord>;
@@ -329,6 +361,7 @@ pub trait PluginsRepository: Send + Sync {
     async fn delete_featured_shelf(
         &self,
         tenant_id: u64,
+        organization_id: u64,
         scope: &str,
         shelf_code: &str,
     ) -> PluginsResult<()>;
@@ -341,6 +374,7 @@ pub trait PluginsRepository: Send + Sync {
     async fn list_featured_shelves(
         &self,
         tenant_id: u64,
+        organization_id: u64,
         scope: &str,
     ) -> PluginsResult<Vec<FeaturedShelfRecord>>;
 
@@ -350,6 +384,7 @@ pub trait PluginsRepository: Send + Sync {
     async fn list_featured_shelves_with_access(
         &self,
         tenant_id: u64,
+        organization_id: u64,
         scope: &str,
     ) -> PluginsResult<Vec<FeaturedShelfAccessRecord>>;
 
@@ -382,12 +417,13 @@ impl<R: PluginsRepository> PluginsService<R> {
     pub async fn upsert_featured_shelf(
         &self,
         tenant_id: u64,
+        organization_id: u64,
         operator_id: u64,
         command: &UpsertFeaturedShelfCommand,
     ) -> PluginsResult<FeaturedShelfRecord> {
         validation::validate_featured_shelf_command(command)?;
         self.repository
-            .upsert_featured_shelf(tenant_id, operator_id, command)
+            .upsert_featured_shelf(tenant_id, organization_id, operator_id, command)
             .await
     }
 
@@ -395,6 +431,7 @@ impl<R: PluginsRepository> PluginsService<R> {
     pub async fn delete_featured_shelf(
         &self,
         tenant_id: u64,
+        organization_id: u64,
         scope: &str,
         shelf_code: &str,
     ) -> PluginsResult<()> {
@@ -404,7 +441,7 @@ impl<R: PluginsRepository> PluginsService<R> {
             )));
         }
         self.repository
-            .delete_featured_shelf(tenant_id, scope, shelf_code)
+            .delete_featured_shelf(tenant_id, organization_id, scope, shelf_code)
             .await
     }
 
@@ -415,6 +452,7 @@ impl<R: PluginsRepository> PluginsService<R> {
     pub async fn list_featured_shelves(
         &self,
         tenant_id: u64,
+        organization_id: u64,
         scope: &str,
     ) -> PluginsResult<Vec<FeaturedShelfRecord>> {
         const SCOPES: [&str; 4] = ["plugin", "skill", "mcp", "expert"];
@@ -423,7 +461,9 @@ impl<R: PluginsRepository> PluginsService<R> {
                 "unsupported featured scope: {scope}"
             )));
         }
-        self.repository.list_featured_shelves(tenant_id, scope).await
+        self.repository
+            .list_featured_shelves(tenant_id, organization_id, scope)
+            .await
     }
 
     /// Curated shelves together with the governance columns the consuming
@@ -431,6 +471,7 @@ impl<R: PluginsRepository> PluginsService<R> {
     pub async fn list_featured_shelves_with_access(
         &self,
         tenant_id: u64,
+        organization_id: u64,
         scope: &str,
     ) -> PluginsResult<Vec<FeaturedShelfAccessRecord>> {
         const SCOPES: [&str; 4] = ["plugin", "skill", "mcp", "expert"];
@@ -440,29 +481,36 @@ impl<R: PluginsRepository> PluginsService<R> {
             )));
         }
         self.repository
-            .list_featured_shelves_with_access(tenant_id, scope)
+            .list_featured_shelves_with_access(tenant_id, organization_id, scope)
             .await
     }
 
     pub async fn list_categories(
         &self,
         tenant_id: u64,
+        organization_id: u64,
     ) -> PluginsResult<Vec<PluginCategoryRecord>> {
-        self.repository.list_categories(tenant_id).await
+        self.repository
+            .list_categories(tenant_id, organization_id)
+            .await
     }
 
     /// Catalog-visible categories for the marketplace surface.
     pub async fn list_catalog_categories(
         &self,
         tenant_id: u64,
+        organization_id: u64,
     ) -> PluginsResult<Vec<PluginCategoryRecord>> {
-        self.repository.list_catalog_categories(tenant_id).await
+        self.repository
+            .list_catalog_categories(tenant_id, organization_id)
+            .await
     }
 
     /// One admin category page with store-side filtering and the filtered total.
     pub async fn list_categories_page(
         &self,
         tenant_id: u64,
+        organization_id: u64,
         filter: &CatalogViewFilter,
         keyword: Option<&str>,
         lifecycle_status: Option<PluginLifecycleStatus>,
@@ -472,6 +520,7 @@ impl<R: PluginsRepository> PluginsService<R> {
         self.repository
             .list_categories_page(
                 tenant_id,
+                organization_id,
                 filter,
                 keyword,
                 lifecycle_status,
@@ -485,23 +534,34 @@ impl<R: PluginsRepository> PluginsService<R> {
     pub async fn list_catalog_categories_page(
         &self,
         tenant_id: u64,
+        organization_id: u64,
         filter: &CatalogViewFilter,
         keyword: Option<&str>,
         limit: i64,
         offset: i64,
     ) -> PluginsResult<(Vec<PluginCategoryRecord>, i64)> {
         self.repository
-            .list_catalog_categories_page(tenant_id, filter, keyword, limit, offset)
+            .list_catalog_categories_page(
+                tenant_id,
+                organization_id,
+                filter,
+                keyword,
+                limit,
+                offset,
+            )
             .await
     }
 
     pub async fn get_category(
         &self,
         tenant_id: u64,
+        organization_id: u64,
         category_code: &str,
     ) -> PluginsResult<PluginCategoryRecord> {
         validation::validate_category_code(category_code)?;
-        self.repository.get_category(tenant_id, category_code).await
+        self.repository
+            .get_category(tenant_id, organization_id, category_code)
+            .await
     }
 
     /// Creates one category.
@@ -514,13 +574,15 @@ impl<R: PluginsRepository> PluginsService<R> {
     pub async fn create_category(
         &self,
         tenant_id: u64,
+        organization_id: u64,
         operator_id: u64,
         command: CreatePluginCategoryCommand,
     ) -> PluginsResult<PluginCategoryRecord> {
-        let mut record = validation::category_record_from_create(tenant_id, operator_id, &command)?;
+        let mut record =
+            validation::category_record_from_create(tenant_id, organization_id, operator_id, &command)?;
         if self
             .repository
-            .get_category(tenant_id, &record.category_code)
+            .get_category(tenant_id, organization_id, &record.category_code)
             .await
             .is_ok()
         {
@@ -529,7 +591,7 @@ impl<R: PluginsRepository> PluginsService<R> {
                 record.category_code
             )));
         }
-        let categories = self.repository.list_categories(tenant_id).await?;
+        let categories = self.repository.list_categories(tenant_id, organization_id).await?;
         validation::validate_category_placement(
             &categories,
             record.category_code.as_str(),
@@ -540,7 +602,7 @@ impl<R: PluginsRepository> PluginsService<R> {
             record.sort_order = next_sibling_sort_order(&categories, record.parent_id);
         }
         self.repository
-            .create_category(tenant_id, operator_id, record)
+            .create_category(tenant_id, organization_id, operator_id, record)
             .await?
             .ok_or_else(|| {
                 PluginsServiceError::InvalidArgument(format!(
@@ -554,6 +616,7 @@ impl<R: PluginsRepository> PluginsService<R> {
     pub async fn update_category(
         &self,
         tenant_id: u64,
+        organization_id: u64,
         operator_id: u64,
         category_code: &str,
         command: UpdatePluginCategoryCommand,
@@ -561,9 +624,9 @@ impl<R: PluginsRepository> PluginsService<R> {
         validation::validate_category_code(category_code)?;
         let mut record = self
             .repository
-            .get_category(tenant_id, category_code)
+            .get_category(tenant_id, organization_id, category_code)
             .await?;
-        let categories = self.repository.list_categories(tenant_id).await?;
+        let categories = self.repository.list_categories(tenant_id, organization_id).await?;
         validation::apply_category_update(&mut record, &command)?;
         validation::validate_category_placement(
             &categories,
@@ -572,7 +635,7 @@ impl<R: PluginsRepository> PluginsService<R> {
             record.parent_id,
         )?;
         self.repository
-            .update_category(tenant_id, operator_id, category_code, record)
+            .update_category(tenant_id, organization_id, operator_id, category_code, record)
             .await
     }
 
@@ -584,34 +647,31 @@ impl<R: PluginsRepository> PluginsService<R> {
     pub async fn delete_category(
         &self,
         tenant_id: u64,
+        organization_id: u64,
         operator_id: u64,
         category_code: &str,
     ) -> PluginsResult<PluginCategoryRecord> {
         validation::validate_category_code(category_code)?;
         let category = self
             .repository
-            .get_category(tenant_id, category_code)
+            .get_category(tenant_id, organization_id, category_code)
             .await?;
-        let categories = self.repository.list_categories(tenant_id).await?;
+        let categories = self.repository.list_categories(tenant_id, organization_id).await?;
         let descendant_ids = validation::descendant_category_ids(&categories, category.id);
         let descendant_codes = categories
             .iter()
             .filter(|candidate| descendant_ids.contains(&candidate.id))
             .map(|candidate| candidate.category_code.as_str())
             .collect::<std::collections::HashSet<_>>();
-        let referenced = self
-            .repository
-            .list_plugins(tenant_id)
-            .await?
-            .iter()
-            .filter(|plugin| {
-                plugin.category_code.as_deref() == Some(category_code)
-                    || plugin
-                        .category_code
-                        .as_deref()
-                        .is_some_and(|code| descendant_codes.contains(code))
-            })
-            .count();
+        let mut referenced = 0_i64;
+        for code in std::iter::once(category_code.to_string()).chain(
+            descendant_codes.iter().map(|code| (*code).to_string()),
+        ) {
+            referenced += self
+                .repository
+                .count_plugins_in_category(tenant_id, organization_id, code.as_str())
+                .await?;
+        }
         if referenced > 0 || !descendant_ids.is_empty() {
             return Err(PluginsServiceError::InvalidArgument(format!(
                 "category {category_code} is still referenced by {referenced} plugin(s) and {} descendant categor(ies)",
@@ -619,7 +679,7 @@ impl<R: PluginsRepository> PluginsService<R> {
             )));
         }
         self.repository
-            .delete_category(tenant_id, operator_id, category_code)
+            .delete_category(tenant_id, organization_id, operator_id, category_code)
             .await
     }
 
@@ -628,6 +688,7 @@ impl<R: PluginsRepository> PluginsService<R> {
     pub async fn set_categories_status(
         &self,
         tenant_id: u64,
+        organization_id: u64,
         operator_id: u64,
         target_status: PluginLifecycleStatus,
     ) -> PluginsResult<u64> {
@@ -637,7 +698,13 @@ impl<R: PluginsRepository> PluginsService<R> {
             )
         })?;
         self.repository
-            .set_categories_status(tenant_id, operator_id, source_status, target_status)
+            .set_categories_status(
+                tenant_id,
+                organization_id,
+                operator_id,
+                source_status,
+                target_status,
+            )
             .await
     }
 
@@ -648,20 +715,27 @@ impl<R: PluginsRepository> PluginsService<R> {
     pub async fn move_category(
         &self,
         tenant_id: u64,
+        organization_id: u64,
         operator_id: u64,
         category_code: &str,
         command: MovePluginCategoryCommand,
     ) -> PluginsResult<()> {
         validation::validate_category_code(category_code)?;
-        let categories = self.repository.list_categories(tenant_id).await?;
+        let categories = self.repository.list_categories(tenant_id, organization_id).await?;
         let category = categories
             .iter()
-            .find(|record| record.category_code == category_code)
+            .find(|record| {
+                record.category_code == category_code
+                    && record.organization_id == organization_id
+            })
             .cloned()
             .ok_or_else(|| PluginsServiceError::NotFound(category_code.to_string()))?;
         let mut siblings = categories
             .iter()
-            .filter(|candidate| candidate.parent_id == category.parent_id)
+            .filter(|candidate| {
+                candidate.parent_id == category.parent_id
+                    && candidate.organization_id == organization_id
+            })
             .cloned()
             .collect::<Vec<_>>();
         siblings.sort_by(|left, right| {
@@ -702,7 +776,7 @@ impl<R: PluginsRepository> PluginsService<R> {
             })
             .collect::<Vec<_>>();
         self.repository
-            .apply_category_order(tenant_id, operator_id, &orders)
+            .apply_category_order(tenant_id, organization_id, operator_id, &orders)
             .await
     }
 
@@ -714,6 +788,7 @@ impl<R: PluginsRepository> PluginsService<R> {
     pub async fn list_plugins_page(
         &self,
         tenant_id: u64,
+        organization_id: u64,
         filter: &CatalogViewFilter,
         keyword: Option<&str>,
         lifecycle_status: Option<PluginLifecycleStatus>,
@@ -723,6 +798,7 @@ impl<R: PluginsRepository> PluginsService<R> {
         self.repository
             .list_plugins_page(
                 tenant_id,
+                organization_id,
                 filter,
                 keyword,
                 lifecycle_status,
@@ -813,13 +889,17 @@ impl<R: PluginsRepository> PluginsService<R> {
     pub async fn get_visibility_policy(
         &self,
         tenant_id: u64,
+        organization_id: u64,
     ) -> PluginsResult<VisibilityPolicyRecord> {
-        self.repository.get_visibility_policy(tenant_id).await
+        self.repository
+            .get_visibility_policy(tenant_id, organization_id)
+            .await
     }
 
     pub async fn update_visibility_policy(
         &self,
         tenant_id: u64,
+        organization_id: u64,
         role_restriction_enabled: bool,
         expected_version: u64,
         updated_by: u64,
@@ -827,6 +907,7 @@ impl<R: PluginsRepository> PluginsService<R> {
         self.repository
             .update_visibility_policy(
                 tenant_id,
+                organization_id,
                 role_restriction_enabled,
                 expected_version,
                 updated_by,
@@ -837,10 +918,13 @@ impl<R: PluginsRepository> PluginsService<R> {
     pub async fn get_plugin(
         &self,
         tenant_id: u64,
+        organization_id: u64,
         plugin_key: &str,
     ) -> PluginsResult<PluginRecord> {
         validation::validate_plugin_key(plugin_key)?;
-        self.repository.get_plugin(tenant_id, plugin_key).await
+        self.repository
+            .get_plugin(tenant_id, organization_id, plugin_key)
+            .await
     }
 
     pub async fn create_plugin(
@@ -858,7 +942,7 @@ impl<R: PluginsRepository> PluginsService<R> {
         )?;
         if self
             .repository
-            .get_plugin(tenant_id, &record.plugin_key)
+            .get_plugin(tenant_id, organization_id, &record.plugin_key)
             .await
             .is_ok()
         {
@@ -875,26 +959,33 @@ impl<R: PluginsRepository> PluginsService<R> {
     pub async fn update_plugin(
         &self,
         tenant_id: u64,
+        organization_id: u64,
         operator_id: u64,
         plugin_key: &str,
         command: UpdatePluginCommand,
     ) -> PluginsResult<PluginRecord> {
         validation::validate_plugin_key(plugin_key)?;
         validation::validate_update_command(&command)?;
-        let mut record = self.repository.get_plugin(tenant_id, plugin_key).await?;
+        let mut record = self
+            .repository
+            .get_plugin(tenant_id, organization_id, plugin_key)
+            .await?;
         validation::apply_update(&mut record, &command);
         self.repository
-            .update_plugin(tenant_id, operator_id, plugin_key, record)
+            .update_plugin(tenant_id, organization_id, operator_id, plugin_key, record)
             .await
     }
 
     pub async fn delete_plugin(
         &self,
         tenant_id: u64,
+        organization_id: u64,
         plugin_key: &str,
     ) -> PluginsResult<PluginRecord> {
         validation::validate_plugin_key(plugin_key)?;
-        self.repository.delete_plugin(tenant_id, plugin_key).await
+        self.repository
+            .delete_plugin(tenant_id, organization_id, plugin_key)
+            .await
     }
 
     /// Tenant-wide bulk enable/disable: every live managed plugin at the
@@ -904,6 +995,7 @@ impl<R: PluginsRepository> PluginsService<R> {
     pub async fn set_plugins_status(
         &self,
         tenant_id: u64,
+        organization_id: u64,
         operator_id: u64,
         target_status: PluginLifecycleStatus,
         category_code: Option<&str>,
@@ -916,6 +1008,7 @@ impl<R: PluginsRepository> PluginsService<R> {
         self.repository
             .set_plugins_status(
                 tenant_id,
+                organization_id,
                 operator_id,
                 source_status,
                 target_status,

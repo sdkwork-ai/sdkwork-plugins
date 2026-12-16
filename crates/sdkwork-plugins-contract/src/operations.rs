@@ -10,6 +10,9 @@ pub const OP_ADMIN_DELETE_CATEGORY: &str = "pluginsAdmin.deleteCategory";
 pub const OP_ADMIN_MOVE_CATEGORY: &str = "pluginsAdmin.moveCategory";
 pub const OP_ADMIN_LIST_PLUGINS: &str = "pluginsAdmin.listPlugins";
 pub const OP_ADMIN_CREATE_PLUGIN: &str = "pluginsAdmin.createPlugin";
+/// Store-only ZIP archive upload for the Backend API admin form; the returned
+/// descriptor is attached to a plugin created separately.
+pub const OP_ADMIN_UPLOAD_ARCHIVE: &str = "pluginsAdmin.uploadArchive";
 pub const OP_ADMIN_UPDATE_PLUGIN: &str = "pluginsAdmin.updatePlugin";
 pub const OP_ADMIN_DELETE_PLUGIN: &str = "pluginsAdmin.deletePlugin";
 pub const OP_ADMIN_SET_PLUGINS_STATUS: &str = "pluginsAdmin.setPluginsStatus";

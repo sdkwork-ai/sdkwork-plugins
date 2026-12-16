@@ -16,6 +16,7 @@ export type { PluginMarketplaceCommit } from './plugin-marketplace-commit';
 export type { PluginArtifactDriveFileSource } from './plugin-artifact-drive-file-source';
 export type { PluginArtifactDriveDirectorySource } from './plugin-artifact-drive-directory-source';
 export type { PluginArtifactGitSource } from './plugin-artifact-git-source';
+export type { PluginArtifactUploadSource } from './plugin-artifact-upload-source';
 export type { PluginArtifactSource } from './plugin-artifact-source';
 export type { FeaturedShelfItemRecord } from './featured-shelf-item-record';
 export type { FeaturedShelfRecord } from './featured-shelf-record';

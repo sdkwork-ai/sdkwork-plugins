@@ -135,18 +135,20 @@ async fn assemble_api_router_from_runtime(runtime: PluginsRuntime) -> Result<Api
     let tenant_id = runtime.default_tenant_id;
     let pool = runtime.pool.clone();
 
-    let app_router = sdkwork_routes_plugins_app_api::business_router(
-        sdkwork_routes_plugins_app_api::AppState {
+    let app_router =
+        sdkwork_routes_plugins_app_api::business_router(sdkwork_routes_plugins_app_api::AppState {
             service: service.clone(),
             default_tenant_id: tenant_id,
             readiness: None,
-        },
-    );
+        });
     let backend_router = sdkwork_routes_plugins_backend_api::business_router(
         sdkwork_routes_plugins_backend_api::BackendState {
             service,
             default_tenant_id: tenant_id,
             readiness: None,
+            archive_store: Arc::new(
+                sdkwork_routes_plugins_backend_api::archive::PluginArchiveStore::from_env(),
+            ),
         },
     );
     let router = Router::new().merge(app_router).merge(backend_router);
@@ -192,19 +194,20 @@ pub async fn assemble_app_api_contribution() -> Result<ApiAssemblyContribution, 
     let pool = runtime.pool.clone();
 
     let route_manifest = sdkwork_routes_plugins_app_api::app_route_manifest();
-    let router = sdkwork_routes_plugins_app_api::business_router(
-        sdkwork_routes_plugins_app_api::AppState {
+    let router =
+        sdkwork_routes_plugins_app_api::business_router(sdkwork_routes_plugins_app_api::AppState {
             service,
             default_tenant_id: tenant_id,
             readiness: None,
-        },
-    );
+        });
     ApiAssemblyContribution::from_manifest(
         "sdkwork-plugins",
         "SDKWork Plugins App API",
         router,
         route_manifest,
-        vec![Arc::new(sdkwork_routes_plugins_app_api::PluginsAppContextInjector)],
+        vec![Arc::new(
+            sdkwork_routes_plugins_app_api::PluginsAppContextInjector,
+        )],
         Arc::new(DbReadinessCheck::new(pool)),
     )
 }
@@ -222,6 +225,9 @@ pub async fn assemble_backend_api_contribution() -> Result<ApiAssemblyContributi
             service,
             default_tenant_id: tenant_id,
             readiness: None,
+            archive_store: Arc::new(
+                sdkwork_routes_plugins_backend_api::archive::PluginArchiveStore::from_env(),
+            ),
         },
     );
     ApiAssemblyContribution::from_manifest(

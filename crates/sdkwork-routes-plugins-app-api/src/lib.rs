@@ -262,7 +262,16 @@ where
         async {
             let tenant_id =
                 resolve_request_tenant_id(&ctx, context.as_ref(), state.default_tenant_id);
-            ok_json(handlers::list_categories(state.service.as_ref(), tenant_id, &query).await?)
+            let (organization_id, _) = resolve_request_scope(context.as_ref());
+            ok_json(
+                handlers::list_categories(
+                    state.service.as_ref(),
+                    tenant_id,
+                    organization_id,
+                    &query,
+                )
+                .await?,
+            )
         }
         .await,
     )

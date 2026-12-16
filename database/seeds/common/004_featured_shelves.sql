@@ -65,7 +65,7 @@ VALUES
         '{"surface":"marketplace"}'::jsonb,
         1
     )
-ON CONFLICT (tenant_id, scope, shelf_code) DO NOTHING;
+ON CONFLICT (tenant_id, organization_id, scope, shelf_code) DO NOTHING;
 
 INSERT INTO ai_featured_shelf_item (
     id,
@@ -124,7 +124,7 @@ VALUES
         '{"zh-CN":"架构、产品与设计三位一体的起步组合。","en-US":"Architecture, product and design in one squad."}'::jsonb,
         10, 'public', '[]'::jsonb, '{"surface":"marketplace"}'::jsonb, 1
     )
-ON CONFLICT (tenant_id, scope, shelf_code) DO NOTHING;
+ON CONFLICT (tenant_id, organization_id, scope, shelf_code) DO NOTHING;
 
 INSERT INTO ai_featured_shelf_item (
     id, uuid, tenant_id, featured_id, item_key, sort_order, install_with_collection,

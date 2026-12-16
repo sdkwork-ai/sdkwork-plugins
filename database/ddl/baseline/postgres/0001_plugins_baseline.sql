@@ -39,7 +39,7 @@ CREATE TABLE IF NOT EXISTS ai_plugin_category (
     updated_by BIGINT NOT NULL DEFAULT 0,
     deleted_at TIMESTAMPTZ,
     UNIQUE (uuid),
-    UNIQUE (tenant_id, category_code),
+    CONSTRAINT uk_ai_plugin_category_tenant_org_code UNIQUE (tenant_id, organization_id, category_code),
     CONSTRAINT ck_ai_plugin_category_name_locales_object CHECK (jsonb_typeof(name_locales_json) = 'object'),
     CONSTRAINT ck_ai_plugin_category_description_locales_object CHECK (jsonb_typeof(description_locales_json) = 'object'),
     CONSTRAINT ck_ai_plugin_category_tags CHECK (jsonb_typeof(tags_json) = 'array'),
@@ -114,7 +114,7 @@ CREATE TABLE IF NOT EXISTS ai_plugin (
     CONSTRAINT ck_ai_plugin_source
         CHECK (source_json IS NULL OR jsonb_typeof(source_json) = 'object'),
     CONSTRAINT ck_ai_plugin_source_kind
-        CHECK (source_json IS NULL OR source_json ->> 'kind' IN ('drive_file', 'drive_directory', 'git')),
+        CHECK (source_json IS NULL OR source_json ->> 'kind' IN ('drive_file', 'drive_directory', 'git', 'upload')),
     CONSTRAINT ck_ai_plugin_marketplace_metadata
         CHECK (marketplace_metadata_json IS NULL OR jsonb_typeof(marketplace_metadata_json) = 'object'),
     CONSTRAINT ck_ai_plugin_catalog_provider CHECK (catalog_provider <> ''),
@@ -304,7 +304,7 @@ CREATE TABLE IF NOT EXISTS ai_featured_shelf (
     updated_by BIGINT NOT NULL DEFAULT 0,
     deleted_at TIMESTAMPTZ,
     UNIQUE (uuid),
-    UNIQUE (tenant_id, scope, shelf_code),
+    CONSTRAINT uk_ai_featured_shelf_tenant_org_scope_code UNIQUE (tenant_id, organization_id, scope, shelf_code),
     CONSTRAINT ck_ai_featured_shelf_scope
         CHECK (scope IN ('plugin', 'skill', 'mcp', 'expert')),
     CONSTRAINT ck_ai_featured_shelf_kind
@@ -1023,7 +1023,7 @@ CREATE TABLE IF NOT EXISTS ai_featured_shelf (
     updated_by BIGINT NOT NULL DEFAULT 0,
     deleted_at TIMESTAMPTZ,
     UNIQUE (uuid),
-    UNIQUE (tenant_id, scope, shelf_code),
+    CONSTRAINT uk_ai_featured_shelf_tenant_org_scope_code UNIQUE (tenant_id, organization_id, scope, shelf_code),
     CONSTRAINT ck_ai_featured_shelf_scope
         CHECK (scope IN ('plugin', 'skill', 'mcp', 'expert')),
     CONSTRAINT ck_ai_featured_shelf_kind
@@ -1099,11 +1099,13 @@ COMMIT;
 BEGIN;
 
 CREATE TABLE IF NOT EXISTS plugin_visibility_policy (
-    tenant_id                BIGINT NOT NULL PRIMARY KEY,
+    tenant_id                BIGINT NOT NULL,
+    organization_id          BIGINT NOT NULL DEFAULT 0,
     role_restriction_enabled BOOLEAN NOT NULL DEFAULT FALSE,
     version                  BIGINT NOT NULL DEFAULT 1,
     updated_at               TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_by               BIGINT NOT NULL DEFAULT 0,
+    PRIMARY KEY (tenant_id, organization_id),
     CONSTRAINT ck_plugin_visibility_policy_version CHECK (version > 0)
 );
 
@@ -1205,3 +1207,48 @@ CREATE INDEX IF NOT EXISTS idx_ai_plugin_tenant_lifecycle_updated
 
 COMMIT;
 
+-- folded migration: migrations/postgres/0012_plugin_upload_artifact_source.up.sql
+-- sdkwork:migration
+-- id: 0012_plugin_upload_artifact_source
+-- engine: postgres
+-- module: sdkwork-plugins
+-- purpose: Open ai_plugin.source_json to the `upload` descriptor so a ZIP
+--   uploaded through the Plugins Backend API (`pluginsAdmin.uploadArchive`)
+--   becomes the plugin's stored package source, mirroring the Skills upload
+--   source. The integrity constraint pins the descriptor shape at the
+--   database boundary: storage key is "<sha256>.zip", checksum agrees, and
+--   the size sits inside the service's 10 MiB archive bound.
+-- reversible: true
+-- rollback: down-migration
+-- transactional: true
+-- lock: lightweight
+-- lock_timeout: 2s
+-- statement_timeout: 30s
+
+BEGIN;
+
+ALTER TABLE ai_plugin DROP CONSTRAINT IF EXISTS ck_ai_plugin_source_kind;
+ALTER TABLE ai_plugin ADD CONSTRAINT ck_ai_plugin_source_kind
+    CHECK (source_json IS NULL OR source_json ->> 'kind' IN ('drive_file', 'drive_directory', 'git', 'upload'));
+
+ALTER TABLE ai_plugin DROP CONSTRAINT IF EXISTS ck_ai_plugin_source_integrity;
+ALTER TABLE ai_plugin ADD CONSTRAINT ck_ai_plugin_source_integrity CHECK (
+    source_json IS NULL
+    OR CASE source_json ->> 'kind'
+        WHEN 'upload' THEN
+            source_json ->> 'storageKey' ~ '^[0-9a-f]{64}\.zip$'
+            AND source_json ->> 'storageKey' = (source_json ->> 'checksumSha256') || '.zip'
+            AND source_json ->> 'checksumSha256' ~ '^[0-9a-f]{64}$'
+            AND (source_json ->> 'sizeBytes') ~ '^[0-9]+$'
+            AND (source_json ->> 'sizeBytes')::bigint BETWEEN 1 AND 10485760
+        WHEN 'drive_file' THEN
+            source_json ->> 'checksumSha256' ~ '^[0-9a-f]{64}$'
+            AND (
+                (source_json ->> 'sizeBytes') IS NULL
+                OR (source_json ->> 'sizeBytes') ~ '^[0-9]+$'
+            )
+        ELSE TRUE
+    END
+);
+
+COMMIT;

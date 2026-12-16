@@ -9,17 +9,14 @@
     "protocol": "http",
     "packageName": "sdkwork-plugins-app-sdk-generated-typescript"
   },
-  "changeFingerprint": "876666dd5f678e00ec56e0cf860f9cf92ebddf76dd26abe2ac9871d4a361c79a",
+  "changeFingerprint": "d106b5db01997299675c9ad992276c7b5c9ccc905e2b2019c510304202ce288d",
   "changes": {
     "createdGeneratedFiles": [
-      "src/types/plugins-list-featured-shelves-response.ts"
+      "src/types/plugin-artifact-upload-source.ts"
     ],
     "updatedGeneratedFiles": [
-      "README.md",
-      "src/api/plugins.ts",
-      "src/types/featured-shelf-item-record.ts",
-      "src/types/featured-shelf-record.ts",
-      "src/types/index.ts"
+      "src/types/index.ts",
+      "src/types/plugin-artifact-source.ts"
     ],
     "unchangedGeneratedFiles": [
       "bin/publish-core.mjs",
@@ -30,22 +27,25 @@
       "CHANGELOG.md",
       "LICENSE",
       "package.json",
+      "README.md",
       "sdkwork-sdk.json",
       "src/api/base.ts",
       "src/api/index.ts",
       "src/api/paths.ts",
+      "src/api/plugins.ts",
       "src/auth/index.ts",
       "src/http/client.ts",
       "src/http/index.ts",
       "src/index.ts",
       "src/sdk.ts",
       "src/types/common.ts",
+      "src/types/featured-shelf-item-record.ts",
+      "src/types/featured-shelf-record.ts",
       "src/types/field-error.ts",
       "src/types/page-info.ts",
       "src/types/plugin-artifact-drive-directory-source.ts",
       "src/types/plugin-artifact-drive-file-source.ts",
       "src/types/plugin-artifact-git-source.ts",
-      "src/types/plugin-artifact-source.ts",
       "src/types/plugin-category-record.ts",
       "src/types/plugin-install-target.ts",
       "src/types/plugin-installation-record.ts",
@@ -56,6 +56,7 @@
       "src/types/plugin-media.ts",
       "src/types/plugin-record.ts",
       "src/types/plugins-list-categories-response.ts",
+      "src/types/plugins-list-featured-shelves-response.ts",
       "src/types/plugins-list-response.ts",
       "src/types/plugins-retrieve-response.ts",
       "src/types/plugins-sync-installation-response.ts",
@@ -70,6 +71,8 @@
       "src/api/paths.d.ts",
       "src/api/plugins.d.ts",
       "src/types/common.d.ts",
+      "src/types/featured-shelf-item-record.d.ts",
+      "src/types/featured-shelf-record.d.ts",
       "src/types/field-error.d.ts",
       "src/types/index.d.ts",
       "src/types/page-info.d.ts",
@@ -87,6 +90,7 @@
       "src/types/plugin-media.d.ts",
       "src/types/plugin-record.d.ts",
       "src/types/plugins-list-categories-response.d.ts",
+      "src/types/plugins-list-featured-shelves-response.d.ts",
       "src/types/plugins-list-response.d.ts",
       "src/types/plugins-retrieve-response.d.ts",
       "src/types/plugins-sync-installation-response.d.ts",
@@ -104,13 +108,11 @@
       "src/api/index.d.ts",
       "src/api/paths.d.ts",
       "src/api/plugins.d.ts",
-      "src/api/plugins.ts",
       "src/types/common.d.ts",
-      "src/types/featured-shelf-item-record.ts",
-      "src/types/featured-shelf-record.ts",
+      "src/types/featured-shelf-item-record.d.ts",
+      "src/types/featured-shelf-record.d.ts",
       "src/types/field-error.d.ts",
       "src/types/index.d.ts",
-      "src/types/index.ts",
       "src/types/page-info.d.ts",
       "src/types/plugin-artifact-drive-directory-source.d.ts",
       "src/types/plugin-artifact-drive-file-source.d.ts",
@@ -126,6 +128,7 @@
       "src/types/plugin-media.d.ts",
       "src/types/plugin-record.d.ts",
       "src/types/plugins-list-categories-response.d.ts",
+      "src/types/plugins-list-featured-shelves-response.d.ts",
       "src/types/plugins-list-response.d.ts",
       "src/types/plugins-retrieve-response.d.ts",
       "src/types/plugins-sync-installation-response.d.ts",
@@ -138,8 +141,7 @@
     "schemaVersion": 1,
     "areas": [
       "api-surface",
-      "models",
-      "documentation"
+      "models"
     ],
     "details": [
       {
@@ -148,16 +150,15 @@
           "src/api/base.d.ts",
           "src/api/index.d.ts",
           "src/api/paths.d.ts",
-          "src/api/plugins.d.ts",
-          "src/api/plugins.ts"
+          "src/api/plugins.d.ts"
         ]
       },
       {
         "area": "models",
         "paths": [
           "src/types/common.d.ts",
-          "src/types/featured-shelf-item-record.ts",
-          "src/types/featured-shelf-record.ts",
+          "src/types/featured-shelf-item-record.d.ts",
+          "src/types/featured-shelf-record.d.ts",
           "src/types/field-error.d.ts",
           "src/types/index.d.ts",
           "src/types/index.ts",
@@ -166,6 +167,8 @@
           "src/types/plugin-artifact-drive-file-source.d.ts",
           "src/types/plugin-artifact-git-source.d.ts",
           "src/types/plugin-artifact-source.d.ts",
+          "src/types/plugin-artifact-source.ts",
+          "src/types/plugin-artifact-upload-source.ts",
           "src/types/plugin-category-record.d.ts",
           "src/types/plugin-install-target.d.ts",
           "src/types/plugin-installation-record.d.ts",
@@ -176,7 +179,7 @@
           "src/types/plugin-media.d.ts",
           "src/types/plugin-record.d.ts",
           "src/types/plugins-list-categories-response.d.ts",
-          "src/types/plugins-list-featured-shelves-response.ts",
+          "src/types/plugins-list-featured-shelves-response.d.ts",
           "src/types/plugins-list-response.d.ts",
           "src/types/plugins-retrieve-response.d.ts",
           "src/types/plugins-sync-installation-response.d.ts",
@@ -184,27 +187,21 @@
           "src/types/sdk-work-api-response.d.ts",
           "src/types/sdk-work-platform-error-code.d.ts"
         ]
-      },
-      {
-        "area": "documentation",
-        "paths": [
-          "README.md"
-        ]
       }
     ],
     "requiresVerification": true,
-    "summary": "Detected impact areas: api-surface, models, documentation. Verification is required."
+    "summary": "Detected impact areas: api-surface, models. Verification is required."
   },
   "verificationPlan": {
     "shouldRun": true,
     "runPhase": "now",
-    "summary": "Detected impact areas: api-surface, models, documentation. Verification is required. Run the required verification commands now against the generated SDK output.",
+    "summary": "Detected impact areas: api-surface, models. Verification is required. Run the required verification commands now against the generated SDK output.",
     "steps": [
       {
         "id": "check",
         "title": "Unified package check",
         "required": true,
-        "rationale": "Validate the generated package with the unified publish helper. Triggered by: api-surface, models, documentation.",
+        "rationale": "Validate the generated package with the unified publish helper. Triggered by: api-surface, models.",
         "workingDirectory": "D:\\sdkwork-space\\sdkwork-plugins\\sdks\\sdkwork-plugins-app-sdk\\sdkwork-plugins-app-sdk-typescript\\generated\\server-openapi",
         "command": "node",
         "args": [
@@ -222,7 +219,7 @@
         "id": "build",
         "title": "Unified package build",
         "required": true,
-        "rationale": "Run the full package build because this language uses a lighter check path than the final build. Triggered by: api-surface, models, documentation.",
+        "rationale": "Run the full package build because this language uses a lighter check path than the final build. Triggered by: api-surface, models.",
         "workingDirectory": "D:\\sdkwork-space\\sdkwork-plugins\\sdks\\sdkwork-plugins-app-sdk\\sdkwork-plugins-app-sdk-typescript\\generated\\server-openapi",
         "command": "node",
         "args": [

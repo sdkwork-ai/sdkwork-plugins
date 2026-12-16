@@ -32,3 +32,10 @@ provisioned before a fold.
   reads instead of counting its window. The state row is derived: a page for a
   tenant without a row counts with its own predicates, and every plugin write
   refreshes the row it has.
+- `0012_plugin_visibility_policy_organization_scope` scopes the role-restriction
+  visibility policy by organization; existing rows remain the `0` sentinel.
+- `0013_plugin_featured_shelf_organization_scope` includes `organization_id` in
+  the featured-shelf natural key, so organizations can curate shelves with the
+  same scope and shelf code; `0` shelves remain platform-shared.
+- `0014_plugin_category_organization_scope` includes `organization_id` in the
+  plugin-category natural key; `0` rows remain platform-shared taxonomy.

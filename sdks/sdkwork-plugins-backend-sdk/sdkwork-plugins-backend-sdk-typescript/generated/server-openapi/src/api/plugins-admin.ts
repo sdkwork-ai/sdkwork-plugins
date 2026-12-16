@@ -1,7 +1,7 @@
 import { backendApiPath } from './paths';
 import type { ApiRequestOptions, HttpClient } from '../http/client';
 
-import type { CreatePluginCategoryCommand, CreatePluginCommand, FeaturedShelfRecord, MovePluginCategoryCommand, PageInfo, PluginBulkSetStatusResult, PluginCategoryRecord, PluginRecord, SdkWorkCommandData, SetPluginCategoriesStatusCommand, SetPluginsStatusCommand, UpdatePluginCategoryCommand, UpdatePluginCommand, UpdateVisibilityPolicyCommand, UpsertFeaturedShelfCommand, VisibilityPolicyRecord } from '../types';
+import type { CreatePluginCategoryCommand, CreatePluginCommand, FeaturedShelfRecord, MovePluginCategoryCommand, PageInfo, PluginBulkSetStatusResult, PluginCategoryRecord, PluginRecord, SdkWorkCommandData, SetPluginCategoriesStatusCommand, SetPluginsStatusCommand, UpdatePluginCategoryCommand, UpdatePluginCommand, UpdateVisibilityPolicyCommand, UploadedPluginArchive, UploadPluginArchiveCommand, UpsertFeaturedShelfCommand, VisibilityPolicyRecord } from '../types';
 
 
 export interface PluginsAdminFeaturedShelvesListParams {
@@ -137,6 +137,11 @@ export class PluginsAdminApi {
 /** Plugins pluginsAdmin.setPluginsStatus */
   async setPluginsStatus(body: SetPluginsStatusCommand, requestOptions?: ApiRequestOptions): Promise<PluginBulkSetStatusResult> {
     return this.client.request<PluginBulkSetStatusResult>(backendApiPath(`/plugins/bulk_status`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'POST' as any, body, contentType: 'application/json', sdkworkUnwrapKind: 'data' });
+  }
+
+/** Plugins pluginsAdmin.uploadArchive */
+  async uploadArchive(body: UploadPluginArchiveCommand, requestOptions?: ApiRequestOptions): Promise<UploadedPluginArchive> {
+    return this.client.request<UploadedPluginArchive>(backendApiPath(`/plugins/upload_archive`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'POST' as any, body, contentType: 'application/json', sdkworkUnwrapKind: 'data' });
   }
 
 /** Plugins pluginsAdmin.setCategoriesStatus */

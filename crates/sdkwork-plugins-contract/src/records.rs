@@ -16,11 +16,31 @@ fn default_catalog_provider() -> String {
     "sdkwork".to_string()
 }
 
+/// Upper bound of one uploaded plugin archive, measured on the decoded ZIP
+/// bytes. Mirrors the Skills archive bound: the archive travels as base64
+/// inside a JSON body under the framework request cap, so the decoded limit
+/// stays at 10 MiB and oversize answers stay an explicit operation error.
+pub const MAX_UPLOADED_ARCHIVE_BYTES: u64 = 10 * 1024 * 1024;
+
+/// Whether `value` is the storage key of an uploaded archive: the archive's
+/// lowercase hexadecimal SHA-256 followed by `.zip`. The key is a bare file
+/// name and never carries a separator, so a stored descriptor cannot address
+/// a path outside the configured archive root.
+pub fn is_valid_archive_storage_key(value: &str) -> bool {
+    let bytes = value.as_bytes();
+    bytes.len() == 68
+        && bytes.ends_with(b".zip")
+        && bytes[..64]
+            .iter()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(byte))
+}
+
 /// Where a managed plugin's package content comes from.
 ///
 /// Mirrors the Skills artifact-source contract so the admin surfaces stay
-/// consistent: a Drive archive, an existing Drive directory, or a Git
-/// repository path.
+/// consistent: a Drive archive, an existing Drive directory, a Git
+/// repository path, or a ZIP archive uploaded through the Backend API and
+/// stored by this service.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind")]
 pub enum PluginArtifactSource {
@@ -50,6 +70,18 @@ pub enum PluginArtifactSource {
         repository_path: String,
         #[serde(default, rename = "gitRef")]
         git_ref: Option<String>,
+    },
+    /// A ZIP archive uploaded through the Plugins Backend API and stored by
+    /// this service via `pluginsAdmin.uploadArchive`. `storageKey` is the
+    /// safe local file name of the stored archive.
+    #[serde(rename = "upload")]
+    Upload {
+        #[serde(rename = "storageKey")]
+        storage_key: String,
+        #[serde(rename = "checksumSha256")]
+        checksum_sha256: String,
+        #[serde(rename = "sizeBytes", with = "sdkwork_utils_rust::serde_uint64")]
+        size_bytes: u64,
     },
 }
 
@@ -201,6 +233,8 @@ pub struct PluginCategoryRecord {
     #[serde(with = "sdkwork_utils_rust::serde_int64")]
     pub id: i64,
     pub uuid: String,
+    #[serde(default, with = "sdkwork_utils_rust::serde_uint64")]
+    pub organization_id: u64,
     pub category_code: String,
     pub name: String,
     pub description: Option<String>,
@@ -566,18 +600,31 @@ mod tests {
         assert_eq!(record.install_targets.len(), 2);
         assert!(record.install_targets[0].is_default);
         assert_eq!(record.install_targets[1].kind, "git");
-        assert_eq!(record.install_target.as_ref().map(|target| target.kind.as_str()), Some("registry"));
+        assert_eq!(
+            record
+                .install_target
+                .as_ref()
+                .map(|target| target.kind.as_str()),
+            Some("registry")
+        );
         assert_eq!(record.media[0].sort_order, 2);
         assert_eq!(record.capabilities, vec!["network", "fs-read"]);
         assert_eq!(record.capability_red_lines.len(), 1);
 
         let wire = serde_json::to_value(&record).expect("encode the catalog record");
-        assert_eq!(wire["starsCount"], json!("73"), "int64 facts stay decimal strings");
+        assert_eq!(
+            wire["starsCount"],
+            json!("73"),
+            "int64 facts stay decimal strings"
+        );
         assert_eq!(wire["downloadsCount"], json!("117679"));
         assert_eq!(wire["installTarget"]["kind"], json!("registry"));
         assert_eq!(wire["installTargets"][1]["packageVersion"], Value::Null);
         assert_eq!(wire["media"][0]["sortOrder"], json!(2));
-        assert_eq!(wire["capabilityRedLines"][0], json!("reads credentials and calls the network"));
+        assert_eq!(
+            wire["capabilityRedLines"][0],
+            json!("reads credentials and calls the network")
+        );
     }
 
     /// The curated catalog snapshot is stored verbatim from the upstream

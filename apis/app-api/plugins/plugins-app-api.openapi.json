@@ -2020,6 +2020,42 @@
           }
         }
       },
+      "PluginArtifactUploadSource": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "A ZIP archive uploaded through the Plugins Backend API and stored by this service. The checksum is the SHA-256 of the uploaded archive bytes.",
+        "required": [
+          "kind",
+          "storageKey",
+          "checksumSha256",
+          "sizeBytes"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "upload"
+            ]
+          },
+          "storageKey": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}\\.zip$",
+            "description": "Bare file name of the stored archive: its lowercase SHA-256 followed by .zip. The key never carries a directory separator."
+          },
+          "checksumSha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "sizeBytes": {
+            "type": "string",
+            "format": "int64",
+            "pattern": "^[0-9]+$",
+            "minLength": 1,
+            "x-sdkwork-int64-string": true,
+            "x-sdkwork-rust-type": "u64"
+          }
+        }
+      },
       "PluginArtifactSource": {
         "oneOf": [
           {
@@ -2030,12 +2066,15 @@
           },
           {
             "$ref": "#/components/schemas/PluginArtifactGitSource"
+          },
+          {
+            "$ref": "#/components/schemas/PluginArtifactUploadSource"
           }
         ],
         "discriminator": {
           "propertyName": "kind"
         },
-        "description": "Plugin artifact content source: a Drive archive, an existing Drive directory, or a Git repository path."
+        "description": "Plugin artifact content source: a Drive archive, an existing Drive directory, a Git repository path, or an archive stored by the Plugins Backend API after an upload."
       },
       "FeaturedShelfItemRecord": {
         "type": "object",

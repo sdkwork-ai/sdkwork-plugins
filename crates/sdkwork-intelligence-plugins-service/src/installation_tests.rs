@@ -265,7 +265,7 @@ async fn removal_uses_the_stored_snapshot_after_the_catalog_row_disappears() {
 
     service
         .repository
-        .delete_plugin(TENANT, "demo-plugin")
+        .delete_plugin(TENANT, 0, "demo-plugin")
         .await
         .expect("retire the catalog row");
 
@@ -300,7 +300,7 @@ async fn update_requires_a_visible_catalog_row_after_it_disappears() {
         .expect("install");
     service
         .repository
-        .delete_plugin(TENANT, "demo-plugin")
+        .delete_plugin(TENANT, 0, "demo-plugin")
         .await
         .expect("retire the catalog row");
 
@@ -407,6 +407,7 @@ async fn synchronization_rejects_unknown_and_hidden_plugins() {
         .repository
         .update_plugin(
             TENANT,
+            0,
             USER,
             "demo-plugin",
             PluginRecord {

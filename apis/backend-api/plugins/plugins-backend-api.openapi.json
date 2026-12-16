@@ -1640,6 +1640,98 @@
         "description": "Tenant-wide bulk enable/disable: every active plugin becomes disabled (or every disabled plugin active) in one statement, optionally narrowed to one category. Drafts and archived plugins never move; the command is idempotent."
       }
     },
+    "/backend/v3/api/plugins/upload_archive": {
+      "post": {
+        "tags": [
+          "pluginsAdmin"
+        ],
+        "summary": "Plugins pluginsAdmin.uploadArchive",
+        "operationId": "pluginsAdmin.uploadArchive",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UploadPluginArchiveCommand"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SdkWorkApiResponse"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "data"
+                      ],
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/UploadedPluginArchive"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Problem detail",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Problem detail",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Problem detail",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "AuthToken": [],
+            "AccessToken": []
+          }
+        ],
+        "x-sdkwork-owner": "sdkwork-plugins",
+        "x-sdkwork-api-authority": "sdkwork-plugins.backend",
+        "x-sdkwork-domain": "intelligence",
+        "x-sdkwork-resource": "pluginsAdmin",
+        "x-sdkwork-public": false,
+        "x-sdkwork-api-surface": "backend-api",
+        "x-sdkwork-request-context": "WebRequestContext",
+        "x-sdkwork-permission": "plugins.admin.plugin.manage",
+        "description": "Store one ZIP archive and answer with its verified descriptor (content-addressed storage key, SHA-256, byte size, and detected manifest facts). No plugin row is created; the admin form attaches the descriptor to the plugin it creates with pluginsAdmin.createPlugin."
+      }
+    },
     "/backend/v3/api/plugin_categories/bulk_status": {
       "post": {
         "tags": [
@@ -3567,6 +3659,42 @@
           }
         }
       },
+      "PluginArtifactUploadSource": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "A ZIP archive uploaded through the Plugins Backend API and stored by this service. The checksum is the SHA-256 of the uploaded archive bytes.",
+        "required": [
+          "kind",
+          "storageKey",
+          "checksumSha256",
+          "sizeBytes"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "upload"
+            ]
+          },
+          "storageKey": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}\\.zip$",
+            "description": "Bare file name of the stored archive: its lowercase SHA-256 followed by .zip. The key never carries a directory separator."
+          },
+          "checksumSha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "sizeBytes": {
+            "type": "string",
+            "format": "int64",
+            "pattern": "^[0-9]+$",
+            "minLength": 1,
+            "x-sdkwork-int64-string": true,
+            "x-sdkwork-rust-type": "u64"
+          }
+        }
+      },
       "PluginArtifactSource": {
         "oneOf": [
           {
@@ -3577,12 +3705,104 @@
           },
           {
             "$ref": "#/components/schemas/PluginArtifactGitSource"
+          },
+          {
+            "$ref": "#/components/schemas/PluginArtifactUploadSource"
           }
         ],
         "discriminator": {
           "propertyName": "kind"
         },
-        "description": "Plugin artifact content source: a Drive archive, an existing Drive directory, or a Git repository path."
+        "description": "Plugin artifact content source: a Drive archive, an existing Drive directory, a Git repository path, or an archive stored by the Plugins Backend API after an upload."
+      },
+      "UploadPluginArchiveCommand": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "fileName",
+          "archive"
+        ],
+        "properties": {
+          "fileName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "description": "Original archive file name, echoed back in the stored-archive descriptor for operator confirmation."
+          },
+          "archive": {
+            "type": "string",
+            "minLength": 4,
+            "maxLength": 13981016,
+            "contentEncoding": "base64",
+            "description": "Base64 of the ZIP archive bytes. The decoded archive is capped at 10 MiB; a larger payload or an undecodable value is rejected with the 40003 problem code. No plugin row is created by this operation."
+          }
+        }
+      },
+      "UploadedPluginArchive": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "storageKey",
+          "checksumSha256",
+          "sizeBytes",
+          "fileName",
+          "manifestFilePath",
+          "name",
+          "description",
+          "version"
+        ],
+        "properties": {
+          "storageKey": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}\\.zip$",
+            "description": "Bare file name of the stored archive: its lowercase SHA-256 followed by .zip. Use it as the upload artifact source storageKey."
+          },
+          "checksumSha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "sizeBytes": {
+            "type": "string",
+            "format": "int64",
+            "pattern": "^[0-9]+$",
+            "minLength": 1,
+            "x-sdkwork-int64-string": true,
+            "x-sdkwork-rust-type": "u64"
+          },
+          "fileName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "manifestFilePath": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Detected plugin.json or manifest.json path inside the ZIP (at the root or inside its single top-level directory), when present."
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Manifest name string, when declared."
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Manifest description string, when declared."
+          },
+          "version": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Manifest version string, when declared."
+          }
+        }
       },
       "FeaturedShelfMemberCommand": {
         "type": "object",

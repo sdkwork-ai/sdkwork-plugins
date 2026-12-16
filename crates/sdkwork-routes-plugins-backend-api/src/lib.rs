@@ -6,6 +6,7 @@
 //! upserts/updates return 200 with `data.item`, and deletes return HTTP 204
 //! with no body.
 
+pub mod archive;
 mod handlers;
 mod health;
 pub mod http_route_manifest;
@@ -33,8 +34,7 @@ pub use handlers::{
     create_category, create_plugin, default_category_record, default_plugin_record,
     delete_category, delete_featured_shelf, delete_plugin, list_categories,
     list_featured_shelves_admin, list_plugins, move_category, set_categories_status,
-    set_plugins_status, update_category, update_plugin, upsert_featured_shelf,
-    BulkSetStatusResult,
+    set_plugins_status, update_category, update_plugin, upsert_featured_shelf, BulkSetStatusResult,
 };
 pub use health::DbReadinessCheck;
 pub use http_route_manifest::backend_route_manifest;
@@ -55,6 +55,9 @@ pub struct BackendState<R: PluginsRepository> {
     pub service: SharedPluginsService<R>,
     pub default_tenant_id: u64,
     pub readiness: Option<DbReadinessCheck>,
+    /// Content-addressed store for ZIP archives uploaded through
+    /// `pluginsAdmin.uploadArchive`, shared by the upload and create paths.
+    pub archive_store: Arc<archive::PluginArchiveStore>,
 }
 
 /// Tenant policy update for the plugin catalog.
@@ -113,6 +116,10 @@ where
         .route(
             paths::ADMIN_PLUGINS_BULK_STATUS,
             post(set_plugins_status_handler),
+        )
+        .route(
+            paths::ADMIN_PLUGIN_UPLOAD_ARCHIVE,
+            post(upload_plugin_archive_handler),
         )
         .route(
             paths::ADMIN_FEATURED_SHELVES_LIST,
@@ -183,6 +190,20 @@ fn resolve_request_tenant_id(
     http_support::resolve_tenant_id_from_context(ctx, default_tenant_id)
 }
 
+fn resolve_request_organization_id(
+    ctx: &WebRequestContext,
+    context: Option<&Extension<PluginsBackendRequestContext>>,
+) -> u64 {
+    if let Some(extension) = context {
+        return extension.0.organization_id;
+    }
+    ctx.principal()
+        .and_then(|principal| {
+            sdkwork_utils_rust::organization_scope_id(principal.organization_id())
+        })
+        .unwrap_or(0)
+}
+
 async fn list_categories_handler<R>(
     ctx: WebRequestContext,
     State(state): State<BackendState<R>>,
@@ -198,7 +219,16 @@ where
         async {
             let tenant_id =
                 resolve_request_tenant_id(&ctx, context.as_ref(), state.default_tenant_id);
-            ok_json(handlers::list_categories(state.service.as_ref(), tenant_id, &query).await?)
+            let organization_id = resolve_request_organization_id(&ctx, context.as_ref());
+            ok_json(
+                handlers::list_categories(
+                    state.service.as_ref(),
+                    tenant_id,
+                    organization_id,
+                    &query,
+                )
+                .await?,
+            )
         }
         .await,
     )
@@ -219,11 +249,21 @@ where
         async {
             let tenant_id =
                 resolve_request_tenant_id(&ctx, context.as_ref(), state.default_tenant_id);
+            let organization_id = resolve_request_organization_id(&ctx, context.as_ref());
             let operator_id = context
                 .as_ref()
                 .and_then(|value| value.0.operator_id)
                 .unwrap_or(0);
-            ok_json(create_category(state.service.as_ref(), tenant_id, operator_id, body).await?)
+            ok_json(
+                create_category(
+                    state.service.as_ref(),
+                    tenant_id,
+                    organization_id,
+                    operator_id,
+                    body,
+                )
+                .await?,
+            )
         }
         .await,
     )
@@ -245,6 +285,7 @@ where
         async {
             let tenant_id =
                 resolve_request_tenant_id(&ctx, context.as_ref(), state.default_tenant_id);
+            let organization_id = resolve_request_organization_id(&ctx, context.as_ref());
             let operator_id = context
                 .as_ref()
                 .and_then(|value| value.0.operator_id)
@@ -253,6 +294,7 @@ where
                 update_category(
                     state.service.as_ref(),
                     tenant_id,
+                    organization_id,
                     operator_id,
                     category_code.as_str(),
                     body,
@@ -279,6 +321,7 @@ where
         async {
             let tenant_id =
                 resolve_request_tenant_id(&ctx, context.as_ref(), state.default_tenant_id);
+            let organization_id = resolve_request_organization_id(&ctx, context.as_ref());
             let operator_id = context
                 .as_ref()
                 .and_then(|value| value.0.operator_id)
@@ -286,6 +329,7 @@ where
             delete_category(
                 state.service.as_ref(),
                 tenant_id,
+                organization_id,
                 operator_id,
                 category_code.as_str(),
             )
@@ -312,6 +356,7 @@ where
         async {
             let tenant_id =
                 resolve_request_tenant_id(&ctx, context.as_ref(), state.default_tenant_id);
+            let organization_id = resolve_request_organization_id(&ctx, context.as_ref());
             let operator_id = context
                 .as_ref()
                 .and_then(|value| value.0.operator_id)
@@ -320,6 +365,7 @@ where
                 move_category(
                     state.service.as_ref(),
                     tenant_id,
+                    organization_id,
                     operator_id,
                     category_code.as_str(),
                     body,
@@ -346,7 +392,16 @@ where
         async {
             let tenant_id =
                 resolve_request_tenant_id(&ctx, context.as_ref(), state.default_tenant_id);
-            ok_json(handlers::list_plugins(state.service.as_ref(), tenant_id, &query).await?)
+            let organization_id = resolve_request_organization_id(&ctx, context.as_ref());
+            ok_json(
+                handlers::list_plugins(
+                    state.service.as_ref(),
+                    tenant_id,
+                    organization_id,
+                    &query,
+                )
+                .await?,
+            )
         }
         .await,
     )
@@ -366,7 +421,13 @@ where
         async {
             let tenant_id =
                 resolve_request_tenant_id(&ctx, context.as_ref(), state.default_tenant_id);
-            ok_json(state.service.get_visibility_policy(tenant_id).await?)
+            let organization_id = resolve_request_organization_id(&ctx, context.as_ref());
+            ok_json(
+                state
+                    .service
+                    .get_visibility_policy(tenant_id, organization_id)
+                    .await?,
+            )
         }
         .await,
     )
@@ -387,6 +448,7 @@ where
         async {
             let tenant_id =
                 resolve_request_tenant_id(&ctx, context.as_ref(), state.default_tenant_id);
+            let organization_id = resolve_request_organization_id(&ctx, context.as_ref());
             let operator_id = context
                 .as_ref()
                 .and_then(|value| value.0.operator_id)
@@ -396,6 +458,7 @@ where
                     .service
                     .update_visibility_policy(
                         tenant_id,
+                        organization_id,
                         body.role_restriction_enabled,
                         body.expected_version,
                         operator_id,
@@ -405,6 +468,43 @@ where
         }
         .await,
     )
+}
+
+/// `POST /backend/v3/api/plugins/upload_archive`
+///
+/// Stores one ZIP archive and answers with its verified descriptor. No plugin
+/// row is created: the admin form attaches the descriptor to the plugin it
+/// creates with `pluginsAdmin.createPlugin`.
+async fn upload_plugin_archive_handler<R>(
+    ctx: WebRequestContext,
+    State(state): State<BackendState<R>>,
+    _headers: HeaderMap,
+    _context: Option<Extension<PluginsBackendRequestContext>>,
+    Json(body): Json<archive::UploadPluginArchiveCommand>,
+) -> Response
+where
+    R: PluginsRepository + Send + Sync,
+{
+    let store = state.archive_store.clone();
+    let file_name = body.file_name.clone();
+    let stored = tokio::task::spawn_blocking(move || {
+        archive::prepare_stored_archive(store.as_ref(), &body.archive)
+    })
+    .await
+    .map_err(|error| {
+        ApiProblem::internal_server_error(format!(
+            "plugin archive preparation task failed: {error}"
+        ))
+    });
+    let result = match stored {
+        Ok(Ok(stored)) => Ok(archive::UploadedPluginArchive::from((
+            file_name.as_str(),
+            stored,
+        ))),
+        Ok(Err(error)) => Err(ApiProblem::from(error)),
+        Err(problem) => Err(problem),
+    };
+    response::finish_api_json(&ctx, result)
 }
 
 async fn create_plugin_handler<R>(
@@ -435,6 +535,13 @@ where
                 .map(|principal| principal.organization_scope())
                 .and_then(|scope| scope.parse().ok())
                 .unwrap_or(0);
+            // An upload source must reference bytes stored through
+            // `pluginsAdmin.uploadArchive`; a typed checksum alone is phantom.
+            archive::ensure_uploaded_archive_stored(
+                state.archive_store.as_ref(),
+                body.source.as_ref(),
+            )?;
+            let organization_id = resolve_request_organization_id(&ctx, context.as_ref());
             ok_json(
                 handlers::create_plugin(
                     state.service.as_ref(),
@@ -470,10 +577,16 @@ where
                 .as_ref()
                 .and_then(|value| value.0.operator_id)
                 .unwrap_or(0);
+            let organization_id = resolve_request_organization_id(&ctx, context.as_ref());
+            archive::ensure_uploaded_archive_stored(
+                state.archive_store.as_ref(),
+                body.source.as_ref(),
+            )?;
             ok_json(
                 handlers::update_plugin(
                     state.service.as_ref(),
                     tenant_id,
+                    organization_id,
                     operator_id,
                     plugin_key.as_str(),
                     body,
@@ -504,10 +617,12 @@ where
                 .as_ref()
                 .and_then(|value| value.0.operator_id)
                 .unwrap_or(0);
+            let organization_id = resolve_request_organization_id(&ctx, context.as_ref());
             ok_json(
                 handlers::set_plugins_status(
                     state.service.as_ref(),
                     tenant_id,
+                    organization_id,
                     operator_id,
                     body.lifecycle_status,
                     body.category_code.as_deref(),
@@ -538,10 +653,12 @@ where
                 .as_ref()
                 .and_then(|value| value.0.operator_id)
                 .unwrap_or(0);
+            let organization_id = resolve_request_organization_id(&ctx, context.as_ref());
             ok_json(
                 handlers::set_categories_status(
                     state.service.as_ref(),
                     tenant_id,
+                    organization_id,
                     operator_id,
                     body.lifecycle_status,
                 )
@@ -567,10 +684,16 @@ where
         async {
             let tenant_id =
                 resolve_request_tenant_id(&ctx, context.as_ref(), state.default_tenant_id);
+            let organization_id = resolve_request_organization_id(&ctx, context.as_ref());
             let scope = query.scope.as_deref().unwrap_or("plugin");
             ok_json(
-                handlers::list_featured_shelves_admin(state.service.as_ref(), tenant_id, scope)
-                    .await?,
+                handlers::list_featured_shelves_admin(
+                    state.service.as_ref(),
+                    tenant_id,
+                    organization_id,
+                    scope,
+                )
+                .await?,
             )
         }
         .await,
@@ -593,6 +716,7 @@ where
         async {
             let tenant_id =
                 resolve_request_tenant_id(&ctx, context.as_ref(), state.default_tenant_id);
+            let organization_id = resolve_request_organization_id(&ctx, context.as_ref());
             let operator_id = context
                 .as_ref()
                 .and_then(|value| value.0.operator_id)
@@ -606,13 +730,16 @@ where
                 ));
             }
             body.shelf_code = shelf_code;
-            ok_json(handlers::upsert_featured_shelf(
-                state.service.as_ref(),
-                tenant_id,
-                operator_id,
-                body,
+            ok_json(
+                handlers::upsert_featured_shelf(
+                    state.service.as_ref(),
+                    tenant_id,
+                    organization_id,
+                    operator_id,
+                    body,
+                )
+                .await?,
             )
-            .await?)
         }
         .await,
     )
@@ -633,9 +760,11 @@ where
         async {
             let tenant_id =
                 resolve_request_tenant_id(&ctx, context.as_ref(), state.default_tenant_id);
+            let organization_id = resolve_request_organization_id(&ctx, context.as_ref());
             handlers::delete_featured_shelf(
                 state.service.as_ref(),
                 tenant_id,
+                organization_id,
                 scope.as_str(),
                 shelf_code.as_str(),
             )
@@ -661,7 +790,14 @@ where
         async {
             let tenant_id =
                 resolve_request_tenant_id(&ctx, context.as_ref(), state.default_tenant_id);
-            handlers::delete_plugin(state.service.as_ref(), tenant_id, plugin_key.as_str()).await?;
+            let organization_id = resolve_request_organization_id(&ctx, context.as_ref());
+            handlers::delete_plugin(
+                state.service.as_ref(),
+                tenant_id,
+                organization_id,
+                plugin_key.as_str(),
+            )
+            .await?;
             Ok(())
         }
         .await,
@@ -676,6 +812,7 @@ where
         service,
         default_tenant_id,
         readiness: None,
+        archive_store: Arc::new(archive::PluginArchiveStore::from_env()),
     })
 }
 
@@ -691,6 +828,7 @@ where
         service,
         default_tenant_id,
         readiness: Some(DbReadinessCheck::new(pool)),
+        archive_store: Arc::new(archive::PluginArchiveStore::from_env()),
     })
 }
 
@@ -725,6 +863,7 @@ where
         service,
         default_tenant_id,
         readiness: None,
+        archive_store: Arc::new(archive::PluginArchiveStore::from_env()),
     }))
     .await
 }

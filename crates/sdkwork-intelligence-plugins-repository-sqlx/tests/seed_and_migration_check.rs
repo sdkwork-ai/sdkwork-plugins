@@ -831,7 +831,7 @@ async fn hydrates_catalog_record_children_and_install_targets() {
     // The create path keeps an admin plugin out of the catalog: the columns
     // fall back to their defaults and no child row exists.
     let plain = service
-        .get_plugin(100001, "catalog-demo")
+        .get_plugin(100001, 0, "catalog-demo")
         .await
         .expect("read the created plugin");
     assert_eq!(plain.catalog_provider, "sdkwork");
@@ -1116,6 +1116,7 @@ async fn hydrates_catalog_record_children_and_install_targets() {
     service
         .update_plugin(
             100001,
+            0,
             1,
             "catalog-demo",
             sdkwork_intelligence_plugins_service::UpdatePluginCommand {
@@ -1339,7 +1340,7 @@ async fn lists_curated_shelves_by_scope() {
     let service = PluginsService::new(SqlxPluginsRepository::new(pool.clone(), generator));
 
     let shelves = service
-        .list_featured_shelves(100001, "plugin")
+        .list_featured_shelves(100001, 0, "plugin")
         .await
         .expect("list plugin shelves");
     assert_eq!(shelves.len(), 2, "the seed places two plugin shelves");
@@ -1364,13 +1365,13 @@ async fn lists_curated_shelves_by_scope() {
 
     // A scope with no curation answers nothing rather than borrowing another's.
     let skills = service
-        .list_featured_shelves(100001, "skill")
+        .list_featured_shelves(100001, 0, "skill")
         .await
         .expect("list skill shelves");
     assert!(skills.is_empty());
 
     // An unknown scope is a caller mistake, not an empty shelf.
-    assert!(service.list_featured_shelves(100001, "widget").await.is_err());
+    assert!(service.list_featured_shelves(100001, 0, "widget").await.is_err());
 
     pool.close().await;
     sqlx::query(sqlx::AssertSqlSafe(format!(
@@ -1470,6 +1471,7 @@ async fn catalog_snapshot_loader_reads_generation_and_rows() {
     service
         .update_plugin(
             100001,
+            0,
             1,
             "snapshot-demo",
             UpdatePluginCommand {
@@ -1587,7 +1589,7 @@ async fn role_policy_audience_and_featured_access_match_the_consumed_sets() {
     }
 
     let updated = service
-        .update_visibility_policy(100001, true, 1, 1)
+        .update_visibility_policy(100001, 0, true, 1, 1)
         .await
         .expect("enable role restriction");
     assert!(updated.role_restriction_enabled);
@@ -1673,6 +1675,7 @@ async fn role_policy_audience_and_featured_access_match_the_consumed_sets() {
     service
         .upsert_featured_shelf(
             100001,
+            0,
             1,
             &UpsertFeaturedShelfCommand {
                 scope: "plugin".to_string(),
@@ -1698,7 +1701,7 @@ async fn role_policy_audience_and_featured_access_match_the_consumed_sets() {
         .await
         .expect("place the restricted shelf");
     let shelves = service
-        .list_featured_shelves_with_access(100001, "plugin")
+        .list_featured_shelves_with_access(100001, 0, "plugin")
         .await
         .expect("read the shelf access projection");
     assert_eq!(shelves.len(), 1);
@@ -1708,7 +1711,7 @@ async fn role_policy_audience_and_featured_access_match_the_consumed_sets() {
     assert!(shelves[0].role_allows(&finance_roles));
     assert!(!shelves[0].role_allows(&no_roles));
     let admin_shelves = service
-        .list_featured_shelves(100001, "plugin")
+        .list_featured_shelves(100001, 0, "plugin")
         .await
         .expect("admin keeps the full curation");
     assert_eq!(admin_shelves.len(), 1);

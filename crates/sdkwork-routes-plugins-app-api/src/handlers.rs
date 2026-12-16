@@ -13,13 +13,16 @@ use crate::response::{ApiProblem, ApiResult, item_data, page_data_from_total};
 async fn catalog_visibility<R: sdkwork_intelligence_plugins_service::PluginsRepository>(
     service: &sdkwork_intelligence_plugins_service::PluginsService<R>,
     tenant_id: u64,
+    organization_id: u64,
     viewer_role_codes: &[String],
 ) -> ApiResult<VisibilityFilter> {
     // The policy row is the single authority. Reading it per request keeps an
     // admin switch effective immediately in this process and in every other
     // instance, with no TTL window that could keep a newly restricted catalog
     // open. The read is one primary-key lookup.
-    let record = service.get_visibility_policy(tenant_id).await?;
+    let record = service
+        .get_visibility_policy(tenant_id, organization_id)
+        .await?;
     let policy = VisibilityPolicy {
         role_restriction_enabled: record.role_restriction_enabled,
         version: record.version,
@@ -44,7 +47,8 @@ pub async fn list_plugins_with_roles<R: sdkwork_intelligence_plugins_service::Pl
     // filter and keyword before it cuts the page, so `totalItems` is the
     // visible catalogue size.
     let (limit, offset) = page_window(query);
-    let visibility = catalog_visibility(service, tenant_id, viewer_role_codes).await?;
+    let visibility =
+        catalog_visibility(service, tenant_id, organization_id, viewer_role_codes).await?;
     let (items, total) = service
         .list_catalog_plugins_page(
             tenant_id,
@@ -85,10 +89,11 @@ pub async fn list_featured_shelves<R: sdkwork_intelligence_plugins_service::Plug
     viewer_role_codes: &[String],
 ) -> ApiResult<SdkWorkPageData<FeaturedShelfRecord>> {
     let shelves = if scope == "plugin" {
-        let visibility = catalog_visibility(service, tenant_id, viewer_role_codes).await?;
+        let visibility =
+            catalog_visibility(service, tenant_id, organization_id, viewer_role_codes).await?;
         let mut visible_shelves = Vec::new();
         for record in service
-            .list_featured_shelves_with_access(tenant_id, scope)
+            .list_featured_shelves_with_access(tenant_id, organization_id, scope)
             .await?
         {
             if !record.audience_allows(organization_id, user_id)
@@ -125,7 +130,9 @@ pub async fn list_featured_shelves<R: sdkwork_intelligence_plugins_service::Plug
         // visibility, so it keeps returning their curation unchanged for the
         // existing clients; each owning catalog's dedicated App route must
         // enforce its own shelf/member filtering.
-        service.list_featured_shelves(tenant_id, scope).await?
+        service
+            .list_featured_shelves(tenant_id, organization_id, scope)
+            .await?
     };
     let total = shelves.len() as i64;
     Ok(SdkWorkPageData {
@@ -153,7 +160,8 @@ pub async fn retrieve_plugin_with_roles<R: sdkwork_intelligence_plugins_service:
     // The marketplace retrieves only what it would list: an unpublished or
     // out-of-scope plugin must not be readable by its key either, so the store
     // query carries the same lifecycle and visibility gate as the list.
-    let visibility = catalog_visibility(service, tenant_id, viewer_role_codes).await?;
+    let visibility =
+        catalog_visibility(service, tenant_id, organization_id, viewer_role_codes).await?;
     let Some(record) = service
         .get_catalog_plugin_for_viewer(tenant_id, organization_id, user_id, plugin_key, &visibility)
         .await?
@@ -168,6 +176,7 @@ pub async fn retrieve_plugin_with_roles<R: sdkwork_intelligence_plugins_service:
 pub async fn list_categories<R: sdkwork_intelligence_plugins_service::PluginsRepository>(
     service: &sdkwork_intelligence_plugins_service::PluginsService<R>,
     tenant_id: u64,
+    organization_id: u64,
     query: &SdkWorkListQuery,
 ) -> ApiResult<SdkWorkPageData<PluginCategoryRecord>> {
     query.validate()?;
@@ -179,6 +188,7 @@ pub async fn list_categories<R: sdkwork_intelligence_plugins_service::PluginsRep
     let (items, total) = service
         .list_catalog_categories_page(
             tenant_id,
+            organization_id,
             &query.catalog_filter(),
             query.search_keyword(),
             limit,
@@ -197,7 +207,8 @@ pub async fn sync_installation_with_roles<R: sdkwork_intelligence_plugins_servic
     command: PluginInstallationSyncCommand,
     viewer_role_codes: &[String],
 ) -> ApiResult<sdkwork_utils_rust::SdkWorkResourceData<sdkwork_plugins_contract::PluginInstallationRecord>> {
-    let visibility = catalog_visibility(service, tenant_id, viewer_role_codes).await?;
+    let visibility =
+        catalog_visibility(service, tenant_id, organization_id, viewer_role_codes).await?;
     let record = service
         .sync_installation_for_viewer(tenant_id, organization_id, user_id, host_id, command, &visibility)
         .await?;
@@ -610,6 +621,7 @@ mod tests {
         PluginCategoryRecord {
             id: 1,
             uuid: String::new(),
+            organization_id: 0,
             category_code: code.to_string(),
             name: code.to_string(),
             description: None,
@@ -640,7 +652,7 @@ mod tests {
             category("business-apps", PluginLifecycleStatus::Archived),
         ] {
             let seeded = repository
-                .create_category(7, 1, row)
+                .create_category(7, 0, 1, row)
                 .await
                 .expect("seed category");
             assert!(seeded.is_some(), "seeded category must be inserted");
@@ -648,11 +660,14 @@ mod tests {
         let service = PluginsService::new(repository);
 
         // The administration surface still sees the whole registry...
-        let admin = service.list_categories(7).await.expect("admin categories");
+        let admin = service
+            .list_categories(7, 0)
+            .await
+            .expect("admin categories");
         assert_eq!(admin.len(), 3);
 
         // ...while the marketplace lists only what a visitor can file against.
-        let page = list_categories(&service, 7, &SdkWorkListQuery::default())
+        let page = list_categories(&service, 7, 0, &SdkWorkListQuery::default())
             .await
             .expect("catalog categories");
         let codes = page
@@ -730,7 +745,7 @@ mod tests {
 
         // The administration surface still reads it.
         let admin = service
-            .get_plugin(7, "draft-plugin")
+            .get_plugin(7, 0, "draft-plugin")
             .await
             .expect("admin reads the draft");
         assert_eq!(admin.lifecycle_status, PluginLifecycleStatus::Draft);
@@ -968,7 +983,7 @@ mod tests {
 
         // The admin surface stays tenant-wide.
         let admin = service
-            .get_plugin(7, "org-17-tool")
+            .get_plugin(7, 17, "org-17-tool")
             .await
             .expect("admin reads the organization plugin");
         assert_eq!(admin.organization_id, 17);
@@ -1039,7 +1054,7 @@ mod tests {
         // The admin repository read keeps both rows unscoped.
         for key in ["private-tool", "draft-tool"] {
             let admin = service
-                .get_plugin(7, key)
+                .get_plugin(7, 0, key)
                 .await
                 .expect("admin reads the hidden plugin");
             assert_eq!(admin.plugin_key, key);
@@ -1232,12 +1247,12 @@ mod tests {
         // read in the same process: no TTL or stale cache may keep the old
         // disabled policy open.
         let updated = service
-            .update_visibility_policy(7, true, 1, 99)
+            .update_visibility_policy(7, 0, true, 1, 99)
             .await
             .expect("enable role restriction");
         assert!(updated.role_restriction_enabled);
         let stored = service
-            .get_visibility_policy(7)
+            .get_visibility_policy(7, 0)
             .await
             .expect("read the stored policy");
         assert!(stored.role_restriction_enabled);
@@ -1263,7 +1278,7 @@ mod tests {
 
         // Turning restriction off is equally immediate.
         service
-            .update_visibility_policy(7, false, updated.version, 99)
+            .update_visibility_policy(7, 0, false, updated.version, 99)
             .await
             .expect("disable role restriction");
         let reopened = list_plugins_with_roles(&service, 7, 0, 0, &query, &[])
@@ -1345,7 +1360,7 @@ mod tests {
         assert_eq!(open.items.len(), 2, "disabled policy ignores member grants too");
 
         service
-            .update_visibility_policy(7, true, 1, 1)
+            .update_visibility_policy(7, 0, true, 1, 1)
             .await
             .expect("enable role restriction");
 
@@ -1482,7 +1497,7 @@ mod tests {
         ]);
         let service = PluginsService::new(repository);
         service
-            .update_visibility_policy(7, true, 1, 1)
+            .update_visibility_policy(7, 0, true, 1, 1)
             .await
             .expect("enable role restriction");
 
@@ -1496,7 +1511,7 @@ mod tests {
         // The admin read is the full curation, never the consumer filter: the
         // shelf and its hidden member stay editable.
         let admin = service
-            .list_featured_shelves(7, "plugin")
+            .list_featured_shelves(7, 0, "plugin")
             .await
             .expect("admin shelves");
         assert_eq!(admin.len(), 1);
@@ -1531,7 +1546,7 @@ mod tests {
         seed(&repository, 7, mine).await;
         let service = PluginsService::new(repository);
         service
-            .update_visibility_policy(7, true, 1, 1)
+            .update_visibility_policy(7, 7, true, 1, 1)
             .await
             .expect("enable role restriction");
 
@@ -1615,7 +1630,7 @@ mod tests {
         .await;
         let service = PluginsService::new(repository);
         service
-            .update_visibility_policy(7, true, 1, 1)
+            .update_visibility_policy(7, 0, true, 1, 1)
             .await
             .expect("enable role restriction");
 

@@ -20,7 +20,10 @@ export type { PluginMarketplaceCommit } from './plugin-marketplace-commit';
 export type { PluginArtifactDriveFileSource } from './plugin-artifact-drive-file-source';
 export type { PluginArtifactDriveDirectorySource } from './plugin-artifact-drive-directory-source';
 export type { PluginArtifactGitSource } from './plugin-artifact-git-source';
+export type { PluginArtifactUploadSource } from './plugin-artifact-upload-source';
 export type { PluginArtifactSource } from './plugin-artifact-source';
+export type { UploadPluginArchiveCommand } from './upload-plugin-archive-command';
+export type { UploadedPluginArchive } from './uploaded-plugin-archive';
 export type { FeaturedShelfMemberCommand } from './featured-shelf-member-command';
 export type { UpsertFeaturedShelfCommand } from './upsert-featured-shelf-command';
 export type { FeaturedShelfItemRecord } from './featured-shelf-item-record';
@@ -41,5 +44,6 @@ export type { PluginsAdminFeaturedShelvesUpsertResponse } from './plugins-admin-
 export type { PluginsAdminGetVisibilityPolicyResponse } from './plugins-admin-get-visibility-policy-response';
 export type { PluginsAdminUpdateVisibilityPolicyResponse } from './plugins-admin-update-visibility-policy-response';
 export type { PluginsAdminSetStatusResponse } from './plugins-admin-set-status-response';
+export type { PluginsAdminUploadArchiveResponse } from './plugins-admin-upload-archive-response';
 export type { PluginsAdminSetCategoriesStatusResponse } from './plugins-admin-set-categories-status-response';
 export type { PluginsAdminFeaturedShelvesListResponse } from './plugins-admin-featured-shelves-list-response';

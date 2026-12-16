@@ -157,7 +157,7 @@ VALUES
     (9462785081751, 'cat.dsh-market.c57d7e92019708b6', 100001, 0, 'voice', 'voice', NULL, '{}'::jsonb, '{}'::jsonb, 1012, 1, 'dsh-market'),
     (9560935527025, 'cat.dsh-market.da7f739f62719846', 100001, 0, 'workflow', 'workflow', NULL, '{}'::jsonb, '{}'::jsonb, 1015, 1, 'dsh-market'),
     (9702325386876, 'cat.dsh-market.42bda76ffe7cdbda', 100001, 0, 'wsl', 'wsl', NULL, '{}'::jsonb, '{}'::jsonb, 1009, 1, 'dsh-market')
-ON CONFLICT (tenant_id, category_code) DO UPDATE SET
+ON CONFLICT (tenant_id, organization_id, category_code) DO UPDATE SET
     taxonomy_source = EXCLUDED.taxonomy_source,
     sort_order = EXCLUDED.sort_order,
     updated_at = CURRENT_TIMESTAMP;

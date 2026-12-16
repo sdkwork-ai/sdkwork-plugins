@@ -72,13 +72,18 @@ impl SqlxPluginsRepository {
 
 #[async_trait]
 impl PluginsRepository for SqlxPluginsRepository {
-    async fn list_categories(&self, tenant_id: u64) -> PluginsResult<Vec<PluginCategoryRecord>> {
-        postgres::list_categories(&self.pool, tenant_id).await
+    async fn list_categories(
+        &self,
+        tenant_id: u64,
+        organization_id: u64,
+    ) -> PluginsResult<Vec<PluginCategoryRecord>> {
+        postgres::list_categories(&self.pool, tenant_id, organization_id).await
     }
 
     async fn list_categories_page(
         &self,
         tenant_id: u64,
+        organization_id: u64,
         filter: &CatalogViewFilter,
         keyword: Option<&str>,
         lifecycle_status: Option<PluginLifecycleStatus>,
@@ -88,6 +93,7 @@ impl PluginsRepository for SqlxPluginsRepository {
         postgres::list_categories_page(
             &self.pool,
             tenant_id,
+            organization_id,
             filter,
             keyword,
             lifecycle_status,
@@ -100,14 +106,16 @@ impl PluginsRepository for SqlxPluginsRepository {
     async fn get_category(
         &self,
         tenant_id: u64,
+        organization_id: u64,
         category_code: &str,
     ) -> PluginsResult<PluginCategoryRecord> {
-        postgres::get_category(&self.pool, tenant_id, category_code).await
+        postgres::get_category(&self.pool, tenant_id, organization_id, category_code).await
     }
 
     async fn upsert_featured_shelf(
         &self,
         tenant_id: u64,
+        organization_id: u64,
         operator_id: u64,
         command: &sdkwork_intelligence_plugins_service::UpsertFeaturedShelfCommand,
     ) -> PluginsResult<FeaturedShelfRecord> {
@@ -115,6 +123,7 @@ impl PluginsRepository for SqlxPluginsRepository {
             &self.pool,
             self.id_generator.as_ref(),
             tenant_id,
+            organization_id,
             operator_id,
             command,
         )
@@ -124,45 +133,58 @@ impl PluginsRepository for SqlxPluginsRepository {
     async fn delete_featured_shelf(
         &self,
         tenant_id: u64,
+        organization_id: u64,
         scope: &str,
         shelf_code: &str,
     ) -> PluginsResult<()> {
-        postgres::delete_featured_shelf(&self.pool, tenant_id, scope, shelf_code).await
+        postgres::delete_featured_shelf(&self.pool, tenant_id, organization_id, scope, shelf_code)
+            .await
     }
 
     async fn list_featured_shelves(
         &self,
         tenant_id: u64,
+        organization_id: u64,
         scope: &str,
     ) -> PluginsResult<Vec<FeaturedShelfRecord>> {
-        postgres::list_featured_shelves(&self.pool, tenant_id, scope).await
+        postgres::list_featured_shelves(&self.pool, tenant_id, organization_id, scope).await
     }
 
     async fn list_featured_shelves_with_access(
         &self,
         tenant_id: u64,
+        organization_id: u64,
         scope: &str,
     ) -> PluginsResult<Vec<FeaturedShelfAccessRecord>> {
-        postgres::list_featured_shelves_with_access(&self.pool, tenant_id, scope).await
+        postgres::list_featured_shelves_with_access(&self.pool, tenant_id, organization_id, scope)
+            .await
     }
 
     async fn list_catalog_categories(
         &self,
         tenant_id: u64,
+        organization_id: u64,
     ) -> PluginsResult<Vec<PluginCategoryRecord>> {
-        postgres::list_catalog_categories(&self.pool, tenant_id).await
+        postgres::list_catalog_categories(&self.pool, tenant_id, organization_id).await
     }
 
     async fn list_catalog_categories_page(
         &self,
         tenant_id: u64,
+        organization_id: u64,
         filter: &CatalogViewFilter,
         keyword: Option<&str>,
         limit: i64,
         offset: i64,
     ) -> PluginsResult<(Vec<PluginCategoryRecord>, i64)> {
         postgres::list_catalog_categories_page(
-            &self.pool, tenant_id, filter, keyword, limit, offset,
+            &self.pool,
+            tenant_id,
+            organization_id,
+            filter,
+            keyword,
+            limit,
+            offset,
         )
         .await
     }
@@ -170,6 +192,7 @@ impl PluginsRepository for SqlxPluginsRepository {
     async fn create_category(
         &self,
         tenant_id: u64,
+        organization_id: u64,
         operator_id: u64,
         record: PluginCategoryRecord,
     ) -> PluginsResult<Option<PluginCategoryRecord>> {
@@ -177,6 +200,7 @@ impl PluginsRepository for SqlxPluginsRepository {
             &self.pool,
             &self.id_generator,
             tenant_id,
+            organization_id,
             operator_id,
             record,
         )
@@ -190,13 +214,20 @@ impl PluginsRepository for SqlxPluginsRepository {
     async fn update_category(
         &self,
         tenant_id: u64,
+        organization_id: u64,
         operator_id: u64,
         category_code: &str,
         record: PluginCategoryRecord,
     ) -> PluginsResult<PluginCategoryRecord> {
-        let stored =
-            postgres::update_category(&self.pool, tenant_id, operator_id, category_code, record)
-                .await?;
+        let stored = postgres::update_category(
+            &self.pool,
+            tenant_id,
+            organization_id,
+            operator_id,
+            category_code,
+            record,
+        )
+        .await?;
         self.invalidate_catalog();
         Ok(stored)
     }
@@ -204,11 +235,18 @@ impl PluginsRepository for SqlxPluginsRepository {
     async fn delete_category(
         &self,
         tenant_id: u64,
+        organization_id: u64,
         operator_id: u64,
         category_code: &str,
     ) -> PluginsResult<PluginCategoryRecord> {
-        let deleted =
-            postgres::delete_category(&self.pool, tenant_id, operator_id, category_code).await?;
+        let deleted = postgres::delete_category(
+            &self.pool,
+            tenant_id,
+            organization_id,
+            operator_id,
+            category_code,
+        )
+        .await?;
         self.invalidate_catalog();
         Ok(deleted)
     }
@@ -216,6 +254,7 @@ impl PluginsRepository for SqlxPluginsRepository {
     async fn set_categories_status(
         &self,
         tenant_id: u64,
+        organization_id: u64,
         operator_id: u64,
         source_status: PluginLifecycleStatus,
         target_status: PluginLifecycleStatus,
@@ -223,6 +262,7 @@ impl PluginsRepository for SqlxPluginsRepository {
         let moved = postgres::set_categories_status(
             &self.pool,
             tenant_id,
+            organization_id,
             operator_id,
             source_status,
             target_status,
@@ -235,18 +275,28 @@ impl PluginsRepository for SqlxPluginsRepository {
     async fn count_plugins_in_category(
         &self,
         tenant_id: u64,
+        organization_id: u64,
         category_code: &str,
     ) -> PluginsResult<i64> {
-        postgres::count_plugins_in_category(&self.pool, tenant_id, category_code).await
+        postgres::count_plugins_in_category(&self.pool, tenant_id, organization_id, category_code)
+            .await
     }
 
     async fn apply_category_order(
         &self,
         tenant_id: u64,
+        organization_id: u64,
         operator_id: u64,
         orders: &[(i64, i32)],
     ) -> PluginsResult<()> {
-        postgres::apply_category_order(&self.pool, tenant_id, operator_id, orders).await
+        postgres::apply_category_order(
+            &self.pool,
+            tenant_id,
+            organization_id,
+            operator_id,
+            orders,
+        )
+        .await
     }
 
     async fn list_plugins(&self, tenant_id: u64) -> PluginsResult<Vec<PluginRecord>> {
@@ -256,6 +306,7 @@ impl PluginsRepository for SqlxPluginsRepository {
     async fn list_plugins_page(
         &self,
         tenant_id: u64,
+        organization_id: u64,
         filter: &CatalogViewFilter,
         keyword: Option<&str>,
         lifecycle_status: Option<PluginLifecycleStatus>,
@@ -265,6 +316,7 @@ impl PluginsRepository for SqlxPluginsRepository {
         postgres::list_plugins_page(
             &self.pool,
             tenant_id,
+            organization_id,
             filter,
             keyword,
             lifecycle_status,
@@ -343,13 +395,15 @@ impl PluginsRepository for SqlxPluginsRepository {
     async fn get_visibility_policy(
         &self,
         tenant_id: u64,
+        organization_id: u64,
     ) -> PluginsResult<VisibilityPolicyRecord> {
-        postgres::get_visibility_policy(&self.pool, tenant_id).await
+        postgres::get_visibility_policy(&self.pool, tenant_id, organization_id).await
     }
 
     async fn update_visibility_policy(
         &self,
         tenant_id: u64,
+        organization_id: u64,
         role_restriction_enabled: bool,
         expected_version: u64,
         updated_by: u64,
@@ -357,6 +411,7 @@ impl PluginsRepository for SqlxPluginsRepository {
         let record = postgres::update_visibility_policy(
             &self.pool,
             tenant_id,
+            organization_id,
             role_restriction_enabled,
             expected_version,
             updated_by,
@@ -367,8 +422,13 @@ impl PluginsRepository for SqlxPluginsRepository {
         Ok(record)
     }
 
-    async fn get_plugin(&self, tenant_id: u64, plugin_key: &str) -> PluginsResult<PluginRecord> {
-        postgres::get_plugin(&self.pool, tenant_id, plugin_key).await
+    async fn get_plugin(
+        &self,
+        tenant_id: u64,
+        organization_id: u64,
+        plugin_key: &str,
+    ) -> PluginsResult<PluginRecord> {
+        postgres::get_plugin(&self.pool, tenant_id, organization_id, plugin_key).await
     }
 
     async fn create_plugin(
@@ -392,18 +452,32 @@ impl PluginsRepository for SqlxPluginsRepository {
     async fn update_plugin(
         &self,
         tenant_id: u64,
+        organization_id: u64,
         operator_id: u64,
         plugin_key: &str,
         record: PluginRecord,
     ) -> PluginsResult<PluginRecord> {
-        let record =
-            postgres::update_plugin(&self.pool, tenant_id, operator_id, plugin_key, record).await?;
+        let record = postgres::update_plugin(
+            &self.pool,
+            tenant_id,
+            organization_id,
+            operator_id,
+            plugin_key,
+            record,
+        )
+        .await?;
         self.invalidate_catalog();
         Ok(record)
     }
 
-    async fn delete_plugin(&self, tenant_id: u64, plugin_key: &str) -> PluginsResult<PluginRecord> {
-        let record = postgres::delete_plugin(&self.pool, tenant_id, plugin_key).await?;
+    async fn delete_plugin(
+        &self,
+        tenant_id: u64,
+        organization_id: u64,
+        plugin_key: &str,
+    ) -> PluginsResult<PluginRecord> {
+        let record =
+            postgres::delete_plugin(&self.pool, tenant_id, organization_id, plugin_key).await?;
         self.invalidate_catalog();
         Ok(record)
     }
@@ -411,6 +485,7 @@ impl PluginsRepository for SqlxPluginsRepository {
     async fn set_plugins_status(
         &self,
         tenant_id: u64,
+        organization_id: u64,
         operator_id: u64,
         source_status: PluginLifecycleStatus,
         target_status: PluginLifecycleStatus,
@@ -419,6 +494,7 @@ impl PluginsRepository for SqlxPluginsRepository {
         let moved = postgres::set_plugins_status(
             &self.pool,
             tenant_id,
+            organization_id,
             operator_id,
             source_status,
             target_status,

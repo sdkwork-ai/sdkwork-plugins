@@ -122,6 +122,12 @@ const HTTP_ROUTES: &[HttpRoute] = &[
         "pluginsAdmin.setPluginsStatus",
         PERM_ADMIN_PLUGIN_MANAGE,
     ),
+    admin_route(
+        HttpMethod::Post,
+        "/backend/v3/api/plugins/upload_archive",
+        "pluginsAdmin.uploadArchive",
+        PERM_ADMIN_PLUGIN_MANAGE,
+    ),
 ];
 
 pub fn backend_route_manifest() -> HttpRouteManifest {
@@ -131,6 +137,23 @@ pub fn backend_route_manifest() -> HttpRouteManifest {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The store-only archive upload is registered on the plugin collection
+    /// with the plugin-manage permission, so the admin form can stage a ZIP
+    /// before creating its plugin.
+    #[test]
+    fn upload_archive_route_is_registered_with_plugin_permission() {
+        let manifest = backend_route_manifest();
+        let route = manifest
+            .match_route("POST", "/backend/v3/api/plugins/upload_archive")
+            .expect("upload_archive route must be registered");
+        assert_eq!("pluginsAdmin.uploadArchive", route.operation_id);
+        assert_eq!(Some(PERM_ADMIN_PLUGIN_MANAGE), route.required_permission,);
+        assert_eq!(
+            "/backend/v3/api/plugins/upload_archive",
+            crate::paths::ADMIN_PLUGIN_UPLOAD_ARCHIVE
+        );
+    }
 
     /// Every category CRUD route the admin UI calls must be registered with the
     /// operation id its OpenAPI operation declares, and every write keeps the

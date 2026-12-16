@@ -128,7 +128,7 @@ pub struct InMemoryPluginRepository {
 
 #[derive(Default)]
 struct InMemoryState {
-    categories: HashMap<(u64, String), PluginCategoryRecord>,
+    categories: HashMap<(u64, u64, String), PluginCategoryRecord>,
     plugins: HashMap<(u64, String), PluginRecord>,
     installations: HashMap<(u64, u64, u64, String, String), PluginInstallationRecord>,
     /// Curated shelves by (tenant, scope); the in-memory store answers them as
@@ -136,7 +136,7 @@ struct InMemoryState {
     featured_shelves: HashMap<(u64, String), Vec<StoredFeaturedShelf>>,
     /// Per-tenant role-restriction policy. A missing row is the default
     /// (disabled, version 1), matching the PostgreSQL reader.
-    visibility_policies: HashMap<u64, VisibilityPolicyRecord>,
+    visibility_policies: HashMap<(u64, u64), VisibilityPolicyRecord>,
 }
 
 #[derive(Clone)]
@@ -229,8 +229,11 @@ impl InMemoryPluginRepository {
     async fn resolved_category_statuses(
         &self,
         tenant_id: u64,
+        organization_id: u64,
     ) -> PluginsResult<HashMap<String, PluginLifecycleStatus>> {
-        let categories = self.list_categories(tenant_id).await?;
+        let categories = self
+            .list_categories(tenant_id, organization_id)
+            .await?;
         Ok(categories
             .into_iter()
             .map(|category| {
@@ -253,12 +256,18 @@ impl InMemoryPluginRepository {
 
 #[async_trait]
 impl PluginsRepository for InMemoryPluginRepository {
-    async fn list_categories(&self, tenant_id: u64) -> PluginsResult<Vec<PluginCategoryRecord>> {
+    async fn list_categories(
+        &self,
+        tenant_id: u64,
+        organization_id: u64,
+    ) -> PluginsResult<Vec<PluginCategoryRecord>> {
         let state = self.state.lock().map_err(map_poison)?;
         let mut records: Vec<PluginCategoryRecord> = state
             .categories
             .iter()
-            .filter(|((tenant, _), _)| *tenant == tenant_id)
+            .filter(|((tenant, org, _), _)| {
+                *tenant == tenant_id && (*org == organization_id || *org == 0)
+            })
             .map(|(_, record)| record.clone())
             .collect();
         records.sort_by(|left, right| {
@@ -272,6 +281,7 @@ impl PluginsRepository for InMemoryPluginRepository {
     async fn upsert_featured_shelf(
         &self,
         tenant_id: u64,
+        organization_id: u64,
         operator_id: u64,
         command: &crate::UpsertFeaturedShelfCommand,
     ) -> PluginsResult<FeaturedShelfRecord> {
@@ -280,7 +290,10 @@ impl PluginsRepository for InMemoryPluginRepository {
         let shelves = state.featured_shelves.entry(key).or_default();
         let existing = shelves
             .iter()
-            .position(|shelf| shelf.shelf.shelf_code == command.shelf_code);
+            .position(|shelf| {
+                shelf.shelf.shelf_code == command.shelf_code
+                    && shelf.organization_id == organization_id
+            });
         let mut record = FeaturedShelfRecord {
             id: existing
                 .map(|index| shelves[index].shelf.id.clone())
@@ -325,7 +338,7 @@ impl PluginsRepository for InMemoryPluginRepository {
         let stored = StoredFeaturedShelf {
             shelf: record.clone(),
             visibility,
-            organization_id: 0,
+            organization_id,
             owner_user_id,
             allowed_role_codes: command.allowed_role_codes.clone(),
         };
@@ -345,12 +358,15 @@ impl PluginsRepository for InMemoryPluginRepository {
     async fn delete_featured_shelf(
         &self,
         tenant_id: u64,
+        organization_id: u64,
         scope: &str,
         shelf_code: &str,
     ) -> PluginsResult<()> {
         let mut state = self.state.lock().map_err(map_poison)?;
         if let Some(shelves) = state.featured_shelves.get_mut(&(tenant_id, scope.to_string())) {
-            shelves.retain(|shelf| shelf.shelf.shelf_code != shelf_code);
+            shelves.retain(|shelf| {
+                shelf.shelf.shelf_code != shelf_code || shelf.organization_id != organization_id
+            });
         }
         Ok(())
     }
@@ -358,34 +374,53 @@ impl PluginsRepository for InMemoryPluginRepository {
     async fn list_featured_shelves(
         &self,
         tenant_id: u64,
+        organization_id: u64,
         scope: &str,
     ) -> PluginsResult<Vec<FeaturedShelfRecord>> {
         let state = self.state.lock().map_err(map_poison)?;
         Ok(state
             .featured_shelves
             .get(&(tenant_id, scope.to_string()))
-            .map(|shelves| shelves.iter().map(|shelf| shelf.shelf.clone()).collect())
+            .map(|shelves| {
+                shelves
+                    .iter()
+                    .filter(|shelf| {
+                        shelf.organization_id == organization_id || shelf.organization_id == 0
+                    })
+                    .map(|shelf| shelf.shelf.clone())
+                    .collect()
+            })
             .unwrap_or_default())
     }
 
     async fn list_featured_shelves_with_access(
         &self,
         tenant_id: u64,
+        organization_id: u64,
         scope: &str,
     ) -> PluginsResult<Vec<FeaturedShelfAccessRecord>> {
         let state = self.state.lock().map_err(map_poison)?;
         Ok(state
             .featured_shelves
             .get(&(tenant_id, scope.to_string()))
-            .map(|shelves| shelves.iter().map(StoredFeaturedShelf::access).collect())
+            .map(|shelves| {
+                shelves
+                    .iter()
+                    .filter(|shelf| {
+                        shelf.organization_id == organization_id || shelf.organization_id == 0
+                    })
+                    .map(StoredFeaturedShelf::access)
+                    .collect()
+            })
             .unwrap_or_default())
     }
 
     async fn list_catalog_categories(
         &self,
         tenant_id: u64,
+        organization_id: u64,
     ) -> PluginsResult<Vec<PluginCategoryRecord>> {
-        let mut records = self.list_categories(tenant_id).await?;
+        let mut records = self.list_categories(tenant_id, organization_id).await?;
         records.retain(|record| record.lifecycle_status == PluginLifecycleStatus::Active);
         Ok(records)
     }
@@ -393,13 +428,14 @@ impl PluginsRepository for InMemoryPluginRepository {
     async fn list_categories_page(
         &self,
         tenant_id: u64,
+        organization_id: u64,
         filter: &CatalogViewFilter,
         keyword: Option<&str>,
         lifecycle_status: Option<PluginLifecycleStatus>,
         limit: i64,
         offset: i64,
     ) -> PluginsResult<(Vec<PluginCategoryRecord>, i64)> {
-        let records = self.list_categories(tenant_id).await?;
+        let records = self.list_categories(tenant_id, organization_id).await?;
         let filtered = records
             .into_iter()
             .filter(|record| category_in_view(record, filter, keyword))
@@ -413,12 +449,15 @@ impl PluginsRepository for InMemoryPluginRepository {
     async fn list_catalog_categories_page(
         &self,
         tenant_id: u64,
+        organization_id: u64,
         filter: &CatalogViewFilter,
         keyword: Option<&str>,
         limit: i64,
         offset: i64,
     ) -> PluginsResult<(Vec<PluginCategoryRecord>, i64)> {
-        let records = self.list_catalog_categories(tenant_id).await?;
+        let records = self
+            .list_catalog_categories(tenant_id, organization_id)
+            .await?;
         let filtered = records
             .into_iter()
             .filter(|record| category_in_view(record, filter, keyword))
@@ -429,12 +468,18 @@ impl PluginsRepository for InMemoryPluginRepository {
     async fn get_category(
         &self,
         tenant_id: u64,
+        organization_id: u64,
         category_code: &str,
     ) -> PluginsResult<PluginCategoryRecord> {
         let state = self.state.lock().map_err(map_poison)?;
         state
             .categories
-            .get(&(tenant_id, category_code.to_string()))
+            .get(&(tenant_id, organization_id, category_code.to_string()))
+            .or_else(|| {
+                state
+                    .categories
+                    .get(&(tenant_id, 0, category_code.to_string()))
+            })
             .cloned()
             .ok_or_else(|| PluginsServiceError::NotFound(category_code.to_string()))
     }
@@ -442,15 +487,17 @@ impl PluginsRepository for InMemoryPluginRepository {
     async fn create_category(
         &self,
         tenant_id: u64,
+        organization_id: u64,
         _operator_id: u64,
         record: PluginCategoryRecord,
     ) -> PluginsResult<Option<PluginCategoryRecord>> {
         let mut state = self.state.lock().map_err(map_poison)?;
-        let key = (tenant_id, record.category_code.clone());
+        let key = (tenant_id, organization_id, record.category_code.clone());
         if state.categories.contains_key(&key) {
             return Ok(None);
         }
         let mut created = record;
+        created.organization_id = organization_id;
         created.id = self.allocate_id();
         created.uuid = uuid();
         self.stamp_created(
@@ -465,12 +512,13 @@ impl PluginsRepository for InMemoryPluginRepository {
     async fn update_category(
         &self,
         tenant_id: u64,
+        organization_id: u64,
         _operator_id: u64,
         category_code: &str,
         record: PluginCategoryRecord,
     ) -> PluginsResult<PluginCategoryRecord> {
         let mut state = self.state.lock().map_err(map_poison)?;
-        let key = (tenant_id, category_code.to_string());
+        let key = (tenant_id, organization_id, category_code.to_string());
         let Some(existing) = state.categories.get(&key) else {
             return Err(PluginsServiceError::NotFound(category_code.to_string()));
         };
@@ -487,14 +535,18 @@ impl PluginsRepository for InMemoryPluginRepository {
     async fn set_categories_status(
         &self,
         tenant_id: u64,
+        organization_id: u64,
         _operator_id: u64,
         source_status: PluginLifecycleStatus,
         target_status: PluginLifecycleStatus,
     ) -> PluginsResult<u64> {
         let mut state = self.state.lock().map_err(map_poison)?;
         let mut moved = 0_u64;
-        for ((key_tenant, _), record) in state.categories.iter_mut() {
-            if *key_tenant != tenant_id || record.lifecycle_status != source_status {
+        for ((key_tenant, key_organization, _), record) in state.categories.iter_mut() {
+            if *key_tenant != tenant_id
+                || *key_organization != organization_id
+                || record.lifecycle_status != source_status
+            {
                 continue;
             }
             record.lifecycle_status = target_status;
@@ -507,11 +559,12 @@ impl PluginsRepository for InMemoryPluginRepository {
     async fn delete_category(
         &self,
         tenant_id: u64,
+        organization_id: u64,
         _operator_id: u64,
         category_code: &str,
     ) -> PluginsResult<PluginCategoryRecord> {
         let mut state = self.state.lock().map_err(map_poison)?;
-        let key = (tenant_id, category_code.to_string());
+        let key = (tenant_id, organization_id, category_code.to_string());
         let Some(existing) = state.categories.get(&key) else {
             return Err(PluginsServiceError::NotFound(category_code.to_string()));
         };
@@ -525,6 +578,7 @@ impl PluginsRepository for InMemoryPluginRepository {
     async fn count_plugins_in_category(
         &self,
         tenant_id: u64,
+        organization_id: u64,
         category_code: &str,
     ) -> PluginsResult<i64> {
         let state = self.state.lock().map_err(map_poison)?;
@@ -533,6 +587,7 @@ impl PluginsRepository for InMemoryPluginRepository {
             .iter()
             .filter(|((tenant, _), record)| {
                 *tenant == tenant_id
+                    && (organization_id == 0 || record.organization_id == organization_id)
                     && record.category_code.as_deref() == Some(category_code)
                     && record.lifecycle_status != PluginLifecycleStatus::Deleted
             })
@@ -543,6 +598,7 @@ impl PluginsRepository for InMemoryPluginRepository {
     async fn apply_category_order(
         &self,
         tenant_id: u64,
+        organization_id: u64,
         _operator_id: u64,
         orders: &[(i64, i32)],
     ) -> PluginsResult<()> {
@@ -550,14 +606,19 @@ impl PluginsRepository for InMemoryPluginRepository {
         let by_id = state
             .categories
             .iter()
-            .filter(|((tenant, _), _)| *tenant == tenant_id)
-            .map(|((_, code), record)| (record.id, code.clone()))
+            .filter(|((tenant, org, _), _)| {
+                *tenant == tenant_id && *org == organization_id
+            })
+            .map(|((_, _, code), record)| (record.id, code.clone()))
             .collect::<HashMap<_, _>>();
         for (id, sort_order) in orders {
             let Some(code) = by_id.get(id) else {
                 continue;
             };
-            if let Some(record) = state.categories.get_mut(&(tenant_id, code.clone())) {
+            if let Some(record) = state
+                .categories
+                .get_mut(&(tenant_id, organization_id, code.clone()))
+            {
                 record.sort_order = *sort_order;
                 record.version = record.version.saturating_add(1);
             }
@@ -589,7 +650,9 @@ impl PluginsRepository for InMemoryPluginRepository {
         user_id: u64,
         visibility: &VisibilityFilter,
     ) -> PluginsResult<Vec<PluginRecord>> {
-        let statuses = self.resolved_category_statuses(tenant_id).await?;
+        let statuses = self
+            .resolved_category_statuses(tenant_id, organization_id)
+            .await?;
         let mut records = self.list_plugins(tenant_id).await?;
         records.retain(|record| {
             record.lifecycle_status == PluginLifecycleStatus::Active
@@ -606,6 +669,7 @@ impl PluginsRepository for InMemoryPluginRepository {
     async fn list_plugins_page(
         &self,
         tenant_id: u64,
+        organization_id: u64,
         filter: &CatalogViewFilter,
         keyword: Option<&str>,
         lifecycle_status: Option<PluginLifecycleStatus>,
@@ -615,6 +679,7 @@ impl PluginsRepository for InMemoryPluginRepository {
         let records = self.list_plugins(tenant_id).await?;
         let filtered = records
             .into_iter()
+            .filter(|record| record.organization_id == organization_id)
             .filter(|record| plugin_in_view(record, filter, keyword))
             .filter(|record| {
                 lifecycle_status.is_none_or(|status| record.lifecycle_status == status)
@@ -679,7 +744,9 @@ impl PluginsRepository for InMemoryPluginRepository {
         plugin_key: &str,
         visibility: &VisibilityFilter,
     ) -> PluginsResult<Option<PluginRecord>> {
-        let statuses = self.resolved_category_statuses(tenant_id).await?;
+        let statuses = self
+            .resolved_category_statuses(tenant_id, organization_id)
+            .await?;
         let state = self.state.lock().map_err(map_poison)?;
         Ok(state
             .plugins
@@ -699,11 +766,12 @@ impl PluginsRepository for InMemoryPluginRepository {
     async fn get_visibility_policy(
         &self,
         tenant_id: u64,
+        organization_id: u64,
     ) -> PluginsResult<VisibilityPolicyRecord> {
         let state = self.state.lock().map_err(map_poison)?;
         Ok(state
             .visibility_policies
-            .get(&tenant_id)
+            .get(&(tenant_id, organization_id))
             .cloned()
             .unwrap_or(VisibilityPolicyRecord {
                 role_restriction_enabled: false,
@@ -716,12 +784,16 @@ impl PluginsRepository for InMemoryPluginRepository {
     async fn update_visibility_policy(
         &self,
         tenant_id: u64,
+        organization_id: u64,
         role_restriction_enabled: bool,
         expected_version: u64,
         updated_by: u64,
     ) -> PluginsResult<VisibilityPolicyRecord> {
         let mut state = self.state.lock().map_err(map_poison)?;
-        let existing = state.visibility_policies.get(&tenant_id).cloned();
+        let existing = state
+            .visibility_policies
+            .get(&(tenant_id, organization_id))
+            .cloned();
         let version = match existing {
             None if expected_version > 1 => {
                 return Err(PluginsServiceError::Conflict(
@@ -742,17 +814,28 @@ impl PluginsRepository for InMemoryPluginRepository {
             updated_at: String::new(),
             updated_by,
         };
-        state.visibility_policies.insert(tenant_id, record.clone());
+        state
+            .visibility_policies
+            .insert((tenant_id, organization_id), record.clone());
         Ok(record)
     }
 
-    async fn get_plugin(&self, tenant_id: u64, plugin_key: &str) -> PluginsResult<PluginRecord> {
+    async fn get_plugin(
+        &self,
+        tenant_id: u64,
+        organization_id: u64,
+        plugin_key: &str,
+    ) -> PluginsResult<PluginRecord> {
         let state = self.state.lock().map_err(map_poison)?;
-        state
+        let record = state
             .plugins
             .get(&(tenant_id, plugin_key.to_string()))
             .cloned()
-            .ok_or_else(|| PluginsServiceError::NotFound(plugin_key.to_string()))
+            .ok_or_else(|| PluginsServiceError::NotFound(plugin_key.to_string()))?;
+        if record.organization_id != organization_id {
+            return Err(PluginsServiceError::NotFound(plugin_key.to_string()));
+        }
+        Ok(record)
     }
 
     async fn create_plugin(
@@ -784,6 +867,7 @@ impl PluginsRepository for InMemoryPluginRepository {
     async fn update_plugin(
         &self,
         tenant_id: u64,
+        organization_id: u64,
         _operator_id: u64,
         plugin_key: &str,
         record: PluginRecord,
@@ -793,6 +877,9 @@ impl PluginsRepository for InMemoryPluginRepository {
         let Some(existing) = state.plugins.get(&key) else {
             return Err(PluginsServiceError::NotFound(plugin_key.to_string()));
         };
+        if existing.organization_id != organization_id {
+            return Err(PluginsServiceError::NotFound(plugin_key.to_string()));
+        }
         let mut updated = record;
         updated.id = existing.id;
         updated.uuid = existing.uuid.clone();
@@ -806,6 +893,7 @@ impl PluginsRepository for InMemoryPluginRepository {
     async fn set_plugins_status(
         &self,
         tenant_id: u64,
+        organization_id: u64,
         _operator_id: u64,
         source_status: PluginLifecycleStatus,
         target_status: PluginLifecycleStatus,
@@ -818,7 +906,10 @@ impl PluginsRepository for InMemoryPluginRepository {
             .map(str::to_lowercase);
         let mut moved = 0_u64;
         for ((key_tenant, _), record) in state.plugins.iter_mut() {
-            if *key_tenant != tenant_id || record.lifecycle_status != source_status {
+            if *key_tenant != tenant_id
+                || record.organization_id != organization_id
+                || record.lifecycle_status != source_status
+            {
                 continue;
             }
             if let Some(expected) = &narrowed {
@@ -838,12 +929,20 @@ impl PluginsRepository for InMemoryPluginRepository {
         Ok(moved)
     }
 
-    async fn delete_plugin(&self, tenant_id: u64, plugin_key: &str) -> PluginsResult<PluginRecord> {
+    async fn delete_plugin(
+        &self,
+        tenant_id: u64,
+        organization_id: u64,
+        plugin_key: &str,
+    ) -> PluginsResult<PluginRecord> {
         let mut state = self.state.lock().map_err(map_poison)?;
         let key = (tenant_id, plugin_key.to_string());
         let Some(existing) = state.plugins.get(&key) else {
             return Err(PluginsServiceError::NotFound(plugin_key.to_string()));
         };
+        if existing.organization_id != organization_id {
+            return Err(PluginsServiceError::NotFound(plugin_key.to_string()));
+        }
         let mut deleted = existing.clone();
         deleted.lifecycle_status = sdkwork_plugins_contract::PluginLifecycleStatus::Deleted;
         state.plugins.remove(&key);

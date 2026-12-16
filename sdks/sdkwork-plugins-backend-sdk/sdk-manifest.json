@@ -33,7 +33,7 @@
   "baseUrl": "http://127.0.0.1:18101",
   "standardProfile": "sdkwork-v3",
   "fixedSdkVersion": "0.1.0",
-  "ownerOnlyOperationCount": 16,
+  "ownerOnlyOperationCount": 17,
   "operations": [
     {
       "method": "POST",
@@ -114,6 +114,11 @@
       "method": "PUT",
       "operationId": "pluginsAdmin.updateVisibilityPolicy",
       "path": "/backend/v3/api/plugins/visibility_policy"
+    },
+    {
+      "method": "POST",
+      "operationId": "pluginsAdmin.uploadArchive",
+      "path": "/backend/v3/api/plugins/upload_archive"
     }
   ],
   "managedBy": "tools/plugins_sdk_generator_runner.mjs"

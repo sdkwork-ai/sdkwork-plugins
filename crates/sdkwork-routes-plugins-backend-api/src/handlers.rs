@@ -17,6 +17,7 @@ pub fn default_category_record(category_code: String, name: String) -> PluginCat
     PluginCategoryRecord {
         id: 0,
         uuid: String::new(),
+        organization_id: 0,
         category_code,
         name,
         description: None,
@@ -105,6 +106,7 @@ pub fn default_plugin_record(
 pub async fn list_categories<R: sdkwork_intelligence_plugins_service::PluginsRepository>(
     service: &PluginsService<R>,
     tenant_id: u64,
+    organization_id: u64,
     query: &SdkWorkListQuery,
 ) -> ApiResult<SdkWorkPageData<PluginCategoryRecord>> {
     query.validate()?;
@@ -115,6 +117,7 @@ pub async fn list_categories<R: sdkwork_intelligence_plugins_service::PluginsRep
     let (items, total) = service
         .list_categories_page(
             tenant_id,
+            organization_id,
             &query.catalog_filter(),
             query.search_keyword(),
             lifecycle_status,
@@ -135,11 +138,12 @@ fn page_window(query: &SdkWorkListQuery) -> (i64, i64) {
 pub async fn upsert_featured_shelf<R: sdkwork_intelligence_plugins_service::PluginsRepository>(
     service: &PluginsService<R>,
     tenant_id: u64,
+    organization_id: u64,
     operator_id: u64,
     command: sdkwork_intelligence_plugins_service::UpsertFeaturedShelfCommand,
 ) -> ApiResult<SdkWorkResourceData<FeaturedShelfRecord>> {
     let shelf = service
-        .upsert_featured_shelf(tenant_id, operator_id, &command)
+        .upsert_featured_shelf(tenant_id, organization_id, operator_id, &command)
         .await?;
     Ok(item_data(shelf))
 }
@@ -147,11 +151,12 @@ pub async fn upsert_featured_shelf<R: sdkwork_intelligence_plugins_service::Plug
 pub async fn delete_featured_shelf<R: sdkwork_intelligence_plugins_service::PluginsRepository>(
     service: &PluginsService<R>,
     tenant_id: u64,
+    organization_id: u64,
     scope: &str,
     shelf_code: &str,
 ) -> ApiResult<()> {
     service
-        .delete_featured_shelf(tenant_id, scope, shelf_code)
+        .delete_featured_shelf(tenant_id, organization_id, scope, shelf_code)
         .await?;
     Ok(())
 }
@@ -159,11 +164,12 @@ pub async fn delete_featured_shelf<R: sdkwork_intelligence_plugins_service::Plug
 pub async fn create_category<R: sdkwork_intelligence_plugins_service::PluginsRepository>(
     service: &PluginsService<R>,
     tenant_id: u64,
+    organization_id: u64,
     operator_id: u64,
     command: CreatePluginCategoryCommand,
 ) -> ApiResult<SdkWorkResourceData<PluginCategoryRecord>> {
     let created = service
-        .create_category(tenant_id, operator_id, command)
+        .create_category(tenant_id, organization_id, operator_id, command)
         .await?;
     Ok(item_data(created))
 }
@@ -171,12 +177,13 @@ pub async fn create_category<R: sdkwork_intelligence_plugins_service::PluginsRep
 pub async fn update_category<R: sdkwork_intelligence_plugins_service::PluginsRepository>(
     service: &PluginsService<R>,
     tenant_id: u64,
+    organization_id: u64,
     operator_id: u64,
     category_code: &str,
     command: UpdatePluginCategoryCommand,
 ) -> ApiResult<SdkWorkResourceData<PluginCategoryRecord>> {
     let updated = service
-        .update_category(tenant_id, operator_id, category_code, command)
+        .update_category(tenant_id, organization_id, operator_id, category_code, command)
         .await?;
     Ok(item_data(updated))
 }
@@ -184,11 +191,12 @@ pub async fn update_category<R: sdkwork_intelligence_plugins_service::PluginsRep
 pub async fn delete_category<R: sdkwork_intelligence_plugins_service::PluginsRepository>(
     service: &PluginsService<R>,
     tenant_id: u64,
+    organization_id: u64,
     operator_id: u64,
     category_code: &str,
 ) -> ApiResult<()> {
     service
-        .delete_category(tenant_id, operator_id, category_code)
+        .delete_category(tenant_id, organization_id, operator_id, category_code)
         .await?;
     Ok(())
 }
@@ -197,12 +205,13 @@ pub async fn delete_category<R: sdkwork_intelligence_plugins_service::PluginsRep
 pub async fn move_category<R: sdkwork_intelligence_plugins_service::PluginsRepository>(
     service: &PluginsService<R>,
     tenant_id: u64,
+    organization_id: u64,
     operator_id: u64,
     category_code: &str,
     command: MovePluginCategoryCommand,
 ) -> ApiResult<SdkWorkCommandData> {
     service
-        .move_category(tenant_id, operator_id, category_code, command)
+        .move_category(tenant_id, organization_id, operator_id, category_code, command)
         .await?;
     Ok(SdkWorkCommandData::accepted())
 }
@@ -210,6 +219,7 @@ pub async fn move_category<R: sdkwork_intelligence_plugins_service::PluginsRepos
 pub async fn list_plugins<R: sdkwork_intelligence_plugins_service::PluginsRepository>(
     service: &PluginsService<R>,
     tenant_id: u64,
+    organization_id: u64,
     query: &SdkWorkListQuery,
 ) -> ApiResult<SdkWorkPageData<PluginRecord>> {
     query.validate()?;
@@ -218,6 +228,7 @@ pub async fn list_plugins<R: sdkwork_intelligence_plugins_service::PluginsReposi
     let (items, total) = service
         .list_plugins_page(
             tenant_id,
+            organization_id,
             &query.catalog_filter(),
             query.search_keyword(),
             lifecycle_status,
@@ -244,12 +255,13 @@ pub async fn create_plugin<R: sdkwork_intelligence_plugins_service::PluginsRepos
 pub async fn update_plugin<R: sdkwork_intelligence_plugins_service::PluginsRepository>(
     service: &PluginsService<R>,
     tenant_id: u64,
+    organization_id: u64,
     operator_id: u64,
     plugin_key: &str,
     command: sdkwork_intelligence_plugins_service::UpdatePluginCommand,
 ) -> ApiResult<SdkWorkResourceData<PluginRecord>> {
     let updated = service
-        .update_plugin(tenant_id, operator_id, plugin_key, command)
+        .update_plugin(tenant_id, organization_id, operator_id, plugin_key, command)
         .await?;
     Ok(item_data(updated))
 }
@@ -257,9 +269,12 @@ pub async fn update_plugin<R: sdkwork_intelligence_plugins_service::PluginsRepos
 pub async fn delete_plugin<R: sdkwork_intelligence_plugins_service::PluginsRepository>(
     service: &PluginsService<R>,
     tenant_id: u64,
+    organization_id: u64,
     plugin_key: &str,
 ) -> ApiResult<()> {
-    service.delete_plugin(tenant_id, plugin_key).await?;
+    service
+        .delete_plugin(tenant_id, organization_id, plugin_key)
+        .await?;
     Ok(())
 }
 
@@ -291,12 +306,19 @@ fn bulk_result(
 pub async fn set_plugins_status<R: sdkwork_intelligence_plugins_service::PluginsRepository>(
     service: &PluginsService<R>,
     tenant_id: u64,
+    organization_id: u64,
     operator_id: u64,
     target_status: PluginLifecycleStatus,
     category_code: Option<&str>,
 ) -> ApiResult<BulkSetStatusResult> {
     let updated_count = service
-        .set_plugins_status(tenant_id, operator_id, target_status, category_code)
+        .set_plugins_status(
+            tenant_id,
+            organization_id,
+            operator_id,
+            target_status,
+            category_code,
+        )
         .await?;
     bulk_result(target_status, updated_count)
 }
@@ -305,11 +327,12 @@ pub async fn set_plugins_status<R: sdkwork_intelligence_plugins_service::Plugins
 pub async fn set_categories_status<R: sdkwork_intelligence_plugins_service::PluginsRepository>(
     service: &PluginsService<R>,
     tenant_id: u64,
+    organization_id: u64,
     operator_id: u64,
     target_status: PluginLifecycleStatus,
 ) -> ApiResult<BulkSetStatusResult> {
     let updated_count = service
-        .set_categories_status(tenant_id, operator_id, target_status)
+        .set_categories_status(tenant_id, organization_id, operator_id, target_status)
         .await?;
     bulk_result(target_status, updated_count)
 }
@@ -321,9 +344,12 @@ pub async fn set_categories_status<R: sdkwork_intelligence_plugins_service::Plug
 pub async fn list_featured_shelves_admin<R: sdkwork_intelligence_plugins_service::PluginsRepository>(
     service: &PluginsService<R>,
     tenant_id: u64,
+    organization_id: u64,
     scope: &str,
 ) -> ApiResult<SdkWorkPageData<FeaturedShelfRecord>> {
-    let shelves = service.list_featured_shelves(tenant_id, scope).await?;
+    let shelves = service
+        .list_featured_shelves(tenant_id, organization_id, scope)
+        .await?;
     let total = shelves.len() as i64;
     Ok(SdkWorkPageData {
         items: shelves,

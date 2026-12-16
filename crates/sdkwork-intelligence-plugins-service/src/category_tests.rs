@@ -60,11 +60,11 @@ fn plugin_command(plugin_key: &str, category_code: Option<&str>) -> CreatePlugin
 async fn create_category_appends_after_the_last_registry_row() {
     let service = service();
     let first = service
-        .create_category(TENANT, OPERATOR, create_command("official", "Official"))
+        .create_category(TENANT, 0, OPERATOR, create_command("official", "Official"))
         .await
         .expect("first category");
     let second = service
-        .create_category(TENANT, OPERATOR, create_command("tools", "Tools"))
+        .create_category(TENANT, 0, OPERATOR, create_command("tools", "Tools"))
         .await
         .expect("second category");
 
@@ -78,11 +78,11 @@ async fn create_category_appends_after_the_last_registry_row() {
 async fn create_category_rejects_a_code_that_already_exists() {
     let service = service();
     service
-        .create_category(TENANT, OPERATOR, create_command("official", "Official"))
+        .create_category(TENANT, 0, OPERATOR, create_command("official", "Official"))
         .await
         .expect("first category");
     let error = service
-        .create_category(TENANT, OPERATOR, create_command("official", "Duplicate"))
+        .create_category(TENANT, 0, OPERATOR, create_command("official", "Duplicate"))
         .await
         .expect_err("duplicate code must be rejected");
     assert!(matches!(error, PluginsServiceError::InvalidArgument(_)));
@@ -94,7 +94,7 @@ async fn create_category_keeps_an_explicit_sort_order() {
     let mut command = create_command("official", "Official");
     command.sort_order = Some(5);
     let created = service
-        .create_category(TENANT, OPERATOR, command)
+        .create_category(TENANT, 0, OPERATOR, command)
         .await
         .expect("category");
     assert_eq!(5, created.sort_order);
@@ -104,13 +104,14 @@ async fn create_category_keeps_an_explicit_sort_order() {
 async fn update_category_applies_only_the_fields_it_carries() {
     let service = service();
     service
-        .create_category(TENANT, OPERATOR, create_command("official", "Official"))
+        .create_category(TENANT, 0, OPERATOR, create_command("official", "Official"))
         .await
         .expect("category");
 
     let updated = service
         .update_category(
             TENANT,
+            0,
             OPERATOR,
             "official",
             UpdatePluginCategoryCommand {
@@ -134,13 +135,14 @@ async fn update_category_applies_only_the_fields_it_carries() {
 async fn update_category_can_disable_and_reenable_but_never_delete() {
     let service = service();
     service
-        .create_category(TENANT, OPERATOR, create_command("official", "Official"))
+        .create_category(TENANT, 0, OPERATOR, create_command("official", "Official"))
         .await
         .expect("category");
 
     let disabled = service
         .update_category(
             TENANT,
+            0,
             OPERATOR,
             "official",
             UpdatePluginCategoryCommand {
@@ -155,6 +157,7 @@ async fn update_category_can_disable_and_reenable_but_never_delete() {
     let reenabled = service
         .update_category(
             TENANT,
+            0,
             OPERATOR,
             "official",
             UpdatePluginCategoryCommand {
@@ -170,6 +173,7 @@ async fn update_category_can_disable_and_reenable_but_never_delete() {
     let error = service
         .update_category(
             TENANT,
+            0,
             OPERATOR,
             "official",
             UpdatePluginCategoryCommand {
@@ -186,7 +190,7 @@ async fn update_category_can_disable_and_reenable_but_never_delete() {
 async fn delete_category_refuses_a_category_that_plugins_still_reference() {
     let service = service();
     service
-        .create_category(TENANT, OPERATOR, create_command("official", "Official"))
+        .create_category(TENANT, 0, OPERATOR, create_command("official", "Official"))
         .await
         .expect("category");
     service
@@ -200,28 +204,28 @@ async fn delete_category_refuses_a_category_that_plugins_still_reference() {
         .expect("plugin");
 
     let error = service
-        .delete_category(TENANT, OPERATOR, "official")
+        .delete_category(TENANT, 0, OPERATOR, "official")
         .await
         .expect_err("a referenced category must not be deleted");
     assert!(matches!(error, PluginsServiceError::InvalidArgument(_)));
-    assert!(service.get_category(TENANT, "official").await.is_ok());
+    assert!(service.get_category(TENANT, 0, "official").await.is_ok());
 }
 
 #[tokio::test]
 async fn delete_category_soft_deletes_an_unreferenced_category() {
     let service = service();
     service
-        .create_category(TENANT, OPERATOR, create_command("official", "Official"))
+        .create_category(TENANT, 0, OPERATOR, create_command("official", "Official"))
         .await
         .expect("category");
 
     let deleted = service
-        .delete_category(TENANT, OPERATOR, "official")
+        .delete_category(TENANT, 0, OPERATOR, "official")
         .await
         .expect("delete");
     assert_eq!(PluginLifecycleStatus::Deleted, deleted.lifecycle_status);
     assert!(matches!(
-        service.get_category(TENANT, "official").await,
+        service.get_category(TENANT, 0, "official").await,
         Err(PluginsServiceError::NotFound(_))
     ));
 }
@@ -235,7 +239,7 @@ async fn move_category_swaps_neighbours_and_renumbers_the_registry() {
         ("data", "Data"),
     ] {
         service
-            .create_category(TENANT, OPERATOR, create_command(code, name))
+            .create_category(TENANT, 0, OPERATOR, create_command(code, name))
             .await
             .expect("category");
     }
@@ -243,6 +247,7 @@ async fn move_category_swaps_neighbours_and_renumbers_the_registry() {
     service
         .move_category(
             TENANT,
+            0,
             OPERATOR,
             "data",
             MovePluginCategoryCommand {
@@ -252,7 +257,7 @@ async fn move_category_swaps_neighbours_and_renumbers_the_registry() {
         .await
         .expect("move up");
 
-    let categories = service.list_categories(TENANT).await.expect("list");
+    let categories = service.list_categories(TENANT, 0).await.expect("list");
     let codes = categories
         .iter()
         .map(|record| record.category_code.as_str())
@@ -273,7 +278,7 @@ async fn move_category_rejects_moves_past_the_registry_edges() {
     let service = service();
     for (code, name) in [("official", "Official"), ("tools", "Tools")] {
         service
-            .create_category(TENANT, OPERATOR, create_command(code, name))
+            .create_category(TENANT, 0, OPERATOR, create_command(code, name))
             .await
             .expect("category");
     }
@@ -281,6 +286,7 @@ async fn move_category_rejects_moves_past_the_registry_edges() {
     let first = service
         .move_category(
             TENANT,
+            0,
             OPERATOR,
             "official",
             MovePluginCategoryCommand {
@@ -294,6 +300,7 @@ async fn move_category_rejects_moves_past_the_registry_edges() {
     let last = service
         .move_category(
             TENANT,
+            0,
             OPERATOR,
             "tools",
             MovePluginCategoryCommand {
@@ -307,6 +314,7 @@ async fn move_category_rejects_moves_past_the_registry_edges() {
     let missing = service
         .move_category(
             TENANT,
+            0,
             OPERATOR,
             "missing",
             MovePluginCategoryCommand {
@@ -336,7 +344,7 @@ async fn create_category_normalizes_tags_and_attributes() {
         .insert("  ".to_string(), "ignored".to_string());
 
     let created = service
-        .create_category(TENANT, OPERATOR, command)
+        .create_category(TENANT, 0, OPERATOR, command)
         .await
         .expect("category");
 
@@ -352,13 +360,13 @@ async fn create_category_normalizes_tags_and_attributes() {
 async fn create_category_rejects_a_cycle_and_excessive_depth() {
     let service = service();
     let root = service
-        .create_category(TENANT, OPERATOR, create_command("root", "Root"))
+        .create_category(TENANT, 0, OPERATOR, create_command("root", "Root"))
         .await
         .expect("root");
     let mut child_command = create_command("child", "Child");
     child_command.parent_id = Some(root.id);
     let child = service
-        .create_category(TENANT, OPERATOR, child_command)
+        .create_category(TENANT, 0, OPERATOR, child_command)
         .await
         .expect("child");
 
@@ -366,6 +374,7 @@ async fn create_category_rejects_a_cycle_and_excessive_depth() {
     let cycle = service
         .update_category(
             TENANT,
+            0,
             OPERATOR,
             "root",
             UpdatePluginCategoryCommand {
@@ -384,7 +393,7 @@ async fn create_category_rejects_a_cycle_and_excessive_depth() {
         let mut command = create_command(&code, &code);
         command.parent_id = Some(parent_id);
         let created = service
-            .create_category(TENANT, OPERATOR, command)
+            .create_category(TENANT, 0, OPERATOR, command)
             .await
             .expect("nested category");
         parent_id = created.id;
@@ -392,7 +401,7 @@ async fn create_category_rejects_a_cycle_and_excessive_depth() {
     let mut too_deep = create_command("too-deep", "Too Deep");
     too_deep.parent_id = Some(parent_id);
     let error = service
-        .create_category(TENANT, OPERATOR, too_deep)
+        .create_category(TENANT, 0, OPERATOR, too_deep)
         .await
         .expect_err("depth cap");
     assert!(matches!(error, PluginsServiceError::InvalidArgument(_)));
@@ -402,25 +411,26 @@ async fn create_category_rejects_a_cycle_and_excessive_depth() {
 async fn move_category_reorders_only_its_sibling_group() {
     let service = service();
     let root = service
-        .create_category(TENANT, OPERATOR, create_command("root", "Root"))
+        .create_category(TENANT, 0, OPERATOR, create_command("root", "Root"))
         .await
         .expect("root");
     for (code, name) in [("child-b", "B"), ("child-c", "C")] {
         let mut command = create_command(code, name);
         command.parent_id = Some(root.id);
         service
-            .create_category(TENANT, OPERATOR, command)
+            .create_category(TENANT, 0, OPERATOR, command)
             .await
             .expect("child");
     }
     let sibling_root = service
-        .create_category(TENANT, OPERATOR, create_command("other-root", "Other"))
+        .create_category(TENANT, 0, OPERATOR, create_command("other-root", "Other"))
         .await
         .expect("other root");
 
     service
         .move_category(
             TENANT,
+            0,
             OPERATOR,
             "child-c",
             MovePluginCategoryCommand {
@@ -430,7 +440,7 @@ async fn move_category_reorders_only_its_sibling_group() {
         .await
         .expect("move child up");
 
-    let categories = service.list_categories(TENANT).await.expect("list");
+    let categories = service.list_categories(TENANT, 0).await.expect("list");
     let children = categories
         .iter()
         .filter(|record| record.parent_id == root.id)
@@ -442,4 +452,40 @@ async fn move_category_reorders_only_its_sibling_group() {
         .find(|record| record.category_code == "other-root")
         .expect("other root");
     assert_eq!(sibling_root.sort_order, untouched.sort_order);
+}
+
+#[tokio::test]
+async fn categories_with_the_same_code_are_isolated_per_organization() {
+    let service = service();
+    let first = service
+        .create_category(TENANT, 1, OPERATOR, create_command("official", "Org One"))
+        .await
+        .expect("organization one category");
+    assert_eq!(first.organization_id, 1);
+    let second = service
+        .create_category(TENANT, 2, OPERATOR, create_command("official", "Org Two"))
+        .await
+        .expect("organization two may reuse the code");
+    assert_eq!(second.organization_id, 2);
+    assert_ne!(first.id, second.id);
+
+    let one = service
+        .list_categories(TENANT, 1)
+        .await
+        .expect("organization one taxonomy");
+    assert_eq!(one.len(), 1);
+    assert_eq!(one[0].organization_id, 1);
+    assert_eq!(one[0].name, "Org One");
+
+    let two = service
+        .list_categories(TENANT, 2)
+        .await
+        .expect("organization two taxonomy");
+    assert_eq!(two.len(), 1);
+    assert_eq!(two[0].name, "Org Two");
+
+    assert!(matches!(
+        service.get_category(TENANT, 3, "official").await,
+        Err(PluginsServiceError::NotFound(_))
+    ));
 }

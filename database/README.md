@@ -30,9 +30,15 @@ tables). Layout follows DATABASE_FRAMEWORK_SPEC.md:
 | `plugin_catalog_state` | The maintained catalogue size and revision of one tenant. `item_count` answers the marketplace page total and `revision` bumps on every plugin write. It is derived data: a page for a tenant without a row counts the same predicates instead, so a database that has not written one yet still pages correctly. |
 
 `ai_plugin.source_json` stores the SDKWork-owned artifact source used by the
-admin forms (a Drive archive, an existing Drive directory, or a Git repository
-path). It is separate from the catalog's `install_target` rows: a managed
-plugin authored in the admin console is not a dsh-market catalog entry.
+admin forms (a Drive archive, an existing Drive directory, a Git repository
+path, or a ZIP archive uploaded through `pluginsAdmin.uploadArchive` and
+stored content-addressed by this service). The `upload` kind is opened by
+migration `0012_plugin_upload_artifact_source`, whose integrity constraint
+pins the storage key to the checksum plus `.zip` and the size inside the
+10 MiB archive bound; artifact creation rejects an upload source whose bytes
+were never stored. It is separate from the catalog's `install_target` rows:
+a managed plugin authored in the admin console is not a dsh-market catalog
+entry.
 
 ## dsh-market catalog snapshot
 

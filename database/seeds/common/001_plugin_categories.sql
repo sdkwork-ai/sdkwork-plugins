@@ -97,4 +97,4 @@ VALUES
         60,
         1
     )
-ON CONFLICT (tenant_id, category_code) DO NOTHING;
+ON CONFLICT (tenant_id, organization_id, category_code) DO NOTHING;

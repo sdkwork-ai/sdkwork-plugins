@@ -141,6 +141,38 @@ fn validate_artifact_source(source: &PluginArtifactSource) -> PluginsResult<()> 
         PluginArtifactSource::DriveDirectory { drive_uri } => {
             validate_drive_uri(drive_uri)?;
         }
+        PluginArtifactSource::Upload {
+            storage_key,
+            checksum_sha256,
+            size_bytes,
+        } => {
+            if !sdkwork_plugins_contract::is_valid_archive_storage_key(storage_key) {
+                return Err(PluginsServiceError::InvalidArgument(
+                    "storage_key must be the archive's lowercase sha256 followed by .zip"
+                        .to_string(),
+                ));
+            }
+            let checksum_pattern = regex_lite::Regex::new(SHA256_PATTERN)
+                .map_err(|error| PluginsServiceError::Repository(error.to_string()))?;
+            if !checksum_pattern.is_match(checksum_sha256) {
+                return Err(PluginsServiceError::InvalidArgument(
+                    "checksum_sha256 must be 64 lowercase hexadecimal characters".to_string(),
+                ));
+            }
+            if storage_key != &format!("{checksum_sha256}.zip") {
+                return Err(PluginsServiceError::InvalidArgument(
+                    "storage_key must be the checksum_sha256 followed by .zip".to_string(),
+                ));
+            }
+            if *size_bytes == 0
+                || *size_bytes > sdkwork_plugins_contract::MAX_UPLOADED_ARCHIVE_BYTES
+            {
+                return Err(PluginsServiceError::InvalidArgument(format!(
+                    "size_bytes must be between 1 and {}",
+                    sdkwork_plugins_contract::MAX_UPLOADED_ARCHIVE_BYTES
+                )));
+            }
+        }
         PluginArtifactSource::Git {
             repository_url,
             repository_path,
@@ -215,7 +247,11 @@ fn validate_marketplace_metadata(metadata: &PluginMarketplaceMetadata) -> Plugin
             "marketplaceMetadata.provider must not be empty".to_string(),
         ));
     }
-    if metadata.categories.iter().any(|value| value.trim().is_empty()) {
+    if metadata
+        .categories
+        .iter()
+        .any(|value| value.trim().is_empty())
+    {
         return Err(PluginsServiceError::InvalidArgument(
             "marketplaceMetadata.categories must not contain empty values".to_string(),
         ));
@@ -469,6 +505,7 @@ pub fn validate_lifecycle_status(status: PluginLifecycleStatus) -> PluginsResult
 
 pub fn category_record_from_create(
     _tenant_id: u64,
+    organization_id: u64,
     operator_id: u64,
     command: &CreatePluginCategoryCommand,
 ) -> PluginsResult<PluginCategoryRecord> {
@@ -480,6 +517,7 @@ pub fn category_record_from_create(
     let record = PluginCategoryRecord {
         id: 0,
         uuid: String::new(),
+        organization_id,
         category_code: trim(command.category_code.as_str()),
         name: trim(command.name.as_str()),
         description: command.description.clone(),
