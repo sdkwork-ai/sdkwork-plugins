@@ -1,7 +1,7 @@
 import { backendApiPath } from './paths';
 import type { ApiRequestOptions, HttpClient } from '../http/client';
 
-import type { CreatePluginCategoryCommand, CreatePluginCommand, FeaturedShelfRecord, MovePluginCategoryCommand, PageInfo, PluginBulkSetStatusResult, PluginCategoryRecord, PluginRecord, SdkWorkCommandData, SetPluginCategoriesStatusCommand, SetPluginsStatusCommand, UpdatePluginCategoryCommand, UpdatePluginCommand, UpdateVisibilityPolicyCommand, UploadedPluginArchive, UploadPluginArchiveCommand, UpsertFeaturedShelfCommand, VisibilityPolicyRecord } from '../types';
+import type { CreatePluginCategoryCommand, CreatePluginCommand, FeaturedShelfRecord, MovePluginCategoryCommand, PageInfo, PluginBulkSetStatusResult, PluginCategoryRecord, PluginRecord, PluginSummary, SdkWorkCommandData, SetPluginCategoriesStatusCommand, SetPluginsStatusCommand, UpdatePluginCategoryCommand, UpdatePluginCommand, UpdateVisibilityPolicyCommand, UploadedPluginArchive, UploadPluginArchiveCommand, UpsertFeaturedShelfCommand, VisibilityPolicyRecord } from '../types';
 
 
 export interface PluginsAdminFeaturedShelvesListParams {
@@ -47,6 +47,13 @@ export interface PluginsAdminListPluginsParams {
   page?: number;
   pageSize?: number;
   cursor?: string;
+  q?: string;
+  categoryCode?: string;
+  roleCodes?: string;
+  lifecycleStatus?: 'draft' | 'active' | 'disabled' | 'archived';
+}
+
+export interface PluginsAdminSummarizePluginsParams {
   q?: string;
   categoryCode?: string;
   roleCodes?: string;
@@ -112,6 +119,17 @@ export class PluginsAdminApi {
 /** Plugins pluginsAdmin.createPlugin */
   async createPlugin(body: CreatePluginCommand, requestOptions?: ApiRequestOptions): Promise<PluginRecord> {
     return this.client.request<PluginRecord>(backendApiPath(`/plugins`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'POST' as any, body, contentType: 'application/json', sdkworkUnwrapKind: 'item' });
+  }
+
+/** Plugins pluginsAdmin.summarizePlugins */
+  async summarizePlugins(params?: PluginsAdminSummarizePluginsParams, requestOptions?: ApiRequestOptions): Promise<PluginSummary> {
+    const query = buildQueryString([
+      { name: 'q', value: params?.q, style: 'form', explode: true, allowReserved: false },
+      { name: 'category_code', value: params?.categoryCode, style: 'form', explode: true, allowReserved: false },
+      { name: 'role_codes', value: params?.roleCodes, style: 'form', explode: true, allowReserved: false },
+      { name: 'lifecycle_status', value: params?.lifecycleStatus, style: 'form', explode: true, allowReserved: false },
+    ]);
+    return this.client.request<PluginSummary>(appendQueryString(backendApiPath(`/plugins/summary`), query), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'GET' as any, sdkworkUnwrapKind: 'data' });
   }
 
 /** Plugins pluginsAdmin.updatePlugin */

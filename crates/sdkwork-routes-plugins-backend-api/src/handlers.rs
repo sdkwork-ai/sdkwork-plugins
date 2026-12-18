@@ -6,10 +6,12 @@ use sdkwork_intelligence_plugins_service::{
     UpdatePluginCategoryCommand,
 };
 use sdkwork_featured_contract::{FeaturedShelfItemRecord, FeaturedShelfRecord};
-use sdkwork_plugins_contract::{PluginCategoryRecord, PluginLifecycleStatus, PluginRecord};
+use sdkwork_plugins_contract::{
+    PluginCategoryRecord, PluginLifecycleStatus, PluginRecord, PluginSummary,
+};
 use sdkwork_utils_rust::{SdkWorkCommandData, SdkWorkPageData, SdkWorkResourceData};
 
-use crate::list_query::SdkWorkListQuery;
+use crate::list_query::{PluginSummaryQuery, SdkWorkListQuery};
 use crate::response::{item_data, page_data_from_total, ApiResult};
 
 /// Blank category record in the shape the service expects on upsert.
@@ -237,6 +239,26 @@ pub async fn list_plugins<R: sdkwork_intelligence_plugins_service::PluginsReposi
         )
         .await?;
     Ok(page_data_from_total(items, total, query))
+}
+
+/// Tenant-and-organization-scoped counts over every plugin row matching the
+/// list filters, independent of any page window.
+pub async fn summarize_plugins<R: sdkwork_intelligence_plugins_service::PluginsRepository>(
+    service: &PluginsService<R>,
+    tenant_id: u64,
+    organization_id: u64,
+    query: &PluginSummaryQuery,
+) -> ApiResult<PluginSummary> {
+    let lifecycle_status = query.lifecycle_status_filter()?;
+    Ok(service
+        .summarize_plugins(
+            tenant_id,
+            organization_id,
+            &query.catalog_filter(),
+            query.search_keyword(),
+            lifecycle_status,
+        )
+        .await?)
 }
 
 pub async fn create_plugin<R: sdkwork_intelligence_plugins_service::PluginsRepository>(

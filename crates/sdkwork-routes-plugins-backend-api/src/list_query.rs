@@ -69,38 +69,66 @@ impl SdkWorkListQuery {
     }
 
     pub fn search_keyword(&self) -> Option<&str> {
-        self.q
-            .as_deref()
-            .map(str::trim)
-            .filter(|value| !value.is_empty())
+        normalized_keyword(self.q.as_deref())
     }
 
     /// Parses the admin lifecycle narrowing. Unknown values and `deleted`
     /// (soft-deleted rows are never listable) are a typed `40003` rejection
     /// instead of a silently widened listing.
     pub fn lifecycle_status_filter(&self) -> Result<Option<PluginLifecycleStatus>, ApiProblem> {
-        let Some(raw) = self
-            .lifecycle_status
-            .as_deref()
-            .map(str::trim)
-            .filter(|value| !value.is_empty())
-        else {
-            return Ok(None);
-        };
-        match raw.to_ascii_lowercase().as_str() {
-            "draft" => Ok(Some(PluginLifecycleStatus::Draft)),
-            "active" => Ok(Some(PluginLifecycleStatus::Active)),
-            "disabled" => Ok(Some(PluginLifecycleStatus::Disabled)),
-            "archived" => Ok(Some(PluginLifecycleStatus::Archived)),
-            _ => Err(ApiProblem::invalid_parameter(format!(
-                "lifecycle_status must be one of draft, active, disabled, archived; got {raw}"
-            ))),
-        }
+        parse_lifecycle_status(self.lifecycle_status.as_deref())
     }
 
     /// Normalized catalog view: the default keeps every category and role.
     pub fn catalog_filter(&self) -> CatalogViewFilter {
         self.catalog.to_filter()
+    }
+}
+
+/// The filter vocabulary of `pluginsAdmin.summarizePlugins`: the list query's
+/// keyword, catalog view and lifecycle narrowing without pagination fields.
+/// Page tokens are not part of the summary contract and never alter its
+/// aggregate.
+#[derive(Debug, Default, Deserialize)]
+pub struct PluginSummaryQuery {
+    pub q: Option<String>,
+    pub lifecycle_status: Option<String>,
+    #[serde(flatten)]
+    pub catalog: CatalogViewQuery,
+}
+
+impl PluginSummaryQuery {
+    pub fn search_keyword(&self) -> Option<&str> {
+        normalized_keyword(self.q.as_deref())
+    }
+
+    pub fn lifecycle_status_filter(&self) -> Result<Option<PluginLifecycleStatus>, ApiProblem> {
+        parse_lifecycle_status(self.lifecycle_status.as_deref())
+    }
+
+    pub fn catalog_filter(&self) -> CatalogViewFilter {
+        self.catalog.to_filter()
+    }
+}
+
+fn normalized_keyword(value: Option<&str>) -> Option<&str> {
+    value.map(str::trim).filter(|value| !value.is_empty())
+}
+
+fn parse_lifecycle_status(
+    value: Option<&str>,
+) -> Result<Option<PluginLifecycleStatus>, ApiProblem> {
+    let Some(raw) = normalized_keyword(value) else {
+        return Ok(None);
+    };
+    match raw.to_ascii_lowercase().as_str() {
+        "draft" => Ok(Some(PluginLifecycleStatus::Draft)),
+        "active" => Ok(Some(PluginLifecycleStatus::Active)),
+        "disabled" => Ok(Some(PluginLifecycleStatus::Disabled)),
+        "archived" => Ok(Some(PluginLifecycleStatus::Archived)),
+        _ => Err(ApiProblem::invalid_parameter(format!(
+            "lifecycle_status must be one of draft, active, disabled, archived; got {raw}"
+        ))),
     }
 }
 
@@ -270,6 +298,27 @@ mod tests {
         assert_eq!(query.page, None);
         let filter = query.catalog_filter();
         assert_eq!(filter.category_code(), None);
+        assert_eq!(
+            filter.role_codes(),
+            ["org_admin".to_string(), "org_auditor".to_string()].as_slice()
+        );
+    }
+
+    #[test]
+    fn summary_query_parses_the_list_filters_without_pagination() {
+        let query: PluginSummaryQuery = serde_urlencoded::from_str(
+            "q=image&category_code=image-processing&role_codes=org_admin,org_auditor&lifecycle_status=active",
+        )
+        .expect("summary query parses");
+        assert_eq!(query.search_keyword(), Some("image"));
+        assert_eq!(
+            query
+                .lifecycle_status_filter()
+                .expect("active lifecycle filter"),
+            Some(PluginLifecycleStatus::Active)
+        );
+        let filter = query.catalog_filter();
+        assert_eq!(filter.category_code(), Some("image-processing"));
         assert_eq!(
             filter.role_codes(),
             ["org_admin".to_string(), "org_auditor".to_string()].as_slice()

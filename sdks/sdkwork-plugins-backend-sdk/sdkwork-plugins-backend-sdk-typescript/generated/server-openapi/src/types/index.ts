@@ -33,12 +33,14 @@ export type { UpdateVisibilityPolicyCommand } from './update-visibility-policy-c
 export type { SetPluginsStatusCommand } from './set-plugins-status-command';
 export type { SetPluginCategoriesStatusCommand } from './set-plugin-categories-status-command';
 export type { PluginBulkSetStatusResult } from './plugin-bulk-set-status-result';
+export type { PluginSummary } from './plugin-summary';
 export type { PluginsAdminListCategoriesResponse } from './plugins-admin-list-categories-response';
 export type { PluginsAdminCreateCategoryResponse201 } from './plugins-admin-create-category-response201';
 export type { PluginsAdminUpdateCategoryResponse } from './plugins-admin-update-category-response';
 export type { PluginsAdminMoveCategoryResponse } from './plugins-admin-move-category-response';
 export type { PluginsAdminListResponse } from './plugins-admin-list-response';
 export type { PluginsAdminCreateResponse201 } from './plugins-admin-create-response201';
+export type { PluginsAdminSummarizeResponse } from './plugins-admin-summarize-response';
 export type { PluginsAdminUpdateResponse } from './plugins-admin-update-response';
 export type { PluginsAdminFeaturedShelvesUpsertResponse } from './plugins-admin-featured-shelves-upsert-response';
 export type { PluginsAdminGetVisibilityPolicyResponse } from './plugins-admin-get-visibility-policy-response';

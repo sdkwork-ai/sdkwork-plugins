@@ -18,6 +18,7 @@ crate manifests and handlers exactly.
 | DELETE | `/backend/v3/api/plugin_categories/{categoryCode}` | `pluginsAdmin.deleteCategory` | `plugins.admin.category.manage` | 204, no JSON body |
 | POST | `/backend/v3/api/plugin_categories/{categoryCode}/move_category` | `pluginsAdmin.moveCategory` | `plugins.admin.category.manage` | 200 `data.accepted` |
 | GET | `/backend/v3/api/plugins` | `pluginsAdmin.listPlugins` | `plugins.admin.plugin.read` | 200 `data.items` + `data.pageInfo` |
+| GET | `/backend/v3/api/plugins/summary` | `pluginsAdmin.summarizePlugins` | `plugins.admin.plugin.read` | 200 `data` (`total`, `active`, `draft`, `featured`) |
 | POST | `/backend/v3/api/plugins` | `pluginsAdmin.createPlugin` | `plugins.admin.plugin.manage` | 201 `data.item` |
 | POST | `/backend/v3/api/plugins/upload_archive` | `pluginsAdmin.uploadArchive` | `plugins.admin.plugin.manage` | 200 `data` (stored-archive descriptor) |
 | PUT | `/backend/v3/api/plugins/{pluginKey}` | `pluginsAdmin.updatePlugin` | `plugins.admin.plugin.manage` | 200 `data.item` |
@@ -60,6 +61,13 @@ and no SDKWork-side install permission gates it.
     empty value is the all-data view; a value keeps the plugins naming one of
     those roles plus the plugins open to every role (empty
     `allowed_role_codes`). Neither filter widens tenant or visibility scoping.
+
+- `GET /backend/v3/api/plugins/summary` accepts the list's `q`, `category_code`,
+  `role_codes` and `lifecycle_status` filters (no pagination) and counts every
+  non-deleted plugin matching them in the caller's resolved tenant and
+  organization scope. `total` equals the matching list total; `active` and
+  `draft` count those lifecycle statuses and `featured` counts featured rows.
+  Each count is an int64 decimal string.
 
 - Category lifecycle is admin-owned: `createCategory` appends an omitted
   `sortOrder` after the last sibling, `updateCategory` patches only the fields

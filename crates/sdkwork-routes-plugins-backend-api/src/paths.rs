@@ -10,6 +10,7 @@ pub const ADMIN_CATEGORY_MOVE: &str =
     "/backend/v3/api/plugin_categories/{categoryCode}/move_category";
 
 pub const ADMIN_PLUGINS_LIST: &str = "/backend/v3/api/plugins";
+pub const ADMIN_PLUGINS_SUMMARY: &str = "/backend/v3/api/plugins/summary";
 pub const ADMIN_PLUGINS_BULK_STATUS: &str = "/backend/v3/api/plugins/bulk_status";
 pub const ADMIN_CATEGORIES_BULK_STATUS: &str = "/backend/v3/api/plugin_categories/bulk_status";
 pub const ADMIN_PLUGIN_CREATE: &str = "/backend/v3/api/plugins";

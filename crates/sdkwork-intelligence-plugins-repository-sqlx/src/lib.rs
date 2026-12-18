@@ -14,7 +14,7 @@ use sdkwork_intelligence_plugins_service::{
 };
 use sdkwork_plugins_contract::{
     PluginCategoryRecord, PluginInstallationRecord, PluginLifecycleStatus, PluginRecord,
-    VisibilityPolicyRecord,
+    PluginSummary, VisibilityPolicyRecord,
 };
 use sdkwork_utils_rust::CatalogViewFilter;
 use sdkwork_utils_rust::data_visibility::VisibilityFilter;
@@ -322,6 +322,25 @@ impl PluginsRepository for SqlxPluginsRepository {
             lifecycle_status,
             limit,
             offset,
+        )
+        .await
+    }
+
+    async fn summarize_plugins(
+        &self,
+        tenant_id: u64,
+        organization_id: u64,
+        filter: &CatalogViewFilter,
+        keyword: Option<&str>,
+        lifecycle_status: Option<PluginLifecycleStatus>,
+    ) -> PluginsResult<PluginSummary> {
+        postgres::summarize_plugins(
+            &self.pool,
+            tenant_id,
+            organization_id,
+            filter,
+            keyword,
+            lifecycle_status,
         )
         .await
     }

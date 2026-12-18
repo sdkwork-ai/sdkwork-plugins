@@ -12,6 +12,8 @@ mod featured_shelf_tests;
 #[cfg(test)]
 mod installation_tests;
 #[cfg(test)]
+mod summary_tests;
+#[cfg(test)]
 mod validation_tests;
 
 use async_trait::async_trait;
@@ -26,7 +28,7 @@ pub use commands::{
 pub use in_memory::InMemoryPluginRepository;
 use sdkwork_plugins_contract::{
     PluginCategoryRecord, PluginInstallationRecord, PluginInstallationSyncCommand,
-    PluginLifecycleStatus, PluginRecord, PluginVisibility, VisibilityPolicyRecord,
+    PluginLifecycleStatus, PluginRecord, PluginSummary, PluginVisibility, VisibilityPolicyRecord,
 };
 use sdkwork_utils_rust::data_visibility::{
     grants_restrict_visibility, VisibilityFilter, VisibilityPolicy, VisibilityViewer,
@@ -233,6 +235,19 @@ pub trait PluginsRepository: Send + Sync {
         limit: i64,
         offset: i64,
     ) -> PluginsResult<(Vec<PluginRecord>, i64)>;
+
+    /// Tenant-and-organization-scoped aggregate over every non-deleted plugin
+    /// matching the same filters as `list_plugins_page`, independent of any
+    /// page window. The store applies the tenant/organization scope, keyword,
+    /// catalog view and optional lifecycle narrowing before counting.
+    async fn summarize_plugins(
+        &self,
+        tenant_id: u64,
+        organization_id: u64,
+        filter: &CatalogViewFilter,
+        keyword: Option<&str>,
+        lifecycle_status: Option<PluginLifecycleStatus>,
+    ) -> PluginsResult<PluginSummary>;
 
     /// Catalog-visible plugins: only `active` rows inside the caller's
     /// visibility scope.
@@ -741,7 +756,8 @@ impl<R: PluginsRepository> PluginsService<R> {
         siblings.sort_by(|left, right| {
             left.sort_order
                 .cmp(&right.sort_order)
-                .then_with(|| left.category_code.cmp(&right.category_code))
+                .then_with(|| right.created_at.cmp(&left.created_at))
+                .then_with(|| right.id.cmp(&left.id))
         });
         let index = siblings
             .iter()
@@ -804,6 +820,26 @@ impl<R: PluginsRepository> PluginsService<R> {
                 lifecycle_status,
                 limit,
                 offset,
+            )
+            .await
+    }
+
+    /// Tenant-wide admin counts over all matching rows, not just one page.
+    pub async fn summarize_plugins(
+        &self,
+        tenant_id: u64,
+        organization_id: u64,
+        filter: &CatalogViewFilter,
+        keyword: Option<&str>,
+        lifecycle_status: Option<PluginLifecycleStatus>,
+    ) -> PluginsResult<PluginSummary> {
+        self.repository
+            .summarize_plugins(
+                tenant_id,
+                organization_id,
+                filter,
+                keyword,
+                lifecycle_status,
             )
             .await
     }

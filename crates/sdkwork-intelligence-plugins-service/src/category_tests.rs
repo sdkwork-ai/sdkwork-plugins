@@ -196,7 +196,7 @@ async fn delete_category_refuses_a_category_that_plugins_still_reference() {
     service
         .create_plugin(
             TENANT,
-            3,
+            0,
             OPERATOR,
             plugin_command("demo-plugin", Some("official")),
         )
@@ -209,6 +209,33 @@ async fn delete_category_refuses_a_category_that_plugins_still_reference() {
         .expect_err("a referenced category must not be deleted");
     assert!(matches!(error, PluginsServiceError::InvalidArgument(_)));
     assert!(service.get_category(TENANT, 0, "official").await.is_ok());
+}
+
+/// A TENANT login (organization_id = 0) binds only the tenant-global bucket.
+/// A plugin owned by organization 3 is outside that scope, so it neither is
+/// counted as a reference nor is it visible to the tenant-level category guard.
+#[tokio::test]
+async fn tenant_level_category_delete_ignores_other_organization_plugins() {
+    let service = service();
+    service
+        .create_category(TENANT, 0, OPERATOR, create_command("official", "Official"))
+        .await
+        .expect("category");
+    service
+        .create_plugin(
+            TENANT,
+            3,
+            OPERATOR,
+            plugin_command("other-org-plugin", Some("official")),
+        )
+        .await
+        .expect("plugin");
+
+    let deleted = service
+        .delete_category(TENANT, 0, OPERATOR, "official")
+        .await
+        .expect("the tenant-global category is not referenced inside scope 0");
+    assert_eq!(PluginLifecycleStatus::Deleted, deleted.lifecycle_status);
 }
 
 #[tokio::test]

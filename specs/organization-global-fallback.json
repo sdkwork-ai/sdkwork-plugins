@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "kind": "sdkwork.organization-global-fallback",
+  "authority": {
+    "spec": "../../sdkwork-specs/API_SPEC.md",
+    "section": "10.4.2"
+  },
+  "declarations": [
+    {
+      "domain": "base-data",
+      "readOnly": true,
+      "operations": [
+        "infrastructure.sql.plugins.list_categories",
+        "infrastructure.sql.plugins.list_categories_page",
+        "infrastructure.sql.plugins.list_catalog_categories",
+        "infrastructure.sql.plugins.list_catalog_categories_page",
+        "infrastructure.sql.plugins.get_category",
+        "infrastructure.sql.plugins.list_catalog_plugins",
+        "infrastructure.sql.plugins.list_catalog_plugins_page",
+        "infrastructure.sql.plugins.get_catalog_plugin",
+        "infrastructure.sql.plugins.refresh_catalog_state",
+        "infrastructure.sql.plugins.read_plugin_catalog"
+      ],
+      "resources": [
+        "ai_plugin_category"
+      ],
+      "sources": [
+        "crates/sdkwork-intelligence-plugins-repository-sqlx/src/postgres.rs"
+      ],
+      "fallbackRule": "Read-only plugin category taxonomy fallback. Category listings read the caller's organization_id category rows together with the tenant-global organization_id = 0 rows of the verified tenant and the platform-global tenant_id = 0 category tier; tenant_id remains bound to the verified tenant for tenant-owned rows. A single-row lookup orders the tenant tier ahead of the platform tier and returns one row. The catalog visibility gate resolves the category lifecycle_status from the same taxonomy: the tenant-owned category row is ordered ahead of the platform-global category row. This covers the read-only ai_plugin_category taxonomy only: category create/update/delete/move/status writes, plugin definitions and packages, installs, visibility policy, grants and audit records bind the resolved scope exactly and never use this fallback."
+    },
+    {
+      "domain": "base-data",
+      "readOnly": true,
+      "operations": [
+        "infrastructure.sql.plugins.list_featured_shelves",
+        "infrastructure.sql.plugins.list_featured_shelves_with_access"
+      ],
+      "resources": [
+        "ai_featured_shelf",
+        "ai_featured_shelf_item"
+      ],
+      "sources": [
+        "crates/sdkwork-intelligence-plugins-repository-sqlx/src/postgres.rs"
+      ],
+      "fallbackRule": "Read-only plugin featured shelf curation fallback. Shelf and shelf-item reads return the caller's organization_id shelves together with the tenant-global organization_id = 0 shelves of the verified tenant in curation order; tenant_id remains bound to the verified tenant for tenant-owned rows. Shelf upserts, deletes and member replacement bind the resolved organization exactly. This covers the curated featured shelf taxonomy/presentation rows only; plugin definitions, packages, installs, visibility grants and audit records are resolved separately under the exact scope."
+    }
+  ]
+}

@@ -512,11 +512,31 @@ pub struct VisibilityPolicyRecord {
     pub updated_by: u64,
 }
 
+/// Tenant-and-organization-scoped aggregate counts over every admin-visible
+/// plugin matching one query's filters. Each 64-bit count crosses the JSON
+/// boundary as a decimal string (`API_SPEC.md` section 13.6).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PluginSummary {
+    /// Every non-deleted plugin matching the filters.
+    #[serde(with = "sdkwork_utils_rust::serde_int64")]
+    pub total: i64,
+    /// Matching plugins in the `active` lifecycle status.
+    #[serde(with = "sdkwork_utils_rust::serde_int64")]
+    pub active: i64,
+    /// Matching plugins in the `draft` lifecycle status.
+    #[serde(with = "sdkwork_utils_rust::serde_int64")]
+    pub draft: i64,
+    /// Matching plugins flagged as featured.
+    #[serde(with = "sdkwork_utils_rust::serde_int64")]
+    pub featured: i64,
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::{json, Value};
 
-    use super::PluginRecord;
+    use super::{PluginRecord, PluginSummary};
 
     fn base_record() -> Value {
         json!({
@@ -531,6 +551,26 @@ mod tests {
             "tags": [], "allowedRoleCodes": [], "status": "active", "version": "1",
             "createdAt": "2026-01-01T00:00:00Z", "updatedAt": "2026-01-01T00:00:00Z"
         })
+    }
+
+    #[test]
+    fn plugin_summary_serializes_every_count_as_a_decimal_string() {
+        let summary = PluginSummary {
+            total: 9_007_199_254_740_993,
+            active: 5,
+            draft: 3,
+            featured: 2,
+        };
+        let wire = serde_json::to_value(summary).expect("encode the plugin summary");
+        assert_eq!(
+            wire,
+            json!({
+                "total": "9007199254740993",
+                "active": "5",
+                "draft": "3",
+                "featured": "2"
+            })
+        );
     }
 
     #[test]

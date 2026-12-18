@@ -6,8 +6,8 @@ use std::sync::Mutex;
 use async_trait::async_trait;
 
 use sdkwork_plugins_contract::{
-    PluginCategoryRecord, PluginInstallationRecord, PluginLifecycleStatus,
-    PluginRecord, PluginVisibility, VisibilityPolicyRecord,
+    PluginCategoryRecord, PluginInstallationRecord, PluginLifecycleStatus, PluginRecord,
+    PluginSummary, PluginVisibility, VisibilityPolicyRecord,
 };
 use sdkwork_utils_rust::{uuid, CatalogViewFilter};
 use sdkwork_utils_rust::data_visibility::VisibilityFilter;
@@ -115,6 +115,26 @@ fn slice_page<T>(records: Vec<T>, limit: i64, offset: i64) -> (Vec<T>, i64) {
     let limit = usize::try_from(limit).unwrap_or(0);
     let items = records.into_iter().skip(offset).take(limit).collect();
     (items, total)
+}
+
+/// The admin list and summary share this exact scope and filter pipeline:
+/// resolved tenant rows, the caller's resolved organization, non-deleted
+/// lifecycle rows, the catalog view filter, the keyword and the optional
+/// lifecycle narrowing.
+fn admin_filtered_plugins(
+    records: Vec<PluginRecord>,
+    organization_id: u64,
+    filter: &CatalogViewFilter,
+    keyword: Option<&str>,
+    lifecycle_status: Option<PluginLifecycleStatus>,
+) -> Vec<PluginRecord> {
+    records
+        .into_iter()
+        .filter(|record| record.organization_id == organization_id)
+        .filter(|record| record.lifecycle_status != PluginLifecycleStatus::Deleted)
+        .filter(|record| plugin_in_view(record, filter, keyword))
+        .filter(|record| lifecycle_status.is_none_or(|status| record.lifecycle_status == status))
+        .collect()
 }
 
 /// Deterministic in-memory [`PluginsRepository`] for tests and local
@@ -273,7 +293,8 @@ impl PluginsRepository for InMemoryPluginRepository {
         records.sort_by(|left, right| {
             left.sort_order
                 .cmp(&right.sort_order)
-                .then_with(|| left.category_code.cmp(&right.category_code))
+                .then_with(|| right.created_at.cmp(&left.created_at))
+                .then_with(|| right.id.cmp(&left.id))
         });
         Ok(records)
     }
@@ -422,6 +443,13 @@ impl PluginsRepository for InMemoryPluginRepository {
     ) -> PluginsResult<Vec<PluginCategoryRecord>> {
         let mut records = self.list_categories(tenant_id, organization_id).await?;
         records.retain(|record| record.lifecycle_status == PluginLifecycleStatus::Active);
+        // The catalog registry keeps its name-based tie-break; the admin
+        // listing above is the surface whose default is newest-first.
+        records.sort_by(|left, right| {
+            left.sort_order
+                .cmp(&right.sort_order)
+                .then_with(|| left.category_code.cmp(&right.category_code))
+        });
         Ok(records)
     }
 
@@ -587,7 +615,7 @@ impl PluginsRepository for InMemoryPluginRepository {
             .iter()
             .filter(|((tenant, _), record)| {
                 *tenant == tenant_id
-                    && (organization_id == 0 || record.organization_id == organization_id)
+                    && record.organization_id == organization_id
                     && record.category_code.as_deref() == Some(category_code)
                     && record.lifecycle_status != PluginLifecycleStatus::Deleted
             })
@@ -636,9 +664,9 @@ impl PluginsRepository for InMemoryPluginRepository {
             .collect();
         records.sort_by(|left, right| {
             right
-                .updated_at
-                .cmp(&left.updated_at)
-                .then_with(|| left.plugin_key.cmp(&right.plugin_key))
+                .created_at
+                .cmp(&left.created_at)
+                .then_with(|| right.id.cmp(&left.id))
         });
         Ok(records)
     }
@@ -663,6 +691,14 @@ impl PluginsRepository for InMemoryPluginRepository {
                     &record.allowed_role_codes,
                 )
         });
+        // The marketplace newest-first order is still driven by `updated_at`;
+        // only the admin default moved to creation time.
+        records.sort_by(|left, right| {
+            right
+                .updated_at
+                .cmp(&left.updated_at)
+                .then_with(|| left.plugin_key.cmp(&right.plugin_key))
+        });
         Ok(records)
     }
 
@@ -676,16 +712,48 @@ impl PluginsRepository for InMemoryPluginRepository {
         limit: i64,
         offset: i64,
     ) -> PluginsResult<(Vec<PluginRecord>, i64)> {
-        let records = self.list_plugins(tenant_id).await?;
-        let filtered = records
-            .into_iter()
-            .filter(|record| record.organization_id == organization_id)
-            .filter(|record| plugin_in_view(record, filter, keyword))
-            .filter(|record| {
-                lifecycle_status.is_none_or(|status| record.lifecycle_status == status)
-            })
-            .collect();
-        Ok(slice_page(filtered, limit, offset))
+        let records = admin_filtered_plugins(
+            self.list_plugins(tenant_id).await?,
+            organization_id,
+            filter,
+            keyword,
+            lifecycle_status,
+        );
+        Ok(slice_page(records, limit, offset))
+    }
+
+    async fn summarize_plugins(
+        &self,
+        tenant_id: u64,
+        organization_id: u64,
+        filter: &CatalogViewFilter,
+        keyword: Option<&str>,
+        lifecycle_status: Option<PluginLifecycleStatus>,
+    ) -> PluginsResult<PluginSummary> {
+        let records = admin_filtered_plugins(
+            self.list_plugins(tenant_id).await?,
+            organization_id,
+            filter,
+            keyword,
+            lifecycle_status,
+        );
+        let count_status = |status: PluginLifecycleStatus| {
+            i64::try_from(
+                records
+                    .iter()
+                    .filter(|record| record.lifecycle_status == status)
+                    .count(),
+            )
+            .unwrap_or(i64::MAX)
+        };
+        let featured = i64::try_from(records.iter().filter(|record| record.featured).count())
+            .unwrap_or(i64::MAX);
+        Ok(PluginSummary {
+            total: i64::try_from(records.len()).unwrap_or(i64::MAX),
+            active: count_status(PluginLifecycleStatus::Active),
+            draft: count_status(PluginLifecycleStatus::Draft),
+            featured,
+        })
     }
 
     async fn list_catalog_plugins_page(

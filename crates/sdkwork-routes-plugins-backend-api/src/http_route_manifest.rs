@@ -87,6 +87,12 @@ const HTTP_ROUTES: &[HttpRoute] = &[
         PERM_ADMIN_PLUGIN_READ,
     ),
     admin_route(
+        HttpMethod::Get,
+        "/backend/v3/api/plugins/summary",
+        "pluginsAdmin.summarizePlugins",
+        PERM_ADMIN_PLUGIN_READ,
+    ),
+    admin_route(
         HttpMethod::Post,
         "/backend/v3/api/plugins",
         "pluginsAdmin.createPlugin",
@@ -152,6 +158,22 @@ mod tests {
         assert_eq!(
             "/backend/v3/api/plugins/upload_archive",
             crate::paths::ADMIN_PLUGIN_UPLOAD_ARCHIVE
+        );
+    }
+
+    /// The read-only summary route keeps the list operation's admin read
+    /// permission and is matched statically ahead of `/plugins/{pluginKey}`.
+    #[test]
+    fn summarize_plugins_route_is_registered_with_plugin_read_permission() {
+        let manifest = backend_route_manifest();
+        let route = manifest
+            .match_route("GET", "/backend/v3/api/plugins/summary")
+            .expect("summary route must be registered");
+        assert_eq!("pluginsAdmin.summarizePlugins", route.operation_id);
+        assert_eq!(Some(PERM_ADMIN_PLUGIN_READ), route.required_permission);
+        assert_eq!(
+            "/backend/v3/api/plugins/summary",
+            crate::paths::ADMIN_PLUGINS_SUMMARY
         );
     }
 

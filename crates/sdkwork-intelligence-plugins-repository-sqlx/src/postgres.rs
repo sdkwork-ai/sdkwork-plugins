@@ -8,7 +8,7 @@ use sdkwork_intelligence_plugins_service::{
 use sdkwork_plugins_contract::{
     PluginCategoryRecord, PluginImplementationType,
     PluginInstallStatus, PluginInstallTarget, PluginLifecycleStatus, PluginMarketplaceMetadata,
-    PluginMedia, PluginRecord, PluginVisibility, VisibilityPolicyRecord,
+    PluginMedia, PluginRecord, PluginSummary, PluginVisibility, VisibilityPolicyRecord,
     normalize_allowed_role_codes,
 };
 use sdkwork_utils_rust::{CatalogViewFilter, LIST_TOTAL_SQL_COLUMN};
@@ -215,23 +215,60 @@ macro_rules! plugin_scope_predicate {
     };
 }
 
+/// Shared admin plugin filter predicates for the paginated list and the
+/// summary aggregate. Both statements read one predicate source, so the
+/// summary's `total` is counted from exactly the set the list page cuts from.
+/// The caller's resolved organization is bound exactly (no tenant-global or
+/// all-organization widening); the admin inventory keeps no catalog visibility
+/// scope.
+macro_rules! admin_plugin_filter_predicates {
+    ($tenant:literal, $keyword:literal, $category:literal, $roles:literal, $lifecycle:literal, $organization:literal) => {
+        concat!(
+            "tenant_id = ",
+            $tenant,
+            " AND organization_id = ",
+            $organization,
+            " AND ",
+            active_entity_filter!(),
+            " AND ",
+            plugin_keyword_predicate!($keyword),
+            " AND ",
+            category_code_predicate!($category),
+            " AND ",
+            plugin_role_predicate!($roles),
+            " AND (",
+            $lifecycle,
+            "::smallint IS NULL OR lifecycle_status = ",
+            $lifecycle,
+            ")"
+        )
+    };
+}
+
 /// Admin plugin page: one statement whose window count comes from the same
 /// filtered set the page is cut from. Admin listings are tenant-wide and keep
-/// no catalog visibility scope.
+/// no catalog visibility scope. When the caller supplies no explicit order the
+/// page is newest-first by creation, with the id as the stable tie-break.
 const PLUGIN_PAGE_SQL_ADMIN: &str = concat!(
     "SELECT ",
     plugin_columns!(),
-    ", COUNT(*) OVER() AS __list_total FROM ai_plugin WHERE tenant_id = $1 AND ",
-    "organization_id = $8 AND ",
-    active_entity_filter!(),
-    " AND ",
-    plugin_keyword_predicate!("$2"),
-    " AND ",
-    category_code_predicate!("$3"),
-    " AND ",
-    plugin_role_predicate!("$4"),
-    " AND ($7::smallint IS NULL OR lifecycle_status = $7)",
-    " ORDER BY updated_at DESC, plugin_key ASC LIMIT $5 OFFSET $6"
+    ", COUNT(*) OVER() AS __list_total FROM ai_plugin WHERE ",
+    admin_plugin_filter_predicates!("$1", "$2", "$3", "$4", "$7", "$8"),
+    " ORDER BY created_at DESC, id DESC LIMIT $5 OFFSET $6"
+);
+
+/// Admin plugin summary: counts over every matching row in the caller's
+/// tenant and resolved organization scope, never over one page. The predicate
+/// list is shared with `PLUGIN_PAGE_SQL_ADMIN`, and the soft-deleted filter is
+/// its `active_entity_filter!()` half, so the summary total equals the list
+/// total for the same filters.
+const PLUGIN_SUMMARY_SQL_ADMIN: &str = concat!(
+    "SELECT COUNT(*) AS total, ",
+    "COUNT(*) FILTER (WHERE lifecycle_status = 1) AS active, ",
+    "COUNT(*) FILTER (WHERE lifecycle_status = 0) AS draft, ",
+    "COUNT(*) FILTER (WHERE is_featured) AS featured ",
+    "FROM ai_plugin WHERE ",
+    admin_plugin_filter_predicates!("$1", "$2", "$3", "$4", "$5", "$6")
 );
 
 /// Catalog page predicates: the marketplace reads only `active` rows, inside
@@ -344,7 +381,9 @@ const CATEGORY_SET_STATUS_SQL: &str = r#"
 "#;
 
 /// Admin category page; categories carry no role list, so the page predicate
-/// stops after the keyword and the selector.
+/// stops after the keyword and the selector. The administrator-managed
+/// `sort_order` remains the configured order; ties fall back to newest-first
+/// creation with the id as the stable tie-break.
 const CATEGORY_PAGE_SQL_ADMIN: &str = concat!(
     "SELECT ",
     category_columns!(),
@@ -356,7 +395,7 @@ const CATEGORY_PAGE_SQL_ADMIN: &str = concat!(
     " AND ",
     category_code_predicate!("$3"),
     " AND ($6::smallint IS NULL OR lifecycle_status = $6)",
-    " ORDER BY sort_order ASC, category_code ASC LIMIT $4 OFFSET $5"
+    " ORDER BY sort_order ASC, created_at DESC, id DESC LIMIT $4 OFFSET $5"
 );
 
 /// Catalog category page: only `active` rows are counted and returned.
@@ -917,7 +956,7 @@ pub async fn list_categories(
         SELECT {CATEGORY_SELECT}
         FROM ai_plugin_category
         WHERE tenant_id IN (0, $1) AND organization_id IN (0, $2) AND {ACTIVE_ENTITY_FILTER}
-        ORDER BY sort_order ASC, category_code ASC
+        ORDER BY sort_order ASC, created_at DESC, id DESC
         "#
     );
     let rows = sqlx::query(sqlx::AssertSqlSafe(query.as_str()))
@@ -1402,6 +1441,7 @@ pub async fn get_category(
     let row = sqlx::query(sqlx::AssertSqlSafe(query.as_str()))
         .bind(tenant_id as i64)
         .bind(category_code)
+        .bind(organization_id as i64)
         .fetch_optional(pool)
         .await
         .map_err(map_sqlx)?;
@@ -1604,13 +1644,12 @@ pub async fn count_plugins_in_category(
         SELECT COUNT(*) AS plugin_count
         FROM ai_plugin
         WHERE tenant_id = $1 AND category_code = $2
-          AND ($3 = 0::bigint OR organization_id = $3)
+          AND organization_id = $3
           AND deleted_at IS NULL AND lifecycle_status <> 4
         "#,
     )
     .bind(tenant_id as i64)
     .bind(category_code)
-    .bind(organization_id as i64)
     .bind(organization_id as i64)
     .fetch_one(pool)
     .await
@@ -1677,7 +1716,7 @@ pub async fn list_plugins(pool: &PgPool, tenant_id: u64) -> PluginsResult<Vec<Pl
         SELECT {PLUGIN_SELECT}
         FROM ai_plugin
         WHERE tenant_id = $1 AND {ACTIVE_ENTITY_FILTER}
-        ORDER BY updated_at DESC, plugin_key ASC
+        ORDER BY created_at DESC, id DESC
         "#
     );
     let rows = sqlx::query(sqlx::AssertSqlSafe(query.as_str()))
@@ -1736,6 +1775,36 @@ pub async fn list_plugins_page(
     }
     hydrate_plugin_children(pool, tenant_id, &mut items).await?;
     Ok((items, total))
+}
+
+/// Admin plugin summary: counts over every non-deleted plugin matching the
+/// same tenant/organization scope and filters as [`list_plugins_page`]. It
+/// runs one aggregate query and never loads rows or a page window into memory.
+pub async fn summarize_plugins(
+    pool: &PgPool,
+    tenant_id: u64,
+    organization_id: u64,
+    filter: &CatalogViewFilter,
+    keyword: Option<&str>,
+    lifecycle_status: Option<PluginLifecycleStatus>,
+) -> PluginsResult<PluginSummary> {
+    let lifecycle_code = lifecycle_status.map(|status| status.as_db_code());
+    let row = sqlx::query(PLUGIN_SUMMARY_SQL_ADMIN)
+        .bind(tenant_id as i64)
+        .bind(keyword_pattern(keyword))
+        .bind(filter.category_code())
+        .bind(filter.role_codes().to_vec())
+        .bind(lifecycle_code)
+        .bind(organization_id as i64)
+        .fetch_one(pool)
+        .await
+        .map_err(map_sqlx)?;
+    Ok(PluginSummary {
+        total: row.try_get("total").map_err(map_sqlx)?,
+        active: row.try_get("active").map_err(map_sqlx)?,
+        draft: row.try_get("draft").map_err(map_sqlx)?,
+        featured: row.try_get("featured").map_err(map_sqlx)?,
+    })
 }
 
 /// Catalog-visible plugins: only `active` rows inside the caller's visibility
@@ -2478,6 +2547,38 @@ mod tests {
         }
     }
 
+    /// The summary is one aggregate statement over the same filtered set the
+    /// admin list cuts its page from. It must keep the resolved organization
+    /// scope, every list filter, the soft-delete exclusion and no visibility
+    /// widening or pagination window.
+    #[test]
+    fn admin_summary_shares_the_list_filters_and_counts_every_matching_row() {
+        let sql = PLUGIN_SUMMARY_SQL_ADMIN;
+        assert!(sql.contains("COUNT(*) AS total"));
+        assert!(sql.contains("COUNT(*) FILTER (WHERE lifecycle_status = 1) AS active"));
+        assert!(sql.contains("COUNT(*) FILTER (WHERE lifecycle_status = 0) AS draft"));
+        assert!(sql.contains("COUNT(*) FILTER (WHERE is_featured) AS featured"));
+        assert!(sql.contains(ACTIVE_ENTITY_FILTER));
+        assert!(!sql.contains(CATALOG_VISIBLE_FILTER));
+        assert!(sql.contains("tenant_id = $1"));
+        assert!(sql.contains("organization_id = $6"));
+        assert!(sql.contains(plugin_keyword_predicate!("$2")));
+        assert!(sql.contains(category_code_predicate!("$3")));
+        assert!(sql.contains(plugin_role_predicate!("$4")));
+        assert!(sql.contains("($5::smallint IS NULL OR lifecycle_status = $5)"));
+        assert!(!sql.contains("visibility IN"));
+        assert!(!sql.contains("LIMIT"));
+        assert!(!sql.contains("OFFSET"));
+        assert!(!sql.contains("::bigint"));
+        assert!(sql.ends_with(admin_plugin_filter_predicates!(
+            "$1", "$2", "$3", "$4", "$5", "$6"
+        )));
+        assert!(PLUGIN_PAGE_SQL_ADMIN.ends_with(&format!(
+            "{} ORDER BY created_at DESC, id DESC LIMIT $5 OFFSET $6",
+            admin_plugin_filter_predicates!("$1", "$2", "$3", "$4", "$7", "$8")
+        )));
+    }
+
     #[test]
     fn admin_and_category_pages_count_and_window_in_one_statement() {
         let admin_plugin_sql = PLUGIN_PAGE_SQL_ADMIN;
@@ -2500,6 +2601,26 @@ mod tests {
         }
         assert!(CATEGORY_PAGE_SQL_ADMIN.contains("($6::smallint IS NULL OR lifecycle_status = $6)"));
         assert!(!CATEGORY_PAGE_SQL_CATALOG.contains("::smallint IS NULL"));
+    }
+
+    /// Admin defaults are newest-first by creation with the id as a stable
+    /// tie-break. An explicit category `sort_order` keeps its configured order
+    /// and only ties fall back to newest-first; catalog page orders are not
+    /// part of this admin default and stay unchanged.
+    #[test]
+    fn admin_default_orders_are_newest_first_and_preserve_configured_order() {
+        assert!(PLUGIN_PAGE_SQL_ADMIN
+            .ends_with(" ORDER BY created_at DESC, id DESC LIMIT $5 OFFSET $6"));
+        assert!(CATEGORY_PAGE_SQL_ADMIN.ends_with(
+            " ORDER BY sort_order ASC, created_at DESC, id DESC LIMIT $4 OFFSET $5"
+        ));
+        assert!(CATEGORY_PAGE_SQL_CATALOG
+            .ends_with(" ORDER BY sort_order ASC, category_code ASC LIMIT $4 OFFSET $5"));
+        for sql in CATALOG_PAGE_STATEMENTS {
+            assert!(!sql.contains("ORDER BY created_at DESC, id DESC"));
+        }
+        assert!(PLUGIN_CATALOG_PAGE_SQL_NEWEST
+            .ends_with(" ORDER BY updated_at DESC, plugin_key ASC LIMIT $8 OFFSET $9"));
     }
 
     /// The bulk enable/disable commands must stay single statements keyed on
@@ -2674,5 +2795,38 @@ mod tests {
         assert!(!PLUGIN_PAGE_SQL_ADMIN.contains(scope));
         assert!(!PLUGIN_PAGE_SQL_ADMIN.contains("visibility IN"));
         assert!(!PLUGIN_PAGE_SQL_ADMIN.contains("::bigint"));
+    }
+
+    /// The read-only category/shelf taxonomy fallback is a machine
+    /// declaration: the allowlisted base-data domain and its read-only
+    /// contract must stay in place, and the widened SQL source must be named.
+    #[test]
+    fn tenant_global_taxonomy_fallback_declaration_is_allowlisted() {
+        let declaration = include_str!("../../../specs/organization-global-fallback.json");
+        assert!(declaration.contains("\"kind\": \"sdkwork.organization-global-fallback\""));
+        assert_eq!(declaration.matches("\"domain\": \"base-data\"").count(), 2);
+        assert_eq!(declaration.matches("\"readOnly\": true").count(), 2);
+        assert!(!declaration.contains("\"readOnly\": false"));
+        assert!(declaration.contains(
+            "crates/sdkwork-intelligence-plugins-repository-sqlx/src/postgres.rs"
+        ));
+    }
+
+    /// A TENANT login has sentinel scope `0`; it must count only the
+    /// tenant-global plugins (`organization_id = 0`), never every organization.
+    #[test]
+    fn category_plugin_count_binds_the_resolved_organization_exactly() {
+        // The working copy uses CRLF on Windows; normalize before matching.
+        let source = include_str!("postgres.rs").replace("\r\n", "\n");
+        let widened_scope = concat!("($3 = 0::bigint OR ", "organization_id = $3)");
+        assert!(
+            !source.contains(widened_scope),
+            "category plugin count must not switch a TENANT login to every organization"
+        );
+        let exact_scope = concat!("AND organization_id = $3", "\n          AND deleted_at IS NULL");
+        assert!(
+            source.contains(exact_scope),
+            "category plugin count must bind the resolved organization exactly"
+        );
     }
 }
