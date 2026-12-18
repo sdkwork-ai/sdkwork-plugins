@@ -1,5 +1,5 @@
 -- sdkwork:migration
--- id: 0012_plugin_upload_artifact_source.down
+-- id: 0015_plugin_upload_artifact_source.down
 -- engine: postgres
 -- module: sdkwork-plugins
 -- purpose: Revert the upload artifact source kind. Plugins whose source is
