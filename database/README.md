@@ -33,7 +33,7 @@ tables). Layout follows DATABASE_FRAMEWORK_SPEC.md:
 admin forms (a Drive archive, an existing Drive directory, a Git repository
 path, or a ZIP archive uploaded through `pluginsAdmin.uploadArchive` and
 stored content-addressed by this service). The `upload` kind is opened by
-migration `0012_plugin_upload_artifact_source`, whose integrity constraint
+migration `0015_plugin_upload_artifact_source`, whose integrity constraint
 pins the storage key to the checksum plus `.zip` and the size inside the
 10 MiB archive bound; artifact creation rejects an upload source whose bytes
 were never stored. It is separate from the catalog's `install_target` rows:

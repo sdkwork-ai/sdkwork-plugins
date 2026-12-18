@@ -39,3 +39,10 @@ provisioned before a fold.
   same scope and shelf code; `0` shelves remain platform-shared.
 - `0014_plugin_category_organization_scope` includes `organization_id` in the
   plugin-category natural key; `0` rows remain platform-shared taxonomy.
+- `0015_plugin_upload_artifact_source` opens `ai_plugin.source_json` to the
+  `upload` descriptor kind (content-addressed ZIP archives stored by this
+  service) with a database integrity constraint on storage key, checksum,
+  and the 10 MiB archive bound. Renumbered from a duplicate `0012` that
+  collided with the visibility-policy migration (existing databases that
+  recorded the upload file as version `0012` need their history row
+  repointed to the visibility migration before upgrading).

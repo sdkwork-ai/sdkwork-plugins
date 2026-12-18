@@ -1,5 +1,5 @@
 -- sdkwork:migration
--- id: 0012_plugin_upload_artifact_source
+-- id: 0015_plugin_upload_artifact_source
 -- engine: postgres
 -- module: sdkwork-plugins
 -- purpose: Open ai_plugin.source_json to the `upload` descriptor so a ZIP
