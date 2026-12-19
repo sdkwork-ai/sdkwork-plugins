@@ -186,6 +186,12 @@ fn resolve_request_tenant_id(
     context: Option<&Extension<PluginsBackendRequestContext>>,
     default_tenant_id: u64,
 ) -> u64 {
+    if let Some(principal) = ctx.principal() {
+        return principal
+            .tenant_id()
+            .parse()
+            .unwrap_or(default_tenant_id);
+    }
     if let Some(extension) = context {
         return extension.0.tenant_id;
     }
@@ -196,14 +202,11 @@ fn resolve_request_organization_id(
     ctx: &WebRequestContext,
     context: Option<&Extension<PluginsBackendRequestContext>>,
 ) -> u64 {
-    if let Some(extension) = context {
-        return extension.0.organization_id;
+    if let Some(principal) = ctx.principal() {
+        return sdkwork_utils_rust::organization_scope_id(principal.organization_id())
+            .unwrap_or(0);
     }
-    ctx.principal()
-        .and_then(|principal| {
-            sdkwork_utils_rust::organization_scope_id(principal.organization_id())
-        })
-        .unwrap_or(0)
+    context.map(|extension| extension.0.organization_id).unwrap_or(0)
 }
 
 async fn list_categories_handler<R>(
@@ -909,4 +912,80 @@ where
     R: PluginsRepository + Clone + Send + Sync + 'static,
 {
     build_router_with_web_framework_from_env(service, default_tenant_id, pool).await
+}
+
+#[cfg(test)]
+mod request_scope_tests {
+    use super::{resolve_request_organization_id, resolve_request_tenant_id};
+    use crate::PluginsBackendRequestContext;
+    use axum::Extension;
+    use sdkwork_web_core::{
+        ServerRequestId, WebApiSurface, WebAuthMode, WebRequestContext, WebRequestPrincipal,
+        WebTransportFacts,
+    };
+
+    fn context(principal: Option<WebRequestPrincipal>) -> WebRequestContext {
+        WebRequestContext {
+            request_id: ServerRequestId("plugin-scope-test".to_owned()),
+            api_surface: WebApiSurface::BackendApi,
+            auth_mode: WebAuthMode::DualToken,
+            principal,
+            transport: WebTransportFacts {
+                path: "/backend/v3/api/plugins".to_owned(),
+                method: "GET".to_owned(),
+                auth_token_present: true,
+                access_token_present: true,
+                api_key_present: false,
+                ingress_token_present: false,
+                oauth_bearer_present: false,
+                agent_token_present: false,
+            },
+            locale: None,
+            client_kind: None,
+            operation: None,
+            trace_id: None,
+            idempotency_key: None,
+        }
+    }
+
+    #[test]
+    fn verified_principal_scope_wins_over_an_injected_backend_context() {
+        let authenticated = context(Some(
+            WebRequestPrincipal::builder()
+                .tenant_id("100002")
+                .organization_id(Some("42".to_owned()))
+                .user_id("77")
+                .app_id("sdkwork-plugins")
+                .build(),
+        ));
+        let stale = Extension(PluginsBackendRequestContext {
+            tenant_id: 1,
+            organization_id: 9,
+            operator_id: Some(8),
+        });
+        assert_eq!(
+            resolve_request_tenant_id(&authenticated, Some(&stale), 7),
+            100_002
+        );
+        assert_eq!(
+            resolve_request_organization_id(&authenticated, Some(&stale)),
+            42
+        );
+
+        let internal = context(None);
+        let supplied = Extension(PluginsBackendRequestContext {
+            tenant_id: 5,
+            organization_id: 17,
+            operator_id: Some(6),
+        });
+        assert_eq!(
+            resolve_request_tenant_id(&internal, Some(&supplied), 7),
+            5
+        );
+        assert_eq!(
+            resolve_request_organization_id(&internal, Some(&supplied)),
+            17
+        );
+        assert_eq!(resolve_request_organization_id(&internal, None), 0);
+    }
 }
