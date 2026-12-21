@@ -508,6 +508,7 @@ impl PluginsRepository for InMemoryPluginRepository {
                     .categories
                     .get(&(tenant_id, 0, category_code.to_string()))
             })
+            .or_else(|| state.categories.get(&(0, 0, category_code.to_string())))
             .cloned()
             .ok_or_else(|| PluginsServiceError::NotFound(category_code.to_string()))
     }

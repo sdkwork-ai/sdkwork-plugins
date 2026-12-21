@@ -209,6 +209,18 @@ fn resolve_request_organization_id(
     context.map(|extension| extension.0.organization_id).unwrap_or(0)
 }
 
+fn resolve_request_operator_id(
+    ctx: &WebRequestContext,
+    context: Option<&Extension<PluginsBackendRequestContext>>,
+) -> u64 {
+    if let Some(principal) = ctx.principal() {
+        return principal.user_id().parse().unwrap_or(0);
+    }
+    context
+        .and_then(|extension| extension.0.operator_id)
+        .unwrap_or(0)
+}
+
 async fn list_categories_handler<R>(
     ctx: WebRequestContext,
     State(state): State<BackendState<R>>,
@@ -255,10 +267,7 @@ where
             let tenant_id =
                 resolve_request_tenant_id(&ctx, context.as_ref(), state.default_tenant_id);
             let organization_id = resolve_request_organization_id(&ctx, context.as_ref());
-            let operator_id = context
-                .as_ref()
-                .and_then(|value| value.0.operator_id)
-                .unwrap_or(0);
+            let operator_id = resolve_request_operator_id(&ctx, context.as_ref());
             ok_json(
                 create_category(
                     state.service.as_ref(),
@@ -291,10 +300,7 @@ where
             let tenant_id =
                 resolve_request_tenant_id(&ctx, context.as_ref(), state.default_tenant_id);
             let organization_id = resolve_request_organization_id(&ctx, context.as_ref());
-            let operator_id = context
-                .as_ref()
-                .and_then(|value| value.0.operator_id)
-                .unwrap_or(0);
+            let operator_id = resolve_request_operator_id(&ctx, context.as_ref());
             ok_json(
                 update_category(
                     state.service.as_ref(),
@@ -327,10 +333,7 @@ where
             let tenant_id =
                 resolve_request_tenant_id(&ctx, context.as_ref(), state.default_tenant_id);
             let organization_id = resolve_request_organization_id(&ctx, context.as_ref());
-            let operator_id = context
-                .as_ref()
-                .and_then(|value| value.0.operator_id)
-                .unwrap_or(0);
+            let operator_id = resolve_request_operator_id(&ctx, context.as_ref());
             delete_category(
                 state.service.as_ref(),
                 tenant_id,
@@ -362,10 +365,7 @@ where
             let tenant_id =
                 resolve_request_tenant_id(&ctx, context.as_ref(), state.default_tenant_id);
             let organization_id = resolve_request_organization_id(&ctx, context.as_ref());
-            let operator_id = context
-                .as_ref()
-                .and_then(|value| value.0.operator_id)
-                .unwrap_or(0);
+            let operator_id = resolve_request_operator_id(&ctx, context.as_ref());
             ok_json(
                 move_category(
                     state.service.as_ref(),
@@ -484,10 +484,7 @@ where
             let tenant_id =
                 resolve_request_tenant_id(&ctx, context.as_ref(), state.default_tenant_id);
             let organization_id = resolve_request_organization_id(&ctx, context.as_ref());
-            let operator_id = context
-                .as_ref()
-                .and_then(|value| value.0.operator_id)
-                .unwrap_or(0);
+            let operator_id = resolve_request_operator_id(&ctx, context.as_ref());
             ok_json(
                 state
                     .service
@@ -557,19 +554,7 @@ where
         async {
             let tenant_id =
                 resolve_request_tenant_id(&ctx, context.as_ref(), state.default_tenant_id);
-            let operator_id = context
-                .as_ref()
-                .and_then(|value| value.0.operator_id)
-                .unwrap_or(0);
-            // The catalog scopes `organization`/`private` rows by the creator's
-            // organization, so a created plugin must carry the operator's
-            // organization scope instead of the tenant-level sentinel.
-            let organization_id = ctx
-                .principal
-                .as_ref()
-                .map(|principal| principal.organization_scope())
-                .and_then(|scope| scope.parse().ok())
-                .unwrap_or(0);
+            let operator_id = resolve_request_operator_id(&ctx, context.as_ref());
             // An upload source must reference bytes stored through
             // `pluginsAdmin.uploadArchive`; a typed checksum alone is phantom.
             archive::ensure_uploaded_archive_stored(
@@ -608,10 +593,7 @@ where
         async {
             let tenant_id =
                 resolve_request_tenant_id(&ctx, context.as_ref(), state.default_tenant_id);
-            let operator_id = context
-                .as_ref()
-                .and_then(|value| value.0.operator_id)
-                .unwrap_or(0);
+            let operator_id = resolve_request_operator_id(&ctx, context.as_ref());
             let organization_id = resolve_request_organization_id(&ctx, context.as_ref());
             archive::ensure_uploaded_archive_stored(
                 state.archive_store.as_ref(),
@@ -648,10 +630,7 @@ where
         async {
             let tenant_id =
                 resolve_request_tenant_id(&ctx, context.as_ref(), state.default_tenant_id);
-            let operator_id = context
-                .as_ref()
-                .and_then(|value| value.0.operator_id)
-                .unwrap_or(0);
+            let operator_id = resolve_request_operator_id(&ctx, context.as_ref());
             let organization_id = resolve_request_organization_id(&ctx, context.as_ref());
             ok_json(
                 handlers::set_plugins_status(
@@ -684,10 +663,7 @@ where
         async {
             let tenant_id =
                 resolve_request_tenant_id(&ctx, context.as_ref(), state.default_tenant_id);
-            let operator_id = context
-                .as_ref()
-                .and_then(|value| value.0.operator_id)
-                .unwrap_or(0);
+            let operator_id = resolve_request_operator_id(&ctx, context.as_ref());
             let organization_id = resolve_request_organization_id(&ctx, context.as_ref());
             ok_json(
                 handlers::set_categories_status(
@@ -752,10 +728,7 @@ where
             let tenant_id =
                 resolve_request_tenant_id(&ctx, context.as_ref(), state.default_tenant_id);
             let organization_id = resolve_request_organization_id(&ctx, context.as_ref());
-            let operator_id = context
-                .as_ref()
-                .and_then(|value| value.0.operator_id)
-                .unwrap_or(0);
+            let operator_id = resolve_request_operator_id(&ctx, context.as_ref());
             // The path names the shelf, so the body cannot redirect the write to
             // another one: the two must agree.
             body.scope = scope;
@@ -916,7 +889,9 @@ where
 
 #[cfg(test)]
 mod request_scope_tests {
-    use super::{resolve_request_organization_id, resolve_request_tenant_id};
+    use super::{
+        resolve_request_operator_id, resolve_request_organization_id, resolve_request_tenant_id,
+    };
     use crate::PluginsBackendRequestContext;
     use axum::Extension;
     use sdkwork_web_core::{
@@ -971,6 +946,10 @@ mod request_scope_tests {
             resolve_request_organization_id(&authenticated, Some(&stale)),
             42
         );
+        assert_eq!(
+            resolve_request_operator_id(&authenticated, Some(&stale)),
+            77
+        );
 
         let internal = context(None);
         let supplied = Extension(PluginsBackendRequestContext {
@@ -986,6 +965,8 @@ mod request_scope_tests {
             resolve_request_organization_id(&internal, Some(&supplied)),
             17
         );
+        assert_eq!(resolve_request_operator_id(&internal, Some(&supplied)), 6);
         assert_eq!(resolve_request_organization_id(&internal, None), 0);
+        assert_eq!(resolve_request_operator_id(&internal, None), 0);
     }
 }

@@ -1433,8 +1433,9 @@ pub async fn get_category(
         r#"
         SELECT {CATEGORY_SELECT}
         FROM ai_plugin_category
-        WHERE tenant_id = $1 AND category_code = $2 AND organization_id IN (0, $3)
+        WHERE tenant_id IN (0, $1) AND category_code = $2 AND organization_id IN (0, $3)
           AND deleted_at IS NULL
+        ORDER BY (tenant_id = $1) DESC, (organization_id = $3) DESC, id DESC
         LIMIT 1
         "#
     );
@@ -2828,5 +2829,24 @@ mod tests {
             source.contains(exact_scope),
             "category plugin count must bind the resolved organization exactly"
         );
+    }
+
+    /// The single-row taxonomy lookup must resolve the same three tiers as
+    /// the admin/category listings and prefer the most specific row: the
+    /// caller's organization row, then its tenant-global row, then the shared
+    /// platform row. Both TENANT (`organization_id = 0`) and ORGANIZATION
+    /// sessions use this lookup for category writes.
+    #[test]
+    fn single_category_lookup_prefers_the_owned_tier_over_shared_tiers() {
+        let source = include_str!("postgres.rs").replace("\r\n", "\n");
+        assert!(source.contains(
+            "WHERE tenant_id IN (0, $1) AND category_code = $2 AND organization_id IN (0, $3)"
+        ));
+        assert!(source.contains(
+            "ORDER BY (tenant_id = $1) DESC, (organization_id = $3) DESC, id DESC"
+        ));
+        assert!(source.contains(
+            "WHERE tenant_id IN (0, $1) AND category_code = $2 AND organization_id IN (0, $3)\n          AND deleted_at IS NULL\n        ORDER BY (tenant_id = $1) DESC, (organization_id = $3) DESC, id DESC\n        LIMIT 1"
+        ));
     }
 }
