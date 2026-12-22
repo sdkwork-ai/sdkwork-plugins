@@ -1085,6 +1085,38 @@ pub async fn upsert_featured_shelf(
         .iter()
         .map(|member| member.item_key.clone())
         .collect();
+    if command.scope.as_str() == "plugin" && !keys.is_empty() {
+        let own = sqlx::query_scalar::<_, String>(
+            "SELECT plugin_key FROM ai_plugin
+             WHERE tenant_id = $1 AND organization_id = $2
+               AND plugin_key = ANY($3::text[]) AND deleted_at IS NULL",
+        )
+        .bind(tenant_id as i64)
+        .bind(organization_id as i64)
+        .bind(keys.as_slice())
+        .fetch_all(&mut *tx)
+        .await
+        .map_err(map_sqlx)?;
+        let foreign = sqlx::query_scalar::<_, String>(
+            "SELECT DISTINCT plugin_key FROM ai_plugin
+             WHERE tenant_id = $1 AND organization_id <> $2
+               AND plugin_key = ANY($3::text[])",
+        )
+        .bind(tenant_id as i64)
+        .bind(organization_id as i64)
+        .bind(keys.as_slice())
+        .fetch_all(&mut *tx)
+        .await
+        .map_err(map_sqlx)?;
+        if let Some(leaked) = keys
+            .iter()
+            .find(|key| foreign.contains(key) && !own.contains(key))
+        {
+            return Err(PluginsServiceError::InvalidArgument(format!(
+                "featured member belongs to another organization's plugin catalog: {leaked}"
+            )));
+        }
+    }
     sqlx::query(
         r#"
         DELETE FROM ai_featured_shelf_item
@@ -1226,7 +1258,7 @@ pub async fn list_featured_shelves_with_access(
                created_by, allowed_role_codes_json::text AS allowed_role_codes_json
         FROM ai_featured_shelf
         WHERE tenant_id = $1 AND scope = $2
-          AND organization_id IN (0, $3) AND lifecycle_status = 1
+          AND organization_id = $3 AND lifecycle_status = 1
         ORDER BY sort_order ASC, shelf_code ASC
         "#,
     )
@@ -1251,7 +1283,7 @@ pub async fn list_featured_shelves_with_access(
         FROM ai_featured_shelf_item AS item
         JOIN ai_featured_shelf AS shelf ON shelf.id = item.featured_id
         WHERE shelf.tenant_id = $1 AND shelf.scope = $2
-          AND shelf.organization_id IN (0, $3)
+          AND shelf.organization_id = $3
           AND shelf.lifecycle_status = 1 AND item.lifecycle_status = 1
         ORDER BY item.sort_order ASC, item.item_key ASC
         "#,
@@ -2797,24 +2829,29 @@ mod tests {
         assert!(!PLUGIN_PAGE_SQL_ADMIN.contains("::bigint"));
     }
 
-    /// The remaining read-only featured-shelf fallback is a machine
-    /// declaration: the allowlisted base-data domain and its read-only
-    /// contract must stay in place, and the widened SQL source must be named.
-    /// Categories are exact-scope resources and must not be declared.
+    /// Curated featured shelves are organization-owned resources: the admin
+    /// shelf reads and their member projection bind the resolved organization
+    /// exactly and never splice the tenant-global (`organization_id = 0`) shelf
+    /// into an organization's inventory (API_SPEC §10.4.1.1).
     #[test]
-    fn tenant_global_taxonomy_fallback_declaration_is_allowlisted() {
-        let declaration = include_str!("../../../specs/organization-global-fallback.json");
-        assert!(declaration.contains("\"kind\": \"sdkwork.organization-global-fallback\""));
-        assert_eq!(declaration.matches("\"domain\": \"base-data\"").count(), 1);
-        assert_eq!(declaration.matches("\"readOnly\": true").count(), 1);
-        assert!(!declaration.contains("\"readOnly\": false"));
+    fn featured_shelf_reads_bind_the_resolved_organization_exactly() {
+        // The working copy uses CRLF on Windows; normalize before matching.
+        let source = include_str!("postgres.rs").replace("\r\n", "\n");
+        let widened = concat!("organization_id IN (0, ", "$3)");
         assert!(
-            !declaration.contains("ai_plugin_category"),
-            "plugin categories are exact-scope resources, not a base-data fallback"
+            !source.contains(widened),
+            "featured shelf reads must not merge the tenant-global shelf tier"
         );
-        assert!(declaration.contains(
-            "crates/sdkwork-intelligence-plugins-repository-sqlx/src/postgres.rs"
-        ));
+        assert!(source.contains("AND organization_id = $3 AND lifecycle_status = 1"));
+        assert!(source.contains("AND shelf.organization_id = $3"));
+        assert!(
+            !std::path::Path::new(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../../../specs/organization-global-fallback.json"
+            ))
+            .exists(),
+            "no featured-shelf base-data fallback declaration may remain"
+        );
     }
 
     /// A TENANT login has sentinel scope `0`; it must count only the
