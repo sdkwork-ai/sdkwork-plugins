@@ -35,25 +35,25 @@ macro_rules! catalog_visible_filter {
     };
 }
 
-/// Resolved-category gate for catalog reads: a plugin filed under a category
-/// whose resolved registry row (tenant override ahead of the platform row,
-/// the same resolution the category reads use) is not `active` stays hidden
-/// from the marketplace, exactly like a disabled plugin itself. A plugin
-/// with no category code, or a code the registry does not hold, has no
-/// resolving row and stays visible (`COALESCE` to active).
+/// Category gate for catalog reads: a plugin filed under a category whose
+/// registry row in the same resolved tenant + organization scope is not
+/// `active` stays hidden from the marketplace, exactly like a disabled plugin
+/// itself. A plugin with no category code, or a code its own scope does not
+/// hold, has no matching row and stays visible (`COALESCE` to active).
 macro_rules! plugin_category_active_predicate {
     () => {
         "COALESCE((SELECT pc.lifecycle_status FROM ai_plugin_category pc \
-         WHERE pc.tenant_id IN (0, ai_plugin.tenant_id) \
+         WHERE pc.tenant_id = ai_plugin.tenant_id \
+           AND pc.organization_id = ai_plugin.organization_id \
            AND LOWER(pc.category_code) = LOWER(ai_plugin.category_code) \
            AND pc.deleted_at IS NULL \
-         ORDER BY pc.tenant_id DESC LIMIT 1), 1) = 1"
+         LIMIT 1), 1) = 1"
     };
 }
 
 /// The same gate as a plain constant for `format!` statements outside this
 /// module (the catalog snapshot fill); `concat!` sites use the macro above.
-pub(crate) const PLUGIN_CATEGORY_ACTIVE_PREDICATE: &str = "COALESCE((SELECT pc.lifecycle_status FROM ai_plugin_category pc WHERE pc.tenant_id IN (0, ai_plugin.tenant_id) AND LOWER(pc.category_code) = LOWER(ai_plugin.category_code) AND pc.deleted_at IS NULL ORDER BY pc.tenant_id DESC LIMIT 1), 1) = 1";
+pub(crate) const PLUGIN_CATEGORY_ACTIVE_PREDICATE: &str = "COALESCE((SELECT pc.lifecycle_status FROM ai_plugin_category pc WHERE pc.tenant_id = ai_plugin.tenant_id AND pc.organization_id = ai_plugin.organization_id AND LOWER(pc.category_code) = LOWER(ai_plugin.category_code) AND pc.deleted_at IS NULL LIMIT 1), 1) = 1";
 
 const ACTIVE_ENTITY_FILTER: &str = active_entity_filter!();
 
@@ -388,7 +388,7 @@ const CATEGORY_PAGE_SQL_ADMIN: &str = concat!(
     "SELECT ",
     category_columns!(),
     ", COUNT(*) OVER() AS __list_total FROM ai_plugin_category ",
-    "WHERE tenant_id IN (0, $1) AND organization_id IN (0, $7) AND ",
+    "WHERE tenant_id = $1 AND organization_id = $7 AND ",
     active_entity_filter!(),
     " AND ",
     category_keyword_predicate!("$2"),
@@ -403,7 +403,7 @@ const CATEGORY_PAGE_SQL_CATALOG: &str = concat!(
     "SELECT ",
     category_columns!(),
     ", COUNT(*) OVER() AS __list_total FROM ai_plugin_category ",
-    "WHERE tenant_id IN (0, $1) AND organization_id IN (0, $6) AND ",
+    "WHERE tenant_id = $1 AND organization_id = $6 AND ",
     catalog_visible_filter!(),
     " AND ",
     category_keyword_predicate!("$2"),
@@ -955,7 +955,7 @@ pub async fn list_categories(
         r#"
         SELECT {CATEGORY_SELECT}
         FROM ai_plugin_category
-        WHERE tenant_id IN (0, $1) AND organization_id IN (0, $2) AND {ACTIVE_ENTITY_FILTER}
+        WHERE tenant_id = $1 AND organization_id = $2 AND {ACTIVE_ENTITY_FILTER}
         ORDER BY sort_order ASC, created_at DESC, id DESC
         "#
     );
@@ -982,7 +982,7 @@ pub async fn list_catalog_categories(
         r#"
         SELECT {CATEGORY_SELECT}
         FROM ai_plugin_category
-        WHERE tenant_id IN (0, $1) AND organization_id IN (0, $2) AND {CATALOG_VISIBLE_FILTER}
+        WHERE tenant_id = $1 AND organization_id = $2 AND {CATALOG_VISIBLE_FILTER}
         ORDER BY sort_order ASC, category_code ASC
         "#
     );
@@ -1433,9 +1433,8 @@ pub async fn get_category(
         r#"
         SELECT {CATEGORY_SELECT}
         FROM ai_plugin_category
-        WHERE tenant_id IN (0, $1) AND category_code = $2 AND organization_id IN (0, $3)
+        WHERE tenant_id = $1 AND category_code = $2 AND organization_id = $3
           AND deleted_at IS NULL
-        ORDER BY (tenant_id = $1) DESC, (organization_id = $3) DESC, id DESC
         LIMIT 1
         "#
     );
@@ -2798,16 +2797,21 @@ mod tests {
         assert!(!PLUGIN_PAGE_SQL_ADMIN.contains("::bigint"));
     }
 
-    /// The read-only category/shelf taxonomy fallback is a machine
+    /// The remaining read-only featured-shelf fallback is a machine
     /// declaration: the allowlisted base-data domain and its read-only
     /// contract must stay in place, and the widened SQL source must be named.
+    /// Categories are exact-scope resources and must not be declared.
     #[test]
     fn tenant_global_taxonomy_fallback_declaration_is_allowlisted() {
         let declaration = include_str!("../../../specs/organization-global-fallback.json");
         assert!(declaration.contains("\"kind\": \"sdkwork.organization-global-fallback\""));
-        assert_eq!(declaration.matches("\"domain\": \"base-data\"").count(), 2);
-        assert_eq!(declaration.matches("\"readOnly\": true").count(), 2);
+        assert_eq!(declaration.matches("\"domain\": \"base-data\"").count(), 1);
+        assert_eq!(declaration.matches("\"readOnly\": true").count(), 1);
         assert!(!declaration.contains("\"readOnly\": false"));
+        assert!(
+            !declaration.contains("ai_plugin_category"),
+            "plugin categories are exact-scope resources, not a base-data fallback"
+        );
         assert!(declaration.contains(
             "crates/sdkwork-intelligence-plugins-repository-sqlx/src/postgres.rs"
         ));
@@ -2831,22 +2835,23 @@ mod tests {
         );
     }
 
-    /// The single-row taxonomy lookup must resolve the same three tiers as
-    /// the admin/category listings and prefer the most specific row: the
-    /// caller's organization row, then its tenant-global row, then the shared
-    /// platform row. Both TENANT (`organization_id = 0`) and ORGANIZATION
-    /// sessions use this lookup for category writes.
+    /// Category paging, listing and single-row lookup bind the resolved tenant
+    /// and organization exactly; an ORGANIZATION login reads its own positive
+    /// organization lane and a TENANT login reads the tenant-global sentinel 0.
     #[test]
-    fn single_category_lookup_prefers_the_owned_tier_over_shared_tiers() {
+    fn category_reads_bind_the_resolved_scope_exactly() {
         let source = include_str!("postgres.rs").replace("\r\n", "\n");
         assert!(source.contains(
-            "WHERE tenant_id IN (0, $1) AND category_code = $2 AND organization_id IN (0, $3)"
+            "WHERE tenant_id = $1 AND category_code = $2 AND organization_id = $3"
         ));
         assert!(source.contains(
-            "ORDER BY (tenant_id = $1) DESC, (organization_id = $3) DESC, id DESC"
+            "WHERE tenant_id = $1 AND category_code = $2 AND organization_id = $3\n          AND deleted_at IS NULL\n        LIMIT 1"
         ));
-        assert!(source.contains(
-            "WHERE tenant_id IN (0, $1) AND category_code = $2 AND organization_id IN (0, $3)\n          AND deleted_at IS NULL\n        ORDER BY (tenant_id = $1) DESC, (organization_id = $3) DESC, id DESC\n        LIMIT 1"
-        ));
+        assert!(CATEGORY_PAGE_SQL_ADMIN.contains("WHERE tenant_id = $1 AND organization_id = $7 AND "));
+        assert!(CATEGORY_PAGE_SQL_CATALOG.contains("WHERE tenant_id = $1 AND organization_id = $6 AND "));
+        assert!(!CATEGORY_PAGE_SQL_ADMIN.contains("organization_id IN (0"));
+        assert!(!CATEGORY_PAGE_SQL_CATALOG.contains("organization_id IN (0"));
+        assert!(PLUGIN_CATEGORY_ACTIVE_PREDICATE.contains("pc.organization_id = ai_plugin.organization_id"));
+        assert!(!PLUGIN_CATEGORY_ACTIVE_PREDICATE.contains("pc.tenant_id IN (0"));
     }
 }

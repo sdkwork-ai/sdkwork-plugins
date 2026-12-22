@@ -285,9 +285,7 @@ impl PluginsRepository for InMemoryPluginRepository {
         let mut records: Vec<PluginCategoryRecord> = state
             .categories
             .iter()
-            .filter(|((tenant, org, _), _)| {
-                *tenant == tenant_id && (*org == organization_id || *org == 0)
-            })
+            .filter(|((tenant, org, _), _)| *tenant == tenant_id && *org == organization_id)
             .map(|(_, record)| record.clone())
             .collect();
         records.sort_by(|left, right| {
@@ -503,12 +501,6 @@ impl PluginsRepository for InMemoryPluginRepository {
         state
             .categories
             .get(&(tenant_id, organization_id, category_code.to_string()))
-            .or_else(|| {
-                state
-                    .categories
-                    .get(&(tenant_id, 0, category_code.to_string()))
-            })
-            .or_else(|| state.categories.get(&(0, 0, category_code.to_string())))
             .cloned()
             .ok_or_else(|| PluginsServiceError::NotFound(category_code.to_string()))
     }
