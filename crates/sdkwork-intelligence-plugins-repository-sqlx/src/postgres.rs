@@ -8,7 +8,8 @@ use sdkwork_intelligence_plugins_service::{
 use sdkwork_plugins_contract::{
     normalize_allowed_role_codes, PluginCategoryRecord, PluginImplementationType,
     PluginInstallStatus, PluginInstallTarget, PluginLifecycleStatus, PluginMarketplaceMetadata,
-    PluginMedia, PluginRecord, PluginSummary, PluginVisibility, VisibilityPolicyRecord,
+    PluginMedia, PluginRecord, PluginSummary, PluginVisibility, PublicMarketPublicationRecord,
+    VisibilityPolicyRecord,
 };
 use sdkwork_utils_rust::data_visibility::VisibilityFilter;
 use sdkwork_utils_rust::{CatalogViewFilter, LIST_TOTAL_SQL_COLUMN};
@@ -2116,6 +2117,462 @@ pub async fn import_public_plugin(
     tx.commit().await.map_err(map_sqlx)?;
     refresh_catalog_state(pool, tenant_id).await;
     get_plugin(pool, tenant_id, organization_id, plugin_key).await
+}
+
+/// Publishes one active non-private plugin of `organization_id` to the
+/// verified tenant's tenant-global public market (`organization_id = 0`) by
+/// cloning the source row, its role grants, install targets, media and
+/// capability disclosures in one transaction. The source row records the
+/// derived clone id in `public_market_public_id`; the clone records its
+/// source organization and plugin id so only that derived row can later be
+/// unpublished.
+pub async fn publish_public_plugin(
+    pool: &PgPool,
+    id_generator: &SnowflakeIdGenerator,
+    tenant_id: u64,
+    organization_id: u64,
+    operator_id: u64,
+    plugin_key: &str,
+) -> PluginsResult<PublicMarketPublicationRecord> {
+    let mut tx = pool.begin().await.map_err(map_sqlx)?;
+    let source = sqlx::query(
+        "SELECT id, lifecycle_status, visibility, public_market_public_id
+         FROM ai_plugin
+         WHERE tenant_id = $1 AND organization_id = $2 AND plugin_key = $3
+           AND deleted_at IS NULL
+         FOR UPDATE",
+    )
+    .bind(tenant_id as i64)
+    .bind(organization_id as i64)
+    .bind(plugin_key)
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(map_sqlx)?;
+    let Some(source) = source else {
+        return Err(PluginsServiceError::NotFound(plugin_key.to_string()));
+    };
+    let source_id = source.try_get::<i64, _>("id").map_err(map_sqlx)?;
+    let lifecycle_status = source
+        .try_get::<i16, _>("lifecycle_status")
+        .map_err(map_sqlx)?;
+    let visibility = source
+        .try_get::<String, _>("visibility")
+        .map_err(map_sqlx)?;
+    let current_public_id = source
+        .try_get::<i64, _>("public_market_public_id")
+        .map_err(map_sqlx)?;
+    if lifecycle_status != PluginLifecycleStatus::Active.as_db_code() {
+        return Err(PluginsServiceError::InvalidArgument(format!(
+            "plugin {plugin_key} must be active to publish to the public market"
+        )));
+    }
+    if visibility == PluginVisibility::Private.as_str() {
+        return Err(PluginsServiceError::InvalidArgument(format!(
+            "private plugin {plugin_key} cannot be published to the public market"
+        )));
+    }
+    if current_public_id != 0 {
+        return Err(PluginsServiceError::Conflict(format!(
+            "plugin {plugin_key} is already published to the public market"
+        )));
+    }
+    let existing_public = sqlx::query_scalar::<_, i64>(
+        "SELECT id FROM ai_plugin
+         WHERE tenant_id = $1 AND organization_id = 0 AND plugin_key = $2
+         LIMIT 1",
+    )
+    .bind(tenant_id as i64)
+    .bind(plugin_key)
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(map_sqlx)?;
+    if existing_public.is_some() {
+        return Err(PluginsServiceError::Conflict(format!(
+            "a public market plugin already uses this key: {plugin_key}"
+        )));
+    }
+    let new_id = new_plugins_snowflake_id(id_generator);
+    let insert_sql = r#"
+        INSERT INTO ai_plugin (
+            id, uuid, tenant_id, organization_id, owner_user_id, plugin_key, name, description,
+            name_locales_json, description_locales_json, icon_url, usage_count, is_featured,
+            featured_order, featured_title_locales_json, featured_description_locales_json,
+            featured_image_url, category_id, category_code, version_label, provider,
+            implementation_type, visibility, manifest_json, source_json,
+            marketplace_metadata_json, install_status, lifecycle_status, tags_json,
+            role_restricted, version, created_by, updated_by,
+            catalog_provider, catalog_url, catalog_page_url, owner_login, npm_package,
+            tarball_url, repository_url, repository_path, repository_ref, registry_version,
+            added_on, stars_count, stars_checked_at, downloads_count, downloads_start,
+            downloads_end, downloads_checked_at, is_deprecated, replaced_by_catalog_url,
+            catalog_revision, public_market_source_organization_id,
+            public_market_source_plugin_id
+        )
+        SELECT
+            $1, $2, tenant_id, 0, $3, plugin_key, name, description,
+            name_locales_json, description_locales_json, icon_url, 0, FALSE,
+            0, '{}'::jsonb, '{}'::jsonb, NULL, category_id, category_code, version_label,
+            provider, implementation_type, 'public', manifest_json, source_json,
+            marketplace_metadata_json, install_status, 1, tags_json,
+            role_restricted, 1, $3, $3,
+            catalog_provider, catalog_url, catalog_page_url, owner_login, npm_package,
+            tarball_url, repository_url, repository_path, repository_ref, registry_version,
+            added_on, stars_count, stars_checked_at, downloads_count, downloads_start,
+            downloads_end, downloads_checked_at, is_deprecated, replaced_by_catalog_url,
+            catalog_revision, $4, $5
+        FROM ai_plugin
+        WHERE id = $5 AND tenant_id = $6 AND organization_id = $4
+          AND deleted_at IS NULL
+        "#;
+    let inserted = sqlx::query(sqlx::AssertSqlSafe(insert_sql))
+        .bind(new_id)
+        .bind(new_plugins_uuid())
+        .bind(operator_id as i64)
+        .bind(organization_id as i64)
+        .bind(source_id)
+        .bind(tenant_id as i64)
+        .execute(&mut *tx)
+        .await
+        .map_err(map_sqlx)?;
+    if inserted.rows_affected() != 1 {
+        return Err(PluginsServiceError::Conflict(format!(
+            "publishing plugin {plugin_key} changed concurrently"
+        )));
+    }
+    sqlx::query(
+        "INSERT INTO plugin_visibility_grant (tenant_id, resource_id, role_code)
+         SELECT tenant_id, $1, role_code FROM plugin_visibility_grant
+         WHERE tenant_id = $2 AND resource_id = $3
+         ON CONFLICT (tenant_id, resource_id, role_code) DO NOTHING",
+    )
+    .bind(new_id)
+    .bind(tenant_id as i64)
+    .bind(source_id)
+    .execute(&mut *tx)
+    .await
+    .map_err(map_sqlx)?;
+    let targets = sqlx::query(
+        "SELECT target_kind, target_spec, package_name, package_version, is_default, source_priority, verified_at
+         FROM ai_plugin_install_target
+         WHERE tenant_id = $1 AND plugin_id = $2 AND deleted_at IS NULL",
+    )
+    .bind(tenant_id as i64)
+    .bind(source_id)
+    .fetch_all(&mut *tx)
+    .await
+    .map_err(map_sqlx)?;
+    for row in &targets {
+        sqlx::query(
+            "INSERT INTO ai_plugin_install_target (
+                 id, uuid, tenant_id, organization_id, plugin_id, target_kind, target_spec,
+                 package_name, package_version, is_default, source_priority, verified_at,
+                 lifecycle_status, version, created_by, updated_by
+             ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,1,1,$13,$13)",
+        )
+        .bind(new_plugins_snowflake_id(id_generator))
+        .bind(new_plugins_uuid())
+        .bind(tenant_id as i64)
+        .bind(0_i64)
+        .bind(new_id)
+        .bind(row.try_get::<String, _>("target_kind").map_err(map_sqlx)?)
+        .bind(row.try_get::<String, _>("target_spec").map_err(map_sqlx)?)
+        .bind(
+            row.try_get::<Option<String>, _>("package_name")
+                .map_err(map_sqlx)?,
+        )
+        .bind(
+            row.try_get::<Option<String>, _>("package_version")
+                .map_err(map_sqlx)?,
+        )
+        .bind(row.try_get::<bool, _>("is_default").map_err(map_sqlx)?)
+        .bind(row.try_get::<i32, _>("source_priority").map_err(map_sqlx)?)
+        .bind(
+            row.try_get::<Option<chrono::DateTime<chrono::Utc>>, _>("verified_at")
+                .map_err(map_sqlx)?,
+        )
+        .bind(operator_id as i64)
+        .execute(&mut *tx)
+        .await
+        .map_err(map_sqlx)?;
+    }
+    let media = sqlx::query(
+        "SELECT media_kind, url, sort_order, mime_type, width, height, source_url
+         FROM ai_plugin_media
+         WHERE tenant_id = $1 AND plugin_id = $2 AND deleted_at IS NULL",
+    )
+    .bind(tenant_id as i64)
+    .bind(source_id)
+    .fetch_all(&mut *tx)
+    .await
+    .map_err(map_sqlx)?;
+    for row in &media {
+        sqlx::query(
+            "INSERT INTO ai_plugin_media (
+                 id, uuid, tenant_id, organization_id, plugin_id, media_kind, url, sort_order,
+                 mime_type, width, height, source_url, lifecycle_status, version, created_by, updated_by
+             ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,1,1,$13,$13)",
+        )
+        .bind(new_plugins_snowflake_id(id_generator))
+        .bind(new_plugins_uuid())
+        .bind(tenant_id as i64)
+        .bind(0_i64)
+        .bind(new_id)
+        .bind(row.try_get::<String, _>("media_kind").map_err(map_sqlx)?)
+        .bind(row.try_get::<String, _>("url").map_err(map_sqlx)?)
+        .bind(row.try_get::<i32, _>("sort_order").map_err(map_sqlx)?)
+        .bind(row.try_get::<Option<String>, _>("mime_type").map_err(map_sqlx)?)
+        .bind(row.try_get::<Option<i32>, _>("width").map_err(map_sqlx)?)
+        .bind(row.try_get::<Option<i32>, _>("height").map_err(map_sqlx)?)
+        .bind(
+            row.try_get::<Option<String>, _>("source_url")
+                .map_err(map_sqlx)?,
+        )
+        .bind(operator_id as i64)
+        .execute(&mut *tx)
+        .await
+        .map_err(map_sqlx)?;
+    }
+    let capabilities = sqlx::query(
+        "SELECT disclosure_kind, capability_code, checked_at, sort_order
+         FROM ai_plugin_capability
+         WHERE tenant_id = $1 AND plugin_id = $2 AND deleted_at IS NULL",
+    )
+    .bind(tenant_id as i64)
+    .bind(source_id)
+    .fetch_all(&mut *tx)
+    .await
+    .map_err(map_sqlx)?;
+    for row in &capabilities {
+        sqlx::query(
+            "INSERT INTO ai_plugin_capability (
+                 id, uuid, tenant_id, organization_id, plugin_id, disclosure_kind,
+                 capability_code, checked_at, sort_order, lifecycle_status, version,
+                 created_by, updated_by
+             ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,1,1,$10,$10)",
+        )
+        .bind(new_plugins_snowflake_id(id_generator))
+        .bind(new_plugins_uuid())
+        .bind(tenant_id as i64)
+        .bind(0_i64)
+        .bind(new_id)
+        .bind(
+            row.try_get::<String, _>("disclosure_kind")
+                .map_err(map_sqlx)?,
+        )
+        .bind(
+            row.try_get::<String, _>("capability_code")
+                .map_err(map_sqlx)?,
+        )
+        .bind(
+            row.try_get::<Option<chrono::DateTime<chrono::Utc>>, _>("checked_at")
+                .map_err(map_sqlx)?,
+        )
+        .bind(row.try_get::<i32, _>("sort_order").map_err(map_sqlx)?)
+        .bind(operator_id as i64)
+        .execute(&mut *tx)
+        .await
+        .map_err(map_sqlx)?;
+    }
+    let updated = sqlx::query(
+        "UPDATE ai_plugin
+         SET public_market_public_id = $1, updated_by = $2, updated_at = CURRENT_TIMESTAMP
+         WHERE tenant_id = $3 AND organization_id = $4 AND id = $5
+           AND deleted_at IS NULL AND public_market_public_id = 0",
+    )
+    .bind(new_id)
+    .bind(operator_id as i64)
+    .bind(tenant_id as i64)
+    .bind(organization_id as i64)
+    .bind(source_id)
+    .execute(&mut *tx)
+    .await
+    .map_err(map_sqlx)?;
+    if updated.rows_affected() != 1 {
+        return Err(PluginsServiceError::Conflict(format!(
+            "publishing plugin {plugin_key} changed concurrently"
+        )));
+    }
+    tx.commit().await.map_err(map_sqlx)?;
+    refresh_catalog_state(pool, tenant_id).await;
+    let source_id = u64::try_from(source_id).map_err(|_| {
+        PluginsServiceError::Repository("source plugin id is negative".to_string())
+    })?;
+    let public_id = u64::try_from(new_id).map_err(|_| {
+        PluginsServiceError::Repository("public plugin id is negative".to_string())
+    })?;
+    Ok(PublicMarketPublicationRecord {
+        source_id,
+        source_key: plugin_key.to_string(),
+        public_id,
+    })
+}
+
+/// Unpublishes one organization-owned plugin from the tenant-global public
+/// market by hard-deleting only its derived public clone (with the clone's
+/// child targets/media/capabilities and role grants) and clearing the source
+/// row's publication link. The source row itself stays untouched.
+pub async fn unpublish_public_plugin(
+    pool: &PgPool,
+    tenant_id: u64,
+    organization_id: u64,
+    plugin_key: &str,
+) -> PluginsResult<()> {
+    let mut tx = pool.begin().await.map_err(map_sqlx)?;
+    let source = sqlx::query(
+        "SELECT id, public_market_public_id
+         FROM ai_plugin
+         WHERE tenant_id = $1 AND organization_id = $2 AND plugin_key = $3
+           AND deleted_at IS NULL
+         FOR UPDATE",
+    )
+    .bind(tenant_id as i64)
+    .bind(organization_id as i64)
+    .bind(plugin_key)
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(map_sqlx)?;
+    let Some(source) = source else {
+        return Err(PluginsServiceError::NotFound(plugin_key.to_string()));
+    };
+    let source_id = source.try_get::<i64, _>("id").map_err(map_sqlx)?;
+    let public_id = source
+        .try_get::<i64, _>("public_market_public_id")
+        .map_err(map_sqlx)?;
+    if public_id == 0 {
+        return Err(PluginsServiceError::NotFound(format!(
+            "plugin {plugin_key} is not published to the public market"
+        )));
+    }
+    let derived = sqlx::query_scalar::<_, i64>(
+        "SELECT id FROM ai_plugin
+         WHERE id = $1 AND tenant_id = $2 AND organization_id = 0
+           AND public_market_source_organization_id = $3
+           AND public_market_source_plugin_id = $4
+         LIMIT 1",
+    )
+    .bind(public_id)
+    .bind(tenant_id as i64)
+    .bind(organization_id as i64)
+    .bind(source_id)
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(map_sqlx)?;
+    if derived.is_none() {
+        return Err(PluginsServiceError::NotFound(format!(
+            "public market publication for plugin {plugin_key} was not found"
+        )));
+    }
+    sqlx::query("DELETE FROM plugin_visibility_grant WHERE tenant_id = $1 AND resource_id = $2")
+        .bind(tenant_id as i64)
+        .bind(public_id)
+        .execute(&mut *tx)
+        .await
+        .map_err(map_sqlx)?;
+    sqlx::query(
+        "DELETE FROM ai_plugin_install_target
+         WHERE tenant_id = $1 AND plugin_id = $2 AND organization_id = 0",
+    )
+    .bind(tenant_id as i64)
+    .bind(public_id)
+    .execute(&mut *tx)
+    .await
+    .map_err(map_sqlx)?;
+    sqlx::query(
+        "DELETE FROM ai_plugin_media
+         WHERE tenant_id = $1 AND plugin_id = $2 AND organization_id = 0",
+    )
+    .bind(tenant_id as i64)
+    .bind(public_id)
+    .execute(&mut *tx)
+    .await
+    .map_err(map_sqlx)?;
+    sqlx::query(
+        "DELETE FROM ai_plugin_capability
+         WHERE tenant_id = $1 AND plugin_id = $2 AND organization_id = 0",
+    )
+    .bind(tenant_id as i64)
+    .bind(public_id)
+    .execute(&mut *tx)
+    .await
+    .map_err(map_sqlx)?;
+    let deleted = sqlx::query(
+        "DELETE FROM ai_plugin
+         WHERE id = $1 AND tenant_id = $2 AND organization_id = 0
+           AND public_market_source_organization_id = $3
+           AND public_market_source_plugin_id = $4",
+    )
+    .bind(public_id)
+    .bind(tenant_id as i64)
+    .bind(organization_id as i64)
+    .bind(source_id)
+    .execute(&mut *tx)
+    .await
+    .map_err(map_sqlx)?;
+    if deleted.rows_affected() != 1 {
+        return Err(PluginsServiceError::NotFound(format!(
+            "public market publication for plugin {plugin_key} was not found"
+        )));
+    }
+    let cleared = sqlx::query(
+        "UPDATE ai_plugin
+         SET public_market_public_id = 0
+         WHERE tenant_id = $1 AND organization_id = $2 AND id = $3
+           AND deleted_at IS NULL AND public_market_public_id = $4",
+    )
+    .bind(tenant_id as i64)
+    .bind(organization_id as i64)
+    .bind(source_id)
+    .bind(public_id)
+    .execute(&mut *tx)
+    .await
+    .map_err(map_sqlx)?;
+    if cleared.rows_affected() != 1 {
+        return Err(PluginsServiceError::Conflict(format!(
+            "unpublishing plugin {plugin_key} changed concurrently"
+        )));
+    }
+    tx.commit().await.map_err(map_sqlx)?;
+    refresh_catalog_state(pool, tenant_id).await;
+    Ok(())
+}
+
+/// Lists the organization's own non-deleted plugins that currently have an
+/// active public-market publication.
+pub async fn list_public_plugin_publications(
+    pool: &PgPool,
+    tenant_id: u64,
+    organization_id: u64,
+) -> PluginsResult<Vec<PublicMarketPublicationRecord>> {
+    let rows = sqlx::query(
+        "SELECT id, plugin_key, public_market_public_id
+         FROM ai_plugin
+         WHERE tenant_id = $1 AND organization_id = $2 AND deleted_at IS NULL
+           AND public_market_public_id <> 0
+         ORDER BY plugin_key ASC",
+    )
+    .bind(tenant_id as i64)
+    .bind(organization_id as i64)
+    .fetch_all(pool)
+    .await
+    .map_err(map_sqlx)?;
+    let mut records = Vec::with_capacity(rows.len());
+    for row in &rows {
+        let source_id = row.try_get::<i64, _>("id").map_err(map_sqlx)?;
+        let source_key = row.try_get::<String, _>("plugin_key").map_err(map_sqlx)?;
+        let public_id = row
+            .try_get::<i64, _>("public_market_public_id")
+            .map_err(map_sqlx)?;
+        records.push(PublicMarketPublicationRecord {
+            source_id: u64::try_from(source_id).map_err(|_| {
+                PluginsServiceError::Repository("source plugin id is negative".to_string())
+            })?,
+            source_key,
+            public_id: u64::try_from(public_id).map_err(|_| {
+                PluginsServiceError::Repository("public plugin id is negative".to_string())
+            })?,
+        });
+    }
+    Ok(records)
 }
 
 /// Admin plugin summary: counts over every non-deleted plugin matching the

@@ -1,7 +1,7 @@
 import { backendApiPath } from './paths';
 import type { ApiRequestOptions, HttpClient } from '../http/client';
 
-import type { CreatePluginCategoryCommand, CreatePluginCommand, FeaturedShelfRecord, MovePluginCategoryCommand, PageInfo, PluginBulkSetStatusResult, PluginCategoryRecord, PluginRecord, PluginSummary, SdkWorkCommandData, SetPluginCategoriesStatusCommand, SetPluginsStatusCommand, UpdatePluginCategoryCommand, UpdatePluginCommand, UpdateVisibilityPolicyCommand, UploadedPluginArchive, UploadPluginArchiveCommand, UpsertFeaturedShelfCommand, VisibilityPolicyRecord } from '../types';
+import type { CreatePluginCategoryCommand, CreatePluginCommand, FeaturedShelfRecord, MovePluginCategoryCommand, PageInfo, PluginBulkSetStatusResult, PluginCategoryRecord, PluginRecord, PluginSummary, PublicMarketPublicationRecord, SdkWorkCommandData, SetPluginCategoriesStatusCommand, SetPluginsStatusCommand, UpdatePluginCategoryCommand, UpdatePluginCommand, UpdateVisibilityPolicyCommand, UploadedPluginArchive, UploadPluginArchiveCommand, UpsertFeaturedShelfCommand, VisibilityPolicyRecord } from '../types';
 
 
 export interface PluginsAdminFeaturedShelvesListParams {
@@ -242,6 +242,21 @@ export class PluginsAdminApi {
 /** Plugins pluginsAdmin.importPublicCategory */
   async importPublicCategory(categoryCode: string, requestOptions?: ApiRequestOptions): Promise<PluginCategoryRecord> {
     return this.client.request<PluginCategoryRecord>(backendApiPath(`/plugin_categories/public/${serializePathParameter(categoryCode, { name: 'categoryCode', style: 'simple', explode: false })}/import`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'POST' as any, sdkworkUnwrapKind: 'item' });
+  }
+
+/** Plugins pluginsAdmin.publishPublicPlugin */
+  async publishPublicPlugin(pluginKey: string, requestOptions?: ApiRequestOptions): Promise<PublicMarketPublicationRecord> {
+    return this.client.request<PublicMarketPublicationRecord>(backendApiPath(`/plugins/public/${serializePathParameter(pluginKey, { name: 'pluginKey', style: 'simple', explode: false })}/publish`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'POST' as any, sdkworkUnwrapKind: 'item' });
+  }
+
+/** Plugins pluginsAdmin.unpublishPublicPlugin */
+  async unpublishPublicPlugin(pluginKey: string, requestOptions?: ApiRequestOptions): Promise<SdkWorkCommandData> {
+    return this.client.request<SdkWorkCommandData>(backendApiPath(`/plugins/public/${serializePathParameter(pluginKey, { name: 'pluginKey', style: 'simple', explode: false })}/unpublish`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'POST' as any, sdkworkUnwrapKind: 'command' });
+  }
+
+/** Plugins pluginsAdmin.listPublicPluginPublications */
+  async listPublicPluginPublications(requestOptions?: ApiRequestOptions): Promise<{ items: PublicMarketPublicationRecord[]; pageInfo: PageInfo; }> {
+    return this.client.request<{ items: PublicMarketPublicationRecord[]; pageInfo: PageInfo; }>(backendApiPath(`/plugins/public/publications`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'GET' as any, sdkworkUnwrapKind: 'page' });
   }
 }
 

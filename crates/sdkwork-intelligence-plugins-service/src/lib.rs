@@ -30,7 +30,8 @@ pub use commands::{
 pub use in_memory::InMemoryPluginRepository;
 use sdkwork_plugins_contract::{
     PluginCategoryRecord, PluginInstallationRecord, PluginInstallationSyncCommand,
-    PluginLifecycleStatus, PluginRecord, PluginSummary, PluginVisibility, VisibilityPolicyRecord,
+    PluginLifecycleStatus, PluginRecord, PluginSummary, PluginVisibility,
+    PublicMarketPublicationRecord, VisibilityPolicyRecord,
 };
 use sdkwork_utils_rust::data_visibility::{
     grants_restrict_visibility, VisibilityFilter, VisibilityPolicy, VisibilityViewer,
@@ -272,6 +273,36 @@ pub trait PluginsRepository: Send + Sync {
         operator_id: u64,
         plugin_key: &str,
     ) -> PluginsResult<PluginRecord>;
+
+    /// Publishes one active non-private plugin of `organization_id` to the
+    /// verified tenant's tenant-global public market by cloning it together
+    /// with its child targets/media/capabilities and role grants, and records
+    /// the derived public clone id on the source row.
+    async fn publish_public_plugin(
+        &self,
+        tenant_id: u64,
+        organization_id: u64,
+        operator_id: u64,
+        plugin_key: &str,
+    ) -> PluginsResult<PublicMarketPublicationRecord>;
+
+    /// Unpublishes one plugin of `organization_id`: hard-deletes only its
+    /// derived tenant-global public clone and children, then clears the source
+    /// row's publication link.
+    async fn unpublish_public_plugin(
+        &self,
+        tenant_id: u64,
+        organization_id: u64,
+        plugin_key: &str,
+    ) -> PluginsResult<()>;
+
+    /// Lists active public-market publications of `organization_id`'s own
+    /// non-deleted source plugins.
+    async fn list_public_plugin_publications(
+        &self,
+        tenant_id: u64,
+        organization_id: u64,
+    ) -> PluginsResult<Vec<PublicMarketPublicationRecord>>;
 
     /// Tenant-and-organization-scoped aggregate over every non-deleted plugin
     /// matching the same filters as `list_plugins_page`, independent of any
@@ -925,6 +956,64 @@ impl<R: PluginsRepository> PluginsService<R> {
         validation::validate_plugin_key(plugin_key)?;
         self.repository
             .import_public_plugin(tenant_id, organization_id, operator_id, plugin_key)
+            .await
+    }
+
+    /// Publishes one organization-owned plugin to the tenant-global public
+    /// market. Requires an ORGANIZATION login (`40304` for a tenant login).
+    pub async fn publish_public_plugin(
+        &self,
+        tenant_id: u64,
+        organization_id: u64,
+        operator_id: u64,
+        plugin_key: &str,
+    ) -> PluginsResult<PublicMarketPublicationRecord> {
+        if organization_id == 0 {
+            return Err(PluginsServiceError::OrganizationScopeRequired(
+                "publishing a plugin to the public market requires an ORGANIZATION login"
+                    .to_string(),
+            ));
+        }
+        validation::validate_plugin_key(plugin_key)?;
+        self.repository
+            .publish_public_plugin(tenant_id, organization_id, operator_id, plugin_key)
+            .await
+    }
+
+    /// Unpublishes one organization-owned plugin from the public market.
+    /// Requires an ORGANIZATION login (`40304` for a tenant login).
+    pub async fn unpublish_public_plugin(
+        &self,
+        tenant_id: u64,
+        organization_id: u64,
+        plugin_key: &str,
+    ) -> PluginsResult<()> {
+        if organization_id == 0 {
+            return Err(PluginsServiceError::OrganizationScopeRequired(
+                "unpublishing a plugin from the public market requires an ORGANIZATION login"
+                    .to_string(),
+            ));
+        }
+        validation::validate_plugin_key(plugin_key)?;
+        self.repository
+            .unpublish_public_plugin(tenant_id, organization_id, plugin_key)
+            .await
+    }
+
+    /// Lists the caller organization's active public-market publications.
+    /// Requires an ORGANIZATION login (`40304` for a tenant login).
+    pub async fn list_public_plugin_publications(
+        &self,
+        tenant_id: u64,
+        organization_id: u64,
+    ) -> PluginsResult<Vec<PublicMarketPublicationRecord>> {
+        if organization_id == 0 {
+            return Err(PluginsServiceError::OrganizationScopeRequired(
+                "listing public market publications requires an ORGANIZATION login".to_string(),
+            ));
+        }
+        self.repository
+            .list_public_plugin_publications(tenant_id, organization_id)
             .await
     }
 

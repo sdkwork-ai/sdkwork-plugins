@@ -15,6 +15,12 @@ pub const ADMIN_CATEGORY_MOVE: &str =
 pub const ADMIN_PLUGINS_LIST: &str = "/backend/v3/api/plugins";
 pub const ADMIN_PUBLIC_PLUGINS_LIST: &str = "/backend/v3/api/plugins/public";
 pub const ADMIN_PUBLIC_PLUGIN_IMPORT: &str = "/backend/v3/api/plugins/public/{pluginKey}/import";
+pub const ADMIN_PUBLIC_PLUGIN_PUBLISH: &str =
+    "/backend/v3/api/plugins/public/{pluginKey}/publish";
+pub const ADMIN_PUBLIC_PLUGIN_UNPUBLISH: &str =
+    "/backend/v3/api/plugins/public/{pluginKey}/unpublish";
+pub const ADMIN_PUBLIC_PLUGIN_PUBLICATIONS: &str =
+    "/backend/v3/api/plugins/public/publications";
 pub const ADMIN_PLUGINS_SUMMARY: &str = "/backend/v3/api/plugins/summary";
 pub const ADMIN_PLUGINS_BULK_STATUS: &str = "/backend/v3/api/plugins/bulk_status";
 pub const ADMIN_CATEGORIES_BULK_STATUS: &str = "/backend/v3/api/plugin_categories/bulk_status";

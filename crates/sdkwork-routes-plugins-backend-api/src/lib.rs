@@ -35,9 +35,10 @@ pub use handlers::{
     delete_category, delete_featured_shelf, delete_plugin, import_public_category,
     import_public_featured_shelf, import_public_plugin, list_categories,
     list_featured_shelves_admin, list_plugins, list_public_categories,
-    list_public_featured_shelves, list_public_plugins, move_category, set_categories_status,
-    set_plugins_status, summarize_plugins, update_category, update_plugin, upsert_featured_shelf,
-    BulkSetStatusResult,
+    list_public_featured_shelves, list_public_plugin_publications, list_public_plugins,
+    move_category, publish_public_plugin, set_categories_status, set_plugins_status,
+    summarize_plugins, unpublish_public_plugin, update_category, update_plugin,
+    upsert_featured_shelf, BulkSetStatusResult,
 };
 pub use health::DbReadinessCheck;
 pub use http_route_manifest::backend_route_manifest;
@@ -131,6 +132,18 @@ where
         .route(
             paths::ADMIN_PUBLIC_PLUGIN_IMPORT,
             post(import_public_plugin_handler),
+        )
+        .route(
+            paths::ADMIN_PUBLIC_PLUGIN_PUBLISH,
+            post(publish_public_plugin_handler),
+        )
+        .route(
+            paths::ADMIN_PUBLIC_PLUGIN_UNPUBLISH,
+            post(unpublish_public_plugin_handler),
+        )
+        .route(
+            paths::ADMIN_PUBLIC_PLUGIN_PUBLICATIONS,
+            get(list_public_plugin_publications_handler),
         )
         .route(paths::ADMIN_PLUGINS_SUMMARY, get(summarize_plugins_handler))
         .route(
@@ -531,6 +544,96 @@ where
                     organization_id,
                     operator_id,
                     plugin_key.as_str(),
+                )
+                .await?,
+            )
+        }
+        .await,
+    )
+}
+
+async fn publish_public_plugin_handler<R>(
+    ctx: WebRequestContext,
+    State(state): State<BackendState<R>>,
+    _headers: HeaderMap,
+    axum::extract::Path(plugin_key): axum::extract::Path<String>,
+    context: Option<Extension<PluginsBackendRequestContext>>,
+) -> Response
+where
+    R: PluginsRepository + Send + Sync,
+{
+    response::finish_api_json(
+        &ctx,
+        async {
+            let tenant_id =
+                resolve_request_tenant_id(&ctx, context.as_ref(), state.default_tenant_id);
+            let organization_id = resolve_request_organization_id(&ctx, context.as_ref());
+            let operator_id = resolve_request_operator_id(&ctx, context.as_ref());
+            ok_json(
+                handlers::publish_public_plugin(
+                    state.service.as_ref(),
+                    tenant_id,
+                    organization_id,
+                    operator_id,
+                    plugin_key.as_str(),
+                )
+                .await?,
+            )
+        }
+        .await,
+    )
+}
+
+async fn unpublish_public_plugin_handler<R>(
+    ctx: WebRequestContext,
+    State(state): State<BackendState<R>>,
+    _headers: HeaderMap,
+    axum::extract::Path(plugin_key): axum::extract::Path<String>,
+    context: Option<Extension<PluginsBackendRequestContext>>,
+) -> Response
+where
+    R: PluginsRepository + Send + Sync,
+{
+    response::finish_api_json(
+        &ctx,
+        async {
+            let tenant_id =
+                resolve_request_tenant_id(&ctx, context.as_ref(), state.default_tenant_id);
+            let organization_id = resolve_request_organization_id(&ctx, context.as_ref());
+            ok_json(
+                handlers::unpublish_public_plugin(
+                    state.service.as_ref(),
+                    tenant_id,
+                    organization_id,
+                    plugin_key.as_str(),
+                )
+                .await?,
+            )
+        }
+        .await,
+    )
+}
+
+async fn list_public_plugin_publications_handler<R>(
+    ctx: WebRequestContext,
+    State(state): State<BackendState<R>>,
+    _headers: HeaderMap,
+    context: Option<Extension<PluginsBackendRequestContext>>,
+) -> Response
+where
+    R: PluginsRepository + Send + Sync,
+{
+    response::finish_api_json(
+        &ctx,
+        async {
+            let tenant_id =
+                resolve_request_tenant_id(&ctx, context.as_ref(), state.default_tenant_id);
+            let organization_id = resolve_request_organization_id(&ctx, context.as_ref());
+            ok_json(
+                handlers::list_public_plugin_publications(
+                    state.service.as_ref(),
+                    tenant_id,
+                    organization_id,
                 )
                 .await?,
             )

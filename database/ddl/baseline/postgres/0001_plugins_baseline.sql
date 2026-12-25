@@ -98,6 +98,9 @@ CREATE TABLE IF NOT EXISTS ai_plugin (
     is_deprecated BOOLEAN NOT NULL DEFAULT FALSE,
     replaced_by_catalog_url TEXT,
     catalog_revision VARCHAR(32),
+    public_market_public_id BIGINT NOT NULL DEFAULT 0,
+    public_market_source_organization_id BIGINT NOT NULL DEFAULT 0,
+    public_market_source_plugin_id BIGINT NOT NULL DEFAULT 0,
     version BIGINT NOT NULL DEFAULT 0,
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -242,6 +245,9 @@ CREATE INDEX IF NOT EXISTS idx_ai_plugin_category_ref
 CREATE INDEX IF NOT EXISTS idx_ai_plugin_catalog_featured
     ON ai_plugin (tenant_id, is_featured DESC, featured_order ASC, usage_count DESC)
     WHERE lifecycle_status = 1 AND deleted_at IS NULL;
+CREATE INDEX IF NOT EXISTS idx_ai_plugin_public_market_source
+    ON ai_plugin (tenant_id, organization_id, public_market_source_organization_id, public_market_source_plugin_id)
+    WHERE deleted_at IS NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS uq_ai_plugin_catalog_entry
     ON ai_plugin (tenant_id, catalog_provider, catalog_url)
     WHERE catalog_url IS NOT NULL AND deleted_at IS NULL;

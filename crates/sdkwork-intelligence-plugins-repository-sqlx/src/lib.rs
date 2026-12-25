@@ -14,7 +14,7 @@ use sdkwork_intelligence_plugins_service::{
 };
 use sdkwork_plugins_contract::{
     PluginCategoryRecord, PluginInstallationRecord, PluginLifecycleStatus, PluginRecord,
-    PluginSummary, VisibilityPolicyRecord,
+    PluginSummary, PublicMarketPublicationRecord, VisibilityPolicyRecord,
 };
 use sdkwork_utils_rust::data_visibility::VisibilityFilter;
 use sdkwork_utils_rust::CatalogViewFilter;
@@ -358,6 +358,51 @@ impl PluginsRepository for SqlxPluginsRepository {
         .await?;
         self.invalidate_catalog();
         Ok(record)
+    }
+
+    async fn publish_public_plugin(
+        &self,
+        tenant_id: u64,
+        organization_id: u64,
+        operator_id: u64,
+        plugin_key: &str,
+    ) -> PluginsResult<PublicMarketPublicationRecord> {
+        let record = postgres::publish_public_plugin(
+            &self.pool,
+            self.id_generator.as_ref(),
+            tenant_id,
+            organization_id,
+            operator_id,
+            plugin_key,
+        )
+        .await?;
+        self.invalidate_catalog();
+        Ok(record)
+    }
+
+    async fn unpublish_public_plugin(
+        &self,
+        tenant_id: u64,
+        organization_id: u64,
+        plugin_key: &str,
+    ) -> PluginsResult<()> {
+        postgres::unpublish_public_plugin(
+            &self.pool,
+            tenant_id,
+            organization_id,
+            plugin_key,
+        )
+        .await?;
+        self.invalidate_catalog();
+        Ok(())
+    }
+
+    async fn list_public_plugin_publications(
+        &self,
+        tenant_id: u64,
+        organization_id: u64,
+    ) -> PluginsResult<Vec<PublicMarketPublicationRecord>> {
+        postgres::list_public_plugin_publications(&self.pool, tenant_id, organization_id).await
     }
 
     async fn summarize_plugins(

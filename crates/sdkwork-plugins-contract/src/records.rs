@@ -512,6 +512,21 @@ pub struct VisibilityPolicyRecord {
     pub updated_by: u64,
 }
 
+/// Link between one organization-owned source plugin and its derived
+/// tenant-global (`organization_id = 0`) public-market clone.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PublicMarketPublicationRecord {
+    /// Source plugin id owned by the caller's organization.
+    #[serde(with = "sdkwork_utils_rust::serde_uint64")]
+    pub source_id: u64,
+    /// Source plugin key owned by the caller's organization.
+    pub source_key: String,
+    /// Derived active tenant-global public clone id.
+    #[serde(with = "sdkwork_utils_rust::serde_uint64")]
+    pub public_id: u64,
+}
+
 /// Tenant-and-organization-scoped aggregate counts over every admin-visible
 /// plugin matching one query's filters. Each 64-bit count crosses the JSON
 /// boundary as a decimal string (`API_SPEC.md` section 13.6).

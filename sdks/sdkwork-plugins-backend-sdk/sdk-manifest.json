@@ -33,7 +33,7 @@
   "baseUrl": "http://127.0.0.1:18101",
   "standardProfile": "sdkwork-v3",
   "fixedSdkVersion": "0.1.0",
-  "ownerOnlyOperationCount": 24,
+  "ownerOnlyOperationCount": 27,
   "operations": [
     {
       "method": "POST",
@@ -112,6 +112,11 @@
     },
     {
       "method": "GET",
+      "operationId": "pluginsAdmin.listPublicPluginPublications",
+      "path": "/backend/v3/api/plugins/public/publications"
+    },
+    {
+      "method": "GET",
       "operationId": "pluginsAdmin.listPublicPlugins",
       "path": "/backend/v3/api/plugins/public"
     },
@@ -119,6 +124,11 @@
       "method": "POST",
       "operationId": "pluginsAdmin.moveCategory",
       "path": "/backend/v3/api/plugin_categories/{categoryCode}/move_category"
+    },
+    {
+      "method": "POST",
+      "operationId": "pluginsAdmin.publishPublicPlugin",
+      "path": "/backend/v3/api/plugins/public/{pluginKey}/publish"
     },
     {
       "method": "POST",
@@ -134,6 +144,11 @@
       "method": "GET",
       "operationId": "pluginsAdmin.summarizePlugins",
       "path": "/backend/v3/api/plugins/summary"
+    },
+    {
+      "method": "POST",
+      "operationId": "pluginsAdmin.unpublishPublicPlugin",
+      "path": "/backend/v3/api/plugins/public/{pluginKey}/unpublish"
     },
     {
       "method": "PATCH",

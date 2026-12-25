@@ -22,6 +22,13 @@ pub const OP_ADMIN_SET_CATEGORIES_STATUS: &str = "pluginsAdmin.setCategoriesStat
 pub const OP_ADMIN_LIST_PUBLIC_PLUGINS: &str = "pluginsAdmin.listPublicPlugins";
 /// Clones one public-market plugin into the caller's organization.
 pub const OP_ADMIN_IMPORT_PUBLIC_PLUGIN: &str = "pluginsAdmin.importPublicPlugin";
+/// Publishes one organization-owned plugin to the tenant-global public market.
+pub const OP_ADMIN_PUBLISH_PUBLIC_PLUGIN: &str = "pluginsAdmin.publishPublicPlugin";
+/// Unpublishes one organization-owned plugin from the public market.
+pub const OP_ADMIN_UNPUBLISH_PUBLIC_PLUGIN: &str = "pluginsAdmin.unpublishPublicPlugin";
+/// Lists the caller organization's active public-market publications.
+pub const OP_ADMIN_LIST_PUBLIC_PLUGIN_PUBLICATIONS: &str =
+    "pluginsAdmin.listPublicPluginPublications";
 /// Read-only public-market plugin category listing (tenant-global tier).
 pub const OP_ADMIN_LIST_PUBLIC_CATEGORIES: &str = "pluginsAdmin.listPublicCategories";
 /// Clones one public-market plugin category into the caller's organization.

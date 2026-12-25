@@ -7,7 +7,7 @@ use async_trait::async_trait;
 
 use sdkwork_plugins_contract::{
     PluginCategoryRecord, PluginInstallationRecord, PluginLifecycleStatus, PluginRecord,
-    PluginSummary, PluginVisibility, VisibilityPolicyRecord,
+    PluginSummary, PluginVisibility, PublicMarketPublicationRecord, VisibilityPolicyRecord,
 };
 use sdkwork_utils_rust::data_visibility::VisibilityFilter;
 use sdkwork_utils_rust::{uuid, CatalogViewFilter};
@@ -149,7 +149,10 @@ pub struct InMemoryPluginRepository {
 #[derive(Default)]
 struct InMemoryState {
     categories: HashMap<(u64, u64, String), PluginCategoryRecord>,
-    plugins: HashMap<(u64, String), PluginRecord>,
+    plugins: HashMap<(u64, u64, String), PluginRecord>,
+    /// Active public-market publication link per source `(tenant, org, key)`,
+    /// holding the derived tenant-global (`organization_id = 0`) clone id.
+    public_market_publications: HashMap<(u64, u64, String), u64>,
     installations: HashMap<(u64, u64, u64, String, String), PluginInstallationRecord>,
     /// Curated shelves by (tenant, scope); the in-memory store answers them as
     /// seeded and keeps no curation commands of its own.
@@ -612,7 +615,7 @@ impl PluginsRepository for InMemoryPluginRepository {
         let count = state
             .plugins
             .iter()
-            .filter(|((tenant, _), record)| {
+            .filter(|((tenant, _, _), record)| {
                 *tenant == tenant_id
                     && record.organization_id == organization_id
                     && record.category_code.as_deref() == Some(category_code)
@@ -657,7 +660,7 @@ impl PluginsRepository for InMemoryPluginRepository {
         let mut records: Vec<PluginRecord> = state
             .plugins
             .iter()
-            .filter(|((tenant, _), _)| *tenant == tenant_id)
+            .filter(|((tenant, _, _), _)| *tenant == tenant_id)
             .map(|(_, record)| record.clone())
             .collect();
         records.sort_by(|left, right| {
@@ -771,6 +774,121 @@ impl PluginsRepository for InMemoryPluginRepository {
         ))
     }
 
+    async fn publish_public_plugin(
+        &self,
+        tenant_id: u64,
+        organization_id: u64,
+        operator_id: u64,
+        plugin_key: &str,
+    ) -> PluginsResult<PublicMarketPublicationRecord> {
+        let mut state = self.state.lock().map_err(map_poison)?;
+        let source_key = (tenant_id, organization_id, plugin_key.to_string());
+        let Some(source) = state.plugins.get(&source_key).cloned() else {
+            return Err(PluginsServiceError::NotFound(plugin_key.to_string()));
+        };
+        if source.lifecycle_status != PluginLifecycleStatus::Active {
+            return Err(PluginsServiceError::InvalidArgument(format!(
+                "plugin {plugin_key} must be active to publish to the public market"
+            )));
+        }
+        if source.visibility == PluginVisibility::Private {
+            return Err(PluginsServiceError::InvalidArgument(format!(
+                "private plugin {plugin_key} cannot be published to the public market"
+            )));
+        }
+        if state.public_market_publications.contains_key(&source_key) {
+            return Err(PluginsServiceError::Conflict(format!(
+                "plugin {plugin_key} is already published to the public market"
+            )));
+        }
+        let public_key = (tenant_id, 0, plugin_key.to_string());
+        if state.plugins.contains_key(&public_key) {
+            return Err(PluginsServiceError::Conflict(format!(
+                "a public market plugin already uses this key: {plugin_key}"
+            )));
+        }
+        let new_id = self.allocate_id();
+        let timestamp = format!("1970-01-01T00:00:{:02}Z", new_id % 60);
+        let mut clone = source.clone();
+        clone.id = new_id;
+        clone.uuid = uuid();
+        clone.organization_id = 0;
+        clone.owner_user_id = operator_id;
+        clone.visibility = PluginVisibility::Public;
+        clone.lifecycle_status = PluginLifecycleStatus::Active;
+        clone.featured = false;
+        clone.featured_order = 0;
+        clone.featured_title_locales = serde_json::json!({});
+        clone.featured_description_locales = serde_json::json!({});
+        clone.featured_image_url = None;
+        clone.usage_count = 0;
+        clone.version = 1;
+        clone.created_at = timestamp.clone();
+        clone.updated_at = timestamp;
+        state.plugins.insert(public_key, clone);
+        state
+            .public_market_publications
+            .insert(source_key, new_id as u64);
+        Ok(PublicMarketPublicationRecord {
+            source_id: source.id as u64,
+            source_key: plugin_key.to_string(),
+            public_id: new_id as u64,
+        })
+    }
+
+    async fn unpublish_public_plugin(
+        &self,
+        tenant_id: u64,
+        organization_id: u64,
+        plugin_key: &str,
+    ) -> PluginsResult<()> {
+        let mut state = self.state.lock().map_err(map_poison)?;
+        let source_key = (tenant_id, organization_id, plugin_key.to_string());
+        let Some(public_id) = state.public_market_publications.get(&source_key).copied() else {
+            return Err(PluginsServiceError::NotFound(format!(
+                "plugin {plugin_key} is not published to the public market"
+            )));
+        };
+        let public_key = (tenant_id, 0, plugin_key.to_string());
+        let matches = state
+            .plugins
+            .get(&public_key)
+            .is_some_and(|record| record.id as u64 == public_id);
+        if !matches {
+            return Err(PluginsServiceError::NotFound(format!(
+                "public market publication for plugin {plugin_key} was not found"
+            )));
+        }
+        state.plugins.remove(&public_key);
+        state.public_market_publications.remove(&source_key);
+        Ok(())
+    }
+
+    async fn list_public_plugin_publications(
+        &self,
+        tenant_id: u64,
+        organization_id: u64,
+    ) -> PluginsResult<Vec<PublicMarketPublicationRecord>> {
+        let state = self.state.lock().map_err(map_poison)?;
+        let mut records = state
+            .public_market_publications
+            .iter()
+            .filter(|((tenant, org, _), _)| *tenant == tenant_id && *org == organization_id)
+            .filter_map(|((_, _, key), public_id)| {
+                let source = state
+                    .plugins
+                    .get(&(tenant_id, organization_id, key.clone()))?;
+                Some(PublicMarketPublicationRecord {
+                    source_id: source.id as u64,
+                    source_key: key.clone(),
+                    public_id: *public_id,
+                })
+            })
+            .collect::<Vec<_>>();
+        records.sort_by(|left, right| left.source_key.cmp(&right.source_key));
+        Ok(records)
+    }
+
     async fn summarize_plugins(
         &self,
         tenant_id: u64,
@@ -867,7 +985,11 @@ impl PluginsRepository for InMemoryPluginRepository {
         let state = self.state.lock().map_err(map_poison)?;
         Ok(state
             .plugins
-            .get(&(tenant_id, plugin_key.to_string()))
+            .iter()
+            .find(|((tenant, _, key), _)| {
+                *tenant == tenant_id && key == plugin_key
+            })
+            .map(|(_, record)| record)
             .filter(|record| {
                 record.lifecycle_status == PluginLifecycleStatus::Active
                     && plugin_in_scope(record, organization_id, user_id)
@@ -944,15 +1066,11 @@ impl PluginsRepository for InMemoryPluginRepository {
         plugin_key: &str,
     ) -> PluginsResult<PluginRecord> {
         let state = self.state.lock().map_err(map_poison)?;
-        let record = state
+        state
             .plugins
-            .get(&(tenant_id, plugin_key.to_string()))
+            .get(&(tenant_id, organization_id, plugin_key.to_string()))
             .cloned()
-            .ok_or_else(|| PluginsServiceError::NotFound(plugin_key.to_string()))?;
-        if record.organization_id != organization_id {
-            return Err(PluginsServiceError::NotFound(plugin_key.to_string()));
-        }
-        Ok(record)
+            .ok_or_else(|| PluginsServiceError::NotFound(plugin_key.to_string()))
     }
 
     async fn create_plugin(
@@ -962,7 +1080,11 @@ impl PluginsRepository for InMemoryPluginRepository {
         record: PluginRecord,
     ) -> PluginsResult<PluginRecord> {
         let mut state = self.state.lock().map_err(map_poison)?;
-        let key = (tenant_id, record.plugin_key.clone());
+        let key = (
+            tenant_id,
+            record.organization_id,
+            record.plugin_key.clone(),
+        );
         if state.plugins.contains_key(&key) {
             return Err(PluginsServiceError::InvalidArgument(format!(
                 "plugin_key already exists: {}",
@@ -990,13 +1112,10 @@ impl PluginsRepository for InMemoryPluginRepository {
         record: PluginRecord,
     ) -> PluginsResult<PluginRecord> {
         let mut state = self.state.lock().map_err(map_poison)?;
-        let key = (tenant_id, plugin_key.to_string());
+        let key = (tenant_id, organization_id, plugin_key.to_string());
         let Some(existing) = state.plugins.get(&key) else {
             return Err(PluginsServiceError::NotFound(plugin_key.to_string()));
         };
-        if existing.organization_id != organization_id {
-            return Err(PluginsServiceError::NotFound(plugin_key.to_string()));
-        }
         let mut updated = record;
         updated.id = existing.id;
         updated.uuid = existing.uuid.clone();
@@ -1022,8 +1141,9 @@ impl PluginsRepository for InMemoryPluginRepository {
             .filter(|value| !value.is_empty())
             .map(str::to_lowercase);
         let mut moved = 0_u64;
-        for ((key_tenant, _), record) in state.plugins.iter_mut() {
+        for ((key_tenant, key_organization, _), record) in state.plugins.iter_mut() {
             if *key_tenant != tenant_id
+                || *key_organization != organization_id
                 || record.organization_id != organization_id
                 || record.lifecycle_status != source_status
             {
@@ -1053,13 +1173,10 @@ impl PluginsRepository for InMemoryPluginRepository {
         plugin_key: &str,
     ) -> PluginsResult<PluginRecord> {
         let mut state = self.state.lock().map_err(map_poison)?;
-        let key = (tenant_id, plugin_key.to_string());
+        let key = (tenant_id, organization_id, plugin_key.to_string());
         let Some(existing) = state.plugins.get(&key) else {
             return Err(PluginsServiceError::NotFound(plugin_key.to_string()));
         };
-        if existing.organization_id != organization_id {
-            return Err(PluginsServiceError::NotFound(plugin_key.to_string()));
-        }
         let mut deleted = existing.clone();
         deleted.lifecycle_status = sdkwork_plugins_contract::PluginLifecycleStatus::Deleted;
         state.plugins.remove(&key);

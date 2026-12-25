@@ -39,6 +39,24 @@ const HTTP_ROUTES: &[HttpRoute] = &[
         PERM_ADMIN_PLUGIN_MANAGE,
     ),
     admin_route(
+        HttpMethod::Post,
+        "/backend/v3/api/plugins/public/{pluginKey}/publish",
+        "pluginsAdmin.publishPublicPlugin",
+        PERM_ADMIN_PLUGIN_MANAGE,
+    ),
+    admin_route(
+        HttpMethod::Post,
+        "/backend/v3/api/plugins/public/{pluginKey}/unpublish",
+        "pluginsAdmin.unpublishPublicPlugin",
+        PERM_ADMIN_PLUGIN_MANAGE,
+    ),
+    admin_route(
+        HttpMethod::Get,
+        "/backend/v3/api/plugins/public/publications",
+        "pluginsAdmin.listPublicPluginPublications",
+        PERM_ADMIN_PLUGIN_READ,
+    ),
+    admin_route(
         HttpMethod::Get,
         "/backend/v3/api/plugin_categories/public",
         "pluginsAdmin.listPublicCategories",
@@ -292,6 +310,47 @@ mod tests {
                 "{method} {path}"
             );
         }
+    }
+
+    /// The public-market publication routes keep the admin plugin manage/read
+    /// permissions and operation ids their OpenAPI authority declares.
+    #[test]
+    fn public_market_publication_routes_keep_operation_ids_and_permissions() {
+        let manifest = backend_route_manifest();
+        for (method, path, operation_id, permission) in [
+            (
+                "POST",
+                "/backend/v3/api/plugins/public/demo-plugin/publish",
+                "pluginsAdmin.publishPublicPlugin",
+                PERM_ADMIN_PLUGIN_MANAGE,
+            ),
+            (
+                "POST",
+                "/backend/v3/api/plugins/public/demo-plugin/unpublish",
+                "pluginsAdmin.unpublishPublicPlugin",
+                PERM_ADMIN_PLUGIN_MANAGE,
+            ),
+            (
+                "GET",
+                "/backend/v3/api/plugins/public/publications",
+                "pluginsAdmin.listPublicPluginPublications",
+                PERM_ADMIN_PLUGIN_READ,
+            ),
+        ] {
+            let route = manifest
+                .match_route(method, path)
+                .unwrap_or_else(|| panic!("{method} {path} must be registered"));
+            assert_eq!(operation_id, route.operation_id, "{method} {path}");
+            assert_eq!(
+                Some(permission),
+                route.required_permission,
+                "{method} {path}"
+            );
+        }
+        assert_eq!(
+            "/backend/v3/api/plugins/public/publications",
+            crate::paths::ADMIN_PUBLIC_PLUGIN_PUBLICATIONS
+        );
     }
 
     /// The path constants mirror the manifest, so a future GET route cannot

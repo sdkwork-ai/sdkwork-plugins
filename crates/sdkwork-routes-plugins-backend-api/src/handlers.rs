@@ -8,6 +8,7 @@ use sdkwork_intelligence_plugins_service::{
 };
 use sdkwork_plugins_contract::{
     PluginCategoryRecord, PluginLifecycleStatus, PluginRecord, PluginSummary,
+    PublicMarketPublicationRecord,
 };
 use sdkwork_utils_rust::{SdkWorkCommandData, SdkWorkPageData, SdkWorkResourceData};
 
@@ -322,6 +323,59 @@ pub async fn import_public_plugin<R: sdkwork_intelligence_plugins_service::Plugi
         .import_public_plugin(tenant_id, organization_id, operator_id, plugin_key)
         .await?;
     Ok(item_data(plugin))
+}
+
+/// Publish one organization-owned plugin to the tenant-global public market.
+pub async fn publish_public_plugin<R: sdkwork_intelligence_plugins_service::PluginsRepository>(
+    service: &PluginsService<R>,
+    tenant_id: u64,
+    organization_id: u64,
+    operator_id: u64,
+    plugin_key: &str,
+) -> ApiResult<SdkWorkResourceData<PublicMarketPublicationRecord>> {
+    let publication = service
+        .publish_public_plugin(tenant_id, organization_id, operator_id, plugin_key)
+        .await?;
+    Ok(item_data(publication))
+}
+
+/// Unpublish one organization-owned plugin from the public market.
+pub async fn unpublish_public_plugin<R: sdkwork_intelligence_plugins_service::PluginsRepository>(
+    service: &PluginsService<R>,
+    tenant_id: u64,
+    organization_id: u64,
+    plugin_key: &str,
+) -> ApiResult<sdkwork_utils_rust::SdkWorkCommandData> {
+    service
+        .unpublish_public_plugin(tenant_id, organization_id, plugin_key)
+        .await?;
+    Ok(sdkwork_utils_rust::SdkWorkCommandData::accepted())
+}
+
+/// Active public-market publications of the caller organization's plugins.
+pub async fn list_public_plugin_publications<
+    R: sdkwork_intelligence_plugins_service::PluginsRepository,
+>(
+    service: &PluginsService<R>,
+    tenant_id: u64,
+    organization_id: u64,
+) -> ApiResult<SdkWorkPageData<PublicMarketPublicationRecord>> {
+    let publications = service
+        .list_public_plugin_publications(tenant_id, organization_id)
+        .await?;
+    let total = i64::try_from(publications.len()).unwrap_or(i64::MAX);
+    Ok(SdkWorkPageData {
+        items: publications,
+        page_info: sdkwork_utils_rust::PageInfo {
+            mode: sdkwork_utils_rust::PageMode::Offset,
+            page: Some(1),
+            page_size: Some(total.max(1).min(i64::from(i32::MAX)) as i32),
+            total_items: Some(total.to_string()),
+            total_pages: Some(if total == 0 { 0 } else { 1 }),
+            next_cursor: None,
+            has_more: Some(false),
+        },
+    })
 }
 
 /// Tenant-and-organization-scoped counts over every plugin row matching the

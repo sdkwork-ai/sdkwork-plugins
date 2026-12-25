@@ -42,6 +42,11 @@ provisioned before a fold.
 - `0016_plugin_organization_scope_plugin_key` includes `organization_id` in the
   managed-plugin natural key, so an organization can own an imported plugin
   without colliding with the tenant-global (`0`) public row.
+- `0017_plugin_public_market_publication` adds the explicit publication link:
+  `public_market_public_id` on an organization-owned source row points at its
+  derived active tenant-global (`organization_id = 0`) public clone, while
+  `public_market_source_organization_id` and `public_market_source_plugin_id`
+  on the clone identify its source so unpublish deletes only the derived clone.
 - `0015_plugin_upload_artifact_source` opens `ai_plugin.source_json` to the
   `upload` descriptor kind (content-addressed ZIP archives stored by this
   service) with a database integrity constraint on storage key, checksum,

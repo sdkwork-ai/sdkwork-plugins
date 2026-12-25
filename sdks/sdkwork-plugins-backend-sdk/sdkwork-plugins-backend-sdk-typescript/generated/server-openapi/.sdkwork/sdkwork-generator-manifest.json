@@ -64,7 +64,7 @@
     },
     {
       "path": "src/api/plugins-admin.ts",
-      "sha256": "0a92ab116d1f85c2fd67b1325bb852a15e17df38c6e154d710d93145b0de6159"
+      "sha256": "c1850dc72d84907f2bb22f72d7b8f80dc83d8c026c31e7298a4a77f1783a1220"
     },
     {
       "path": "src/auth/index.ts",
@@ -116,7 +116,7 @@
     },
     {
       "path": "src/types/index.ts",
-      "sha256": "bfb96bd70cd273d32d111d4a48096cb844bae49e3556b298e7760e562d344c4f"
+      "sha256": "8c0a76b7f075da993f0052dc2af4421d963da64fc8478a304c51a88ac9df156d"
     },
     {
       "path": "src/types/move-plugin-category-command.ts",
@@ -227,6 +227,10 @@
       "sha256": "4d673cef61d5d7cb58980fedddfe73a69909cd3e621af0ed8b60bc963c7a4fb0"
     },
     {
+      "path": "src/types/plugins-admin-list-public-publications-response.ts",
+      "sha256": "b269c21cf5d429a36208b5bc4ebf50ea41730319c43eb7a55c3c4b55bef3bf3d"
+    },
+    {
       "path": "src/types/plugins-admin-list-public-response.ts",
       "sha256": "f7698ca493229125b6b5f6ad62ad7363134aa1d2751009572cda4b98f4a6155a"
     },
@@ -239,6 +243,10 @@
       "sha256": "1233e773bc21e96497b47915308e3b5937dfa028f606e11e06fe4a4945666e3a"
     },
     {
+      "path": "src/types/plugins-admin-publish-public-response.ts",
+      "sha256": "218ff1ba51a7bfab5de5e76cacf0c7ead09cd3e038470ce04921c5ab8111709e"
+    },
+    {
       "path": "src/types/plugins-admin-set-categories-status-response.ts",
       "sha256": "71cb8bbebdcdfedc4bf58694ef15a654b0954768abe9b2d645ad4f06dec3d52a"
     },
@@ -249,6 +257,10 @@
     {
       "path": "src/types/plugins-admin-summarize-response.ts",
       "sha256": "af3bfedf66ad78e15cf2201ca4f853430ab08036d074c4ab628fc81d356b9ef5"
+    },
+    {
+      "path": "src/types/plugins-admin-unpublish-public-response.ts",
+      "sha256": "53b19ac59e588c3f02a63fc845534b56224b724663b5b947e69504bf76d6468f"
     },
     {
       "path": "src/types/plugins-admin-update-category-response.ts",
@@ -269,6 +281,10 @@
     {
       "path": "src/types/problem-detail.ts",
       "sha256": "c41fdf6433e1167d2fb1f3ac38fd13eb77178f4c0633c9e27824f1e1687ee4f6"
+    },
+    {
+      "path": "src/types/public-market-publication-record.ts",
+      "sha256": "c78afbd7fa3495f869e80b9a2ba21cc2d51e02f2ce5cf7d25dd646aa33f1919f"
     },
     {
       "path": "src/types/sdk-work-api-response.ts",
