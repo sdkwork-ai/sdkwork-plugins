@@ -1,5 +1,5 @@
-use std::collections::HashMap;
 use sdkwork_featured_contract::{FeaturedShelfItemRecord, FeaturedShelfRecord};
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::Mutex;
 
@@ -9,8 +9,8 @@ use sdkwork_plugins_contract::{
     PluginCategoryRecord, PluginInstallationRecord, PluginLifecycleStatus, PluginRecord,
     PluginSummary, PluginVisibility, VisibilityPolicyRecord,
 };
-use sdkwork_utils_rust::{uuid, CatalogViewFilter};
 use sdkwork_utils_rust::data_visibility::VisibilityFilter;
+use sdkwork_utils_rust::{uuid, CatalogViewFilter};
 
 use crate::{
     FeaturedShelfAccessRecord, PluginCatalogSort, PluginsRepository, PluginsResult,
@@ -203,11 +203,19 @@ impl InMemoryPluginRepository {
     /// # Panics
     /// Panics when the state lock is poisoned, which only happens after another
     /// panic inside the store.
-    pub fn seed_featured_shelves(&self, tenant_id: u64, scope: &str, shelves: Vec<FeaturedShelfRecord>) {
+    pub fn seed_featured_shelves(
+        &self,
+        tenant_id: u64,
+        scope: &str,
+        shelves: Vec<FeaturedShelfRecord>,
+    ) {
         let mut state = self.state.lock().expect("in-memory plugins store poisoned");
         state.featured_shelves.insert(
             (tenant_id, scope.to_string()),
-            shelves.into_iter().map(StoredFeaturedShelf::public).collect(),
+            shelves
+                .into_iter()
+                .map(StoredFeaturedShelf::public)
+                .collect(),
         );
     }
 
@@ -251,9 +259,7 @@ impl InMemoryPluginRepository {
         tenant_id: u64,
         organization_id: u64,
     ) -> PluginsResult<HashMap<String, PluginLifecycleStatus>> {
-        let categories = self
-            .list_categories(tenant_id, organization_id)
-            .await?;
+        let categories = self.list_categories(tenant_id, organization_id).await?;
         Ok(categories
             .into_iter()
             .map(|category| {
@@ -307,12 +313,9 @@ impl PluginsRepository for InMemoryPluginRepository {
         let mut state = self.state.lock().map_err(map_poison)?;
         let key = (tenant_id, command.scope.clone());
         let shelves = state.featured_shelves.entry(key).or_default();
-        let existing = shelves
-            .iter()
-            .position(|shelf| {
-                shelf.shelf.shelf_code == command.shelf_code
-                    && shelf.organization_id == organization_id
-            });
+        let existing = shelves.iter().position(|shelf| {
+            shelf.shelf.shelf_code == command.shelf_code && shelf.organization_id == organization_id
+        });
         let mut record = FeaturedShelfRecord {
             id: existing
                 .map(|index| shelves[index].shelf.id.clone())
@@ -382,7 +385,10 @@ impl PluginsRepository for InMemoryPluginRepository {
         shelf_code: &str,
     ) -> PluginsResult<()> {
         let mut state = self.state.lock().map_err(map_poison)?;
-        if let Some(shelves) = state.featured_shelves.get_mut(&(tenant_id, scope.to_string())) {
+        if let Some(shelves) = state
+            .featured_shelves
+            .get_mut(&(tenant_id, scope.to_string()))
+        {
             shelves.retain(|shelf| {
                 shelf.shelf.shelf_code != shelf_code || shelf.organization_id != organization_id
             });
@@ -627,18 +633,17 @@ impl PluginsRepository for InMemoryPluginRepository {
         let by_id = state
             .categories
             .iter()
-            .filter(|((tenant, org, _), _)| {
-                *tenant == tenant_id && *org == organization_id
-            })
+            .filter(|((tenant, org, _), _)| *tenant == tenant_id && *org == organization_id)
             .map(|((_, _, code), record)| (record.id, code.clone()))
             .collect::<HashMap<_, _>>();
         for (id, sort_order) in orders {
             let Some(code) = by_id.get(id) else {
                 continue;
             };
-            if let Some(record) = state
-                .categories
-                .get_mut(&(tenant_id, organization_id, code.clone()))
+            if let Some(record) =
+                state
+                    .categories
+                    .get_mut(&(tenant_id, organization_id, code.clone()))
             {
                 record.sort_order = *sort_order;
                 record.version = record.version.saturating_add(1);
@@ -713,6 +718,57 @@ impl PluginsRepository for InMemoryPluginRepository {
             lifecycle_status,
         );
         Ok(slice_page(records, limit, offset))
+    }
+
+    async fn list_public_plugins_page(
+        &self,
+        tenant_id: u64,
+        filter: &CatalogViewFilter,
+        keyword: Option<&str>,
+        limit: i64,
+        offset: i64,
+    ) -> PluginsResult<(Vec<PluginRecord>, i64)> {
+        let records = self
+            .list_plugins(tenant_id)
+            .await?
+            .into_iter()
+            .filter(|record| {
+                record.organization_id == 0
+                    && record.lifecycle_status == PluginLifecycleStatus::Active
+                    && record.visibility != PluginVisibility::Private
+                    && plugin_in_view(record, filter, keyword)
+            })
+            .collect::<Vec<_>>();
+        Ok(slice_page(records, limit, offset))
+    }
+
+    async fn get_public_plugin(
+        &self,
+        tenant_id: u64,
+        plugin_key: &str,
+    ) -> PluginsResult<PluginRecord> {
+        let records = self.list_plugins(tenant_id).await?;
+        records
+            .into_iter()
+            .find(|record| {
+                record.plugin_key == plugin_key
+                    && record.organization_id == 0
+                    && record.lifecycle_status == PluginLifecycleStatus::Active
+                    && record.visibility != PluginVisibility::Private
+            })
+            .ok_or_else(|| PluginsServiceError::NotFound(plugin_key.to_string()))
+    }
+
+    async fn import_public_plugin(
+        &self,
+        _tenant_id: u64,
+        _organization_id: u64,
+        _operator_id: u64,
+        _plugin_key: &str,
+    ) -> PluginsResult<PluginRecord> {
+        Err(PluginsServiceError::Repository(
+            "the in-memory plugins repository does not implement import_public_plugin".to_string(),
+        ))
     }
 
     async fn summarize_plugins(

@@ -32,8 +32,10 @@ use sqlx::PgPool;
 
 pub use handlers::{
     create_category, create_plugin, default_category_record, default_plugin_record,
-    delete_category, delete_featured_shelf, delete_plugin, list_categories,
-    list_featured_shelves_admin, list_plugins, move_category, set_categories_status,
+    delete_category, delete_featured_shelf, delete_plugin, import_public_category,
+    import_public_featured_shelf, import_public_plugin, list_categories,
+    list_featured_shelves_admin, list_plugins, list_public_categories,
+    list_public_featured_shelves, list_public_plugins, move_category, set_categories_status,
     set_plugins_status, summarize_plugins, update_category, update_plugin, upsert_featured_shelf,
     BulkSetStatusResult,
 };
@@ -102,6 +104,14 @@ where
 {
     Router::new()
         .route(paths::ADMIN_CATEGORIES_LIST, get(list_categories_handler))
+        .route(
+            paths::ADMIN_PUBLIC_CATEGORIES_LIST,
+            get(list_public_categories_handler),
+        )
+        .route(
+            paths::ADMIN_PUBLIC_CATEGORY_IMPORT,
+            post(import_public_category_handler),
+        )
         .route(paths::ADMIN_CATEGORY_CREATE, post(create_category_handler))
         .route(paths::ADMIN_CATEGORY_UPDATE, patch(update_category_handler))
         .route(
@@ -114,6 +124,14 @@ where
             post(set_categories_status_handler),
         )
         .route(paths::ADMIN_PLUGINS_LIST, get(list_plugins_handler))
+        .route(
+            paths::ADMIN_PUBLIC_PLUGINS_LIST,
+            get(list_public_plugins_handler),
+        )
+        .route(
+            paths::ADMIN_PUBLIC_PLUGIN_IMPORT,
+            post(import_public_plugin_handler),
+        )
         .route(paths::ADMIN_PLUGINS_SUMMARY, get(summarize_plugins_handler))
         .route(
             paths::ADMIN_PLUGINS_BULK_STATUS,
@@ -126,6 +144,14 @@ where
         .route(
             paths::ADMIN_FEATURED_SHELVES_LIST,
             get(list_featured_shelves_handler),
+        )
+        .route(
+            paths::ADMIN_PUBLIC_FEATURED_SHELVES_LIST,
+            get(list_public_featured_shelves_handler),
+        )
+        .route(
+            paths::ADMIN_PUBLIC_FEATURED_SHELF_IMPORT,
+            post(import_public_featured_shelf_handler),
         )
         .route(paths::ADMIN_PLUGIN_CREATE, post(create_plugin_handler))
         .route(paths::ADMIN_PLUGIN_UPDATE, put(update_plugin_handler))
@@ -187,10 +213,7 @@ fn resolve_request_tenant_id(
     default_tenant_id: u64,
 ) -> u64 {
     if let Some(principal) = ctx.principal() {
-        return principal
-            .tenant_id()
-            .parse()
-            .unwrap_or(default_tenant_id);
+        return principal.tenant_id().parse().unwrap_or(default_tenant_id);
     }
     if let Some(extension) = context {
         return extension.0.tenant_id;
@@ -203,10 +226,11 @@ fn resolve_request_organization_id(
     context: Option<&Extension<PluginsBackendRequestContext>>,
 ) -> u64 {
     if let Some(principal) = ctx.principal() {
-        return sdkwork_utils_rust::organization_scope_id(principal.organization_id())
-            .unwrap_or(0);
+        return sdkwork_utils_rust::organization_scope_id(principal.organization_id()).unwrap_or(0);
     }
-    context.map(|extension| extension.0.organization_id).unwrap_or(0)
+    context
+        .map(|extension| extension.0.organization_id)
+        .unwrap_or(0)
 }
 
 fn resolve_request_operator_id(
@@ -243,6 +267,61 @@ where
                     tenant_id,
                     organization_id,
                     &query,
+                )
+                .await?,
+            )
+        }
+        .await,
+    )
+}
+
+async fn list_public_categories_handler<R>(
+    ctx: WebRequestContext,
+    State(state): State<BackendState<R>>,
+    _headers: HeaderMap,
+    Query(query): Query<list_query::SdkWorkListQuery>,
+    context: Option<Extension<PluginsBackendRequestContext>>,
+) -> Response
+where
+    R: PluginsRepository + Send + Sync,
+{
+    response::finish_api_json(
+        &ctx,
+        async {
+            let tenant_id =
+                resolve_request_tenant_id(&ctx, context.as_ref(), state.default_tenant_id);
+            ok_json(
+                handlers::list_public_categories(state.service.as_ref(), tenant_id, &query).await?,
+            )
+        }
+        .await,
+    )
+}
+
+async fn import_public_category_handler<R>(
+    ctx: WebRequestContext,
+    State(state): State<BackendState<R>>,
+    _headers: HeaderMap,
+    axum::extract::Path(category_code): axum::extract::Path<String>,
+    context: Option<Extension<PluginsBackendRequestContext>>,
+) -> Response
+where
+    R: PluginsRepository + Send + Sync,
+{
+    response::finish_api_json(
+        &ctx,
+        async {
+            let tenant_id =
+                resolve_request_tenant_id(&ctx, context.as_ref(), state.default_tenant_id);
+            let organization_id = resolve_request_organization_id(&ctx, context.as_ref());
+            let operator_id = resolve_request_operator_id(&ctx, context.as_ref());
+            ok_json(
+                handlers::import_public_category(
+                    state.service.as_ref(),
+                    tenant_id,
+                    organization_id,
+                    operator_id,
+                    category_code.as_str(),
                 )
                 .await?,
             )
@@ -399,11 +478,59 @@ where
                 resolve_request_tenant_id(&ctx, context.as_ref(), state.default_tenant_id);
             let organization_id = resolve_request_organization_id(&ctx, context.as_ref());
             ok_json(
-                handlers::list_plugins(
+                handlers::list_plugins(state.service.as_ref(), tenant_id, organization_id, &query)
+                    .await?,
+            )
+        }
+        .await,
+    )
+}
+
+async fn list_public_plugins_handler<R>(
+    ctx: WebRequestContext,
+    State(state): State<BackendState<R>>,
+    _headers: HeaderMap,
+    Query(query): Query<list_query::SdkWorkListQuery>,
+    context: Option<Extension<PluginsBackendRequestContext>>,
+) -> Response
+where
+    R: PluginsRepository + Send + Sync,
+{
+    response::finish_api_json(
+        &ctx,
+        async {
+            let tenant_id =
+                resolve_request_tenant_id(&ctx, context.as_ref(), state.default_tenant_id);
+            ok_json(handlers::list_public_plugins(state.service.as_ref(), tenant_id, &query).await?)
+        }
+        .await,
+    )
+}
+
+async fn import_public_plugin_handler<R>(
+    ctx: WebRequestContext,
+    State(state): State<BackendState<R>>,
+    _headers: HeaderMap,
+    axum::extract::Path(plugin_key): axum::extract::Path<String>,
+    context: Option<Extension<PluginsBackendRequestContext>>,
+) -> Response
+where
+    R: PluginsRepository + Send + Sync,
+{
+    response::finish_api_json(
+        &ctx,
+        async {
+            let tenant_id =
+                resolve_request_tenant_id(&ctx, context.as_ref(), state.default_tenant_id);
+            let organization_id = resolve_request_organization_id(&ctx, context.as_ref());
+            let operator_id = resolve_request_operator_id(&ctx, context.as_ref());
+            ok_json(
+                handlers::import_public_plugin(
                     state.service.as_ref(),
                     tenant_id,
                     organization_id,
-                    &query,
+                    operator_id,
+                    plugin_key.as_str(),
                 )
                 .await?,
             )
@@ -711,6 +838,69 @@ where
     )
 }
 
+async fn list_public_featured_shelves_handler<R>(
+    ctx: WebRequestContext,
+    State(state): State<BackendState<R>>,
+    _headers: HeaderMap,
+    Query(query): Query<list_query::PublicFeaturedShelfListQuery>,
+    context: Option<Extension<PluginsBackendRequestContext>>,
+) -> Response
+where
+    R: PluginsRepository + Send + Sync,
+{
+    response::finish_api_json(
+        &ctx,
+        async {
+            let tenant_id =
+                resolve_request_tenant_id(&ctx, context.as_ref(), state.default_tenant_id);
+            let scope = query.scope.as_deref().unwrap_or("plugin");
+            ok_json(
+                handlers::list_public_featured_shelves(
+                    state.service.as_ref(),
+                    tenant_id,
+                    scope,
+                    &query.pagination,
+                )
+                .await?,
+            )
+        }
+        .await,
+    )
+}
+
+async fn import_public_featured_shelf_handler<R>(
+    ctx: WebRequestContext,
+    State(state): State<BackendState<R>>,
+    _headers: HeaderMap,
+    axum::extract::Path(shelf_code): axum::extract::Path<String>,
+    context: Option<Extension<PluginsBackendRequestContext>>,
+) -> Response
+where
+    R: PluginsRepository + Send + Sync,
+{
+    response::finish_api_json(
+        &ctx,
+        async {
+            let tenant_id =
+                resolve_request_tenant_id(&ctx, context.as_ref(), state.default_tenant_id);
+            let organization_id = resolve_request_organization_id(&ctx, context.as_ref());
+            let operator_id = resolve_request_operator_id(&ctx, context.as_ref());
+            ok_json(
+                handlers::import_public_featured_shelf(
+                    state.service.as_ref(),
+                    tenant_id,
+                    organization_id,
+                    operator_id,
+                    "plugin",
+                    shelf_code.as_str(),
+                )
+                .await?,
+            )
+        }
+        .await,
+    )
+}
+
 async fn upsert_featured_shelf_handler<R>(
     ctx: WebRequestContext,
     State(state): State<BackendState<R>>,
@@ -957,10 +1147,7 @@ mod request_scope_tests {
             organization_id: 17,
             operator_id: Some(6),
         });
-        assert_eq!(
-            resolve_request_tenant_id(&internal, Some(&supplied), 7),
-            5
-        );
+        assert_eq!(resolve_request_tenant_id(&internal, Some(&supplied), 7), 5);
         assert_eq!(
             resolve_request_organization_id(&internal, Some(&supplied)),
             17

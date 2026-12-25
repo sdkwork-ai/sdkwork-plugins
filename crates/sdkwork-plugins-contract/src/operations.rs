@@ -18,6 +18,18 @@ pub const OP_ADMIN_UPDATE_PLUGIN: &str = "pluginsAdmin.updatePlugin";
 pub const OP_ADMIN_DELETE_PLUGIN: &str = "pluginsAdmin.deletePlugin";
 pub const OP_ADMIN_SET_PLUGINS_STATUS: &str = "pluginsAdmin.setPluginsStatus";
 pub const OP_ADMIN_SET_CATEGORIES_STATUS: &str = "pluginsAdmin.setCategoriesStatus";
+/// Read-only public-market plugin listing (tenant-global tier of the verified tenant).
+pub const OP_ADMIN_LIST_PUBLIC_PLUGINS: &str = "pluginsAdmin.listPublicPlugins";
+/// Clones one public-market plugin into the caller's organization.
+pub const OP_ADMIN_IMPORT_PUBLIC_PLUGIN: &str = "pluginsAdmin.importPublicPlugin";
+/// Read-only public-market plugin category listing (tenant-global tier).
+pub const OP_ADMIN_LIST_PUBLIC_CATEGORIES: &str = "pluginsAdmin.listPublicCategories";
+/// Clones one public-market plugin category into the caller's organization.
+pub const OP_ADMIN_IMPORT_PUBLIC_CATEGORY: &str = "pluginsAdmin.importPublicCategory";
+/// Read-only public-market featured shelf listing (tenant-global tier).
+pub const OP_ADMIN_LIST_PUBLIC_FEATURED_SHELVES: &str = "pluginsAdmin.featuredShelves.listPublic";
+/// Clones one public-market featured shelf into the caller's organization.
+pub const OP_ADMIN_IMPORT_PUBLIC_FEATURED_SHELF: &str = "pluginsAdmin.featuredShelves.importPublic";
 
 pub const OP_APP_LIST_PLUGINS: &str = "plugins.list";
 pub const OP_APP_RETRIEVE_PLUGIN: &str = "plugins.retrieve";

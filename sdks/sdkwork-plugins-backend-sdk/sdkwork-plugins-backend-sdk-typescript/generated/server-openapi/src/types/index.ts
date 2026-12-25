@@ -49,3 +49,9 @@ export type { PluginsAdminSetStatusResponse } from './plugins-admin-set-status-r
 export type { PluginsAdminUploadArchiveResponse } from './plugins-admin-upload-archive-response';
 export type { PluginsAdminSetCategoriesStatusResponse } from './plugins-admin-set-categories-status-response';
 export type { PluginsAdminFeaturedShelvesListResponse } from './plugins-admin-featured-shelves-list-response';
+export type { PluginsAdminListPublicResponse } from './plugins-admin-list-public-response';
+export type { PluginsAdminImportPublicResponse } from './plugins-admin-import-public-response';
+export type { PluginsAdminListPublicCategoriesResponse } from './plugins-admin-list-public-categories-response';
+export type { PluginsAdminImportPublicCategoryResponse } from './plugins-admin-import-public-category-response';
+export type { PluginsAdminFeaturedShelvesListPublicResponse } from './plugins-admin-featured-shelves-list-public-response';
+export type { PluginsAdminFeaturedShelvesImportPublicResponse } from './plugins-admin-featured-shelves-import-public-response';

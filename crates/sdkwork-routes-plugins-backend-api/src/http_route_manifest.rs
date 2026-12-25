@@ -27,6 +27,42 @@ const fn abuse_sensitive_admin_route(
 
 const HTTP_ROUTES: &[HttpRoute] = &[
     admin_route(
+        HttpMethod::Get,
+        "/backend/v3/api/plugins/public",
+        "pluginsAdmin.listPublicPlugins",
+        PERM_ADMIN_PLUGIN_READ,
+    ),
+    admin_route(
+        HttpMethod::Post,
+        "/backend/v3/api/plugins/public/{pluginKey}/import",
+        "pluginsAdmin.importPublicPlugin",
+        PERM_ADMIN_PLUGIN_MANAGE,
+    ),
+    admin_route(
+        HttpMethod::Get,
+        "/backend/v3/api/plugin_categories/public",
+        "pluginsAdmin.listPublicCategories",
+        PERM_ADMIN_CATEGORY_READ,
+    ),
+    admin_route(
+        HttpMethod::Post,
+        "/backend/v3/api/plugin_categories/public/{categoryCode}/import",
+        "pluginsAdmin.importPublicCategory",
+        PERM_ADMIN_CATEGORY_MANAGE,
+    ),
+    admin_route(
+        HttpMethod::Get,
+        "/backend/v3/api/plugins/featured_shelves/public",
+        "pluginsAdmin.featuredShelves.listPublic",
+        PERM_ADMIN_FEATURED_MANAGE,
+    ),
+    admin_route(
+        HttpMethod::Post,
+        "/backend/v3/api/plugins/featured_shelves/public/{shelfCode}/import",
+        "pluginsAdmin.featuredShelves.importPublic",
+        PERM_ADMIN_FEATURED_MANAGE,
+    ),
+    admin_route(
         HttpMethod::Put,
         "/backend/v3/api/plugins/featured_shelves/{scope}/{shelfCode}",
         "pluginsAdmin.featuredShelves.upsert",

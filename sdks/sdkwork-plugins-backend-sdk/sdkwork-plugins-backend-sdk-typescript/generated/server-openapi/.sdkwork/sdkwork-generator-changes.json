@@ -9,14 +9,19 @@
     "protocol": "http",
     "packageName": "sdkwork-plugins-backend-sdk-generated-typescript"
   },
-  "changeFingerprint": "ed335f8b606ce85f90f9db7061376a7014df4ad4784eb2631a4a765348c74501",
+  "changeFingerprint": "4e06b0c22acc7715dc8962d8b94c506a4a7668185dc9ad43c05d04799c0621a4",
   "changes": {
     "createdGeneratedFiles": [
-      "src/types/plugin-summary.ts",
-      "src/types/plugins-admin-summarize-response.ts"
+      "src/types/plugins-admin-featured-shelves-import-public-response.ts",
+      "src/types/plugins-admin-featured-shelves-list-public-response.ts",
+      "src/types/plugins-admin-import-public-category-response.ts",
+      "src/types/plugins-admin-import-public-response.ts",
+      "src/types/plugins-admin-list-public-categories-response.ts",
+      "src/types/plugins-admin-list-public-response.ts"
     ],
     "updatedGeneratedFiles": [
       "src/api/plugins-admin.ts",
+      "src/http/client.ts",
       "src/types/index.ts"
     ],
     "unchangedGeneratedFiles": [
@@ -34,7 +39,6 @@
       "src/api/index.ts",
       "src/api/paths.ts",
       "src/auth/index.ts",
-      "src/http/client.ts",
       "src/http/index.ts",
       "src/index.ts",
       "src/sdk.ts",
@@ -60,6 +64,7 @@
       "src/types/plugin-marketplace-release.ts",
       "src/types/plugin-media.ts",
       "src/types/plugin-record.ts",
+      "src/types/plugin-summary.ts",
       "src/types/plugins-admin-create-category-response201.ts",
       "src/types/plugins-admin-create-response201.ts",
       "src/types/plugins-admin-featured-shelves-list-response.ts",
@@ -70,6 +75,7 @@
       "src/types/plugins-admin-move-category-response.ts",
       "src/types/plugins-admin-set-categories-status-response.ts",
       "src/types/plugins-admin-set-status-response.ts",
+      "src/types/plugins-admin-summarize-response.ts",
       "src/types/plugins-admin-update-category-response.ts",
       "src/types/plugins-admin-update-response.ts",
       "src/types/plugins-admin-update-visibility-policy-response.ts",
@@ -117,6 +123,7 @@
       "src/types/plugin-marketplace-release.d.ts",
       "src/types/plugin-media.d.ts",
       "src/types/plugin-record.d.ts",
+      "src/types/plugin-summary.d.ts",
       "src/types/plugins-admin-create-category-response201.d.ts",
       "src/types/plugins-admin-create-response201.d.ts",
       "src/types/plugins-admin-featured-shelves-list-response.d.ts",
@@ -127,6 +134,7 @@
       "src/types/plugins-admin-move-category-response.d.ts",
       "src/types/plugins-admin-set-categories-status-response.d.ts",
       "src/types/plugins-admin-set-status-response.d.ts",
+      "src/types/plugins-admin-summarize-response.d.ts",
       "src/types/plugins-admin-update-category-response.d.ts",
       "src/types/plugins-admin-update-response.d.ts",
       "src/types/plugins-admin-update-visibility-policy-response.d.ts",
@@ -178,6 +186,7 @@
       "src/types/plugin-marketplace-release.d.ts",
       "src/types/plugin-media.d.ts",
       "src/types/plugin-record.d.ts",
+      "src/types/plugin-summary.d.ts",
       "src/types/plugins-admin-create-category-response201.d.ts",
       "src/types/plugins-admin-create-response201.d.ts",
       "src/types/plugins-admin-featured-shelves-list-response.d.ts",
@@ -188,6 +197,7 @@
       "src/types/plugins-admin-move-category-response.d.ts",
       "src/types/plugins-admin-set-categories-status-response.d.ts",
       "src/types/plugins-admin-set-status-response.d.ts",
+      "src/types/plugins-admin-summarize-response.d.ts",
       "src/types/plugins-admin-update-category-response.d.ts",
       "src/types/plugins-admin-update-response.d.ts",
       "src/types/plugins-admin-update-visibility-policy-response.d.ts",
@@ -211,7 +221,8 @@
     "schemaVersion": 1,
     "areas": [
       "api-surface",
-      "models"
+      "models",
+      "runtime"
     ],
     "details": [
       {
@@ -221,7 +232,8 @@
           "src/api/index.d.ts",
           "src/api/paths.d.ts",
           "src/api/plugins-admin.d.ts",
-          "src/api/plugins-admin.ts"
+          "src/api/plugins-admin.ts",
+          "src/http/client.ts"
         ]
       },
       {
@@ -251,18 +263,24 @@
           "src/types/plugin-marketplace-release.d.ts",
           "src/types/plugin-media.d.ts",
           "src/types/plugin-record.d.ts",
-          "src/types/plugin-summary.ts",
+          "src/types/plugin-summary.d.ts",
           "src/types/plugins-admin-create-category-response201.d.ts",
           "src/types/plugins-admin-create-response201.d.ts",
+          "src/types/plugins-admin-featured-shelves-import-public-response.ts",
+          "src/types/plugins-admin-featured-shelves-list-public-response.ts",
           "src/types/plugins-admin-featured-shelves-list-response.d.ts",
           "src/types/plugins-admin-featured-shelves-upsert-response.d.ts",
           "src/types/plugins-admin-get-visibility-policy-response.d.ts",
+          "src/types/plugins-admin-import-public-category-response.ts",
+          "src/types/plugins-admin-import-public-response.ts",
           "src/types/plugins-admin-list-categories-response.d.ts",
+          "src/types/plugins-admin-list-public-categories-response.ts",
+          "src/types/plugins-admin-list-public-response.ts",
           "src/types/plugins-admin-list-response.d.ts",
           "src/types/plugins-admin-move-category-response.d.ts",
           "src/types/plugins-admin-set-categories-status-response.d.ts",
           "src/types/plugins-admin-set-status-response.d.ts",
-          "src/types/plugins-admin-summarize-response.ts",
+          "src/types/plugins-admin-summarize-response.d.ts",
           "src/types/plugins-admin-update-category-response.d.ts",
           "src/types/plugins-admin-update-response.d.ts",
           "src/types/plugins-admin-update-visibility-policy-response.d.ts",
@@ -281,21 +299,27 @@
           "src/types/upsert-featured-shelf-command.d.ts",
           "src/types/visibility-policy-record.d.ts"
         ]
+      },
+      {
+        "area": "runtime",
+        "paths": [
+          "src/http/client.ts"
+        ]
       }
     ],
     "requiresVerification": true,
-    "summary": "Detected impact areas: api-surface, models. Verification is required."
+    "summary": "Detected impact areas: api-surface, models, runtime. Verification is required."
   },
   "verificationPlan": {
     "shouldRun": true,
     "runPhase": "now",
-    "summary": "Detected impact areas: api-surface, models. Verification is required. Run the required verification commands now against the generated SDK output.",
+    "summary": "Detected impact areas: api-surface, models, runtime. Verification is required. Run the required verification commands now against the generated SDK output.",
     "steps": [
       {
         "id": "check",
         "title": "Unified package check",
         "required": true,
-        "rationale": "Validate the generated package with the unified publish helper. Triggered by: api-surface, models.",
+        "rationale": "Validate the generated package with the unified publish helper. Triggered by: api-surface, models, runtime.",
         "workingDirectory": "D:\\sdkwork-space\\sdkwork-plugins\\sdks\\sdkwork-plugins-backend-sdk\\sdkwork-plugins-backend-sdk-typescript\\generated\\server-openapi",
         "command": "node",
         "args": [
@@ -313,7 +337,7 @@
         "id": "build",
         "title": "Unified package build",
         "required": true,
-        "rationale": "Run the full package build because this language uses a lighter check path than the final build. Triggered by: api-surface, models.",
+        "rationale": "Run the full package build because this language uses a lighter check path than the final build. Triggered by: api-surface, models, runtime.",
         "workingDirectory": "D:\\sdkwork-space\\sdkwork-plugins\\sdks\\sdkwork-plugins-backend-sdk\\sdkwork-plugins-backend-sdk-typescript\\generated\\server-openapi",
         "command": "node",
         "args": [

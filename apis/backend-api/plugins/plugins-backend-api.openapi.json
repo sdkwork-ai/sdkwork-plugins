@@ -2080,6 +2080,843 @@
         "x-sdkwork-permission": "plugins.admin.plugin.manage",
         "description": "Admin curated-shelf listing: every placement with all of its members, including plugins that are currently disabled, so a shelf editor round-trip never loses a placement. The app surface applies the catalog-visibility gate on top of the same curation read."
       }
+    },
+    "/backend/v3/api/plugins/public": {
+      "get": {
+        "tags": [
+          "pluginsAdmin"
+        ],
+        "summary": "Plugins pluginsAdmin.listPublicPlugins",
+        "operationId": "pluginsAdmin.listPublicPlugins",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "description": "One-based page index for offset pagination. Default 1.",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "description": "Page size for offset pagination. Default 20, maximum 200.",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 20
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "description": "Opaque cursor token from a previous list response pageInfo.nextCursor.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "description": "Generic free-text search keyword.",
+            "schema": {
+              "type": "string",
+              "maxLength": 256
+            }
+          },
+          {
+            "name": "category_code",
+            "in": "query",
+            "required": false,
+            "description": "One plugin category code from the category registry. Omit it, or send `all`, to keep every category.",
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "role_codes",
+            "in": "query",
+            "required": false,
+            "description": "Comma-separated IAM role codes of the signed-in operator, used as the catalog's role scope. An empty value keeps the all-data view; a value keeps records naming one of these roles plus the records open to every role.",
+            "schema": {
+              "type": "string",
+              "maxLength": 1024
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SdkWorkApiResponse"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "data"
+                      ],
+                      "properties": {
+                        "data": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "items",
+                            "pageInfo"
+                          ],
+                          "properties": {
+                            "items": {
+                              "type": "array",
+                              "items": {
+                                "$ref": "#/components/schemas/PluginRecord"
+                              }
+                            },
+                            "pageInfo": {
+                              "$ref": "#/components/schemas/PageInfo"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Problem detail",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Problem detail",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Problem detail",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Problem detail",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "AuthToken": [],
+            "AccessToken": []
+          }
+        ],
+        "x-sdkwork-owner": "sdkwork-plugins",
+        "x-sdkwork-api-authority": "sdkwork-plugins.backend",
+        "x-sdkwork-domain": "intelligence",
+        "x-sdkwork-resource": "pluginsAdmin",
+        "x-sdkwork-public": false,
+        "x-sdkwork-api-surface": "backend-api",
+        "x-sdkwork-request-context": "WebRequestContext",
+        "x-sdkwork-permission": "plugins.admin.plugin.read",
+        "description": "Public-market read under the declared base-data tenant-global fallback (API_SPEC.md section 10.4.2, specs/organization-global-fallback.json): the verified tenant is bound server-side and only the tenant-global tier (tenant_id = verified tenant, organization_id = 0) is returned, so an ORGANIZATION login browses the same public data a TENANT login sees without widening into another organization or tenant. Private rows are excluded; the read is read-only and never returns the caller organization own rows. Active public-market plugins only, hydrated with install targets, media and capability disclosures."
+      }
+    },
+    "/backend/v3/api/plugins/public/{pluginKey}/import": {
+      "post": {
+        "tags": [
+          "pluginsAdmin"
+        ],
+        "summary": "Plugins pluginsAdmin.importPublicPlugin",
+        "operationId": "pluginsAdmin.importPublicPlugin",
+        "parameters": [
+          {
+            "name": "pluginKey",
+            "in": "path",
+            "required": true,
+            "description": "Stable plugin key of the public plugin to import.",
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SdkWorkApiResponse"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "data"
+                      ],
+                      "properties": {
+                        "data": {
+                          "type": "object",
+                          "required": [
+                            "item"
+                          ],
+                          "properties": {
+                            "item": {
+                              "$ref": "#/components/schemas/PluginRecord"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Problem detail",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Problem detail",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Problem detail",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Problem detail",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "AuthToken": [],
+            "AccessToken": []
+          }
+        ],
+        "x-sdkwork-owner": "sdkwork-plugins",
+        "x-sdkwork-api-authority": "sdkwork-plugins.backend",
+        "x-sdkwork-domain": "intelligence",
+        "x-sdkwork-resource": "pluginsAdmin",
+        "x-sdkwork-public": false,
+        "x-sdkwork-api-surface": "backend-api",
+        "x-sdkwork-request-context": "WebRequestContext",
+        "x-sdkwork-permission": "plugins.admin.plugin.manage",
+        "description": "Clones one active public-market plugin into the caller organization as a new organization-owned plugin (visibility organization, unfeatured, owned by the operator), copying its role grants, install targets, media and capability disclosures in one transaction. The source read follows the same declared base-data tenant-global tier; the write binds the resolved organization exactly and never mutates a public row. A plugin key already owned by the caller organization conflicts (409). A TENANT login is rejected with 40304."
+      }
+    },
+    "/backend/v3/api/plugin_categories/public": {
+      "get": {
+        "tags": [
+          "pluginsAdmin"
+        ],
+        "summary": "Plugins pluginsAdmin.listPublicCategories",
+        "operationId": "pluginsAdmin.listPublicCategories",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "description": "One-based page index for offset pagination. Default 1.",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "description": "Page size for offset pagination. Default 20, maximum 200.",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 20
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "description": "Opaque cursor token from a previous list response pageInfo.nextCursor.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "description": "Generic free-text search keyword.",
+            "schema": {
+              "type": "string",
+              "maxLength": 256
+            }
+          },
+          {
+            "name": "lifecycle_status",
+            "in": "query",
+            "required": false,
+            "description": "Backend-admin narrowing by lifecycle status. Omitted keeps every non-deleted row; `deleted` is not listable and is rejected.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "draft",
+                "active",
+                "disabled",
+                "archived"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SdkWorkApiResponse"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "data"
+                      ],
+                      "properties": {
+                        "data": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "items",
+                            "pageInfo"
+                          ],
+                          "properties": {
+                            "items": {
+                              "type": "array",
+                              "items": {
+                                "$ref": "#/components/schemas/PluginCategoryRecord"
+                              }
+                            },
+                            "pageInfo": {
+                              "$ref": "#/components/schemas/PageInfo"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Problem detail",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Problem detail",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Problem detail",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Problem detail",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "AuthToken": [],
+            "AccessToken": []
+          }
+        ],
+        "x-sdkwork-owner": "sdkwork-plugins",
+        "x-sdkwork-api-authority": "sdkwork-plugins.backend",
+        "x-sdkwork-domain": "intelligence",
+        "x-sdkwork-resource": "pluginsAdmin",
+        "x-sdkwork-public": false,
+        "x-sdkwork-api-surface": "backend-api",
+        "x-sdkwork-request-context": "WebRequestContext",
+        "x-sdkwork-permission": "plugins.admin.category.read",
+        "description": "Public-market read under the declared base-data tenant-global fallback (API_SPEC.md section 10.4.2, specs/organization-global-fallback.json): the verified tenant is bound server-side and only the tenant-global tier (tenant_id = verified tenant, organization_id = 0) is returned, so an ORGANIZATION login browses the same public data a TENANT login sees without widening into another organization or tenant. Private rows are excluded; the read is read-only and never returns the caller organization own rows. Public-market plugin categories only (tenant-global organization_id = 0)."
+      }
+    },
+    "/backend/v3/api/plugin_categories/public/{categoryCode}/import": {
+      "post": {
+        "tags": [
+          "pluginsAdmin"
+        ],
+        "summary": "Plugins pluginsAdmin.importPublicCategory",
+        "operationId": "pluginsAdmin.importPublicCategory",
+        "parameters": [
+          {
+            "name": "categoryCode",
+            "in": "path",
+            "required": true,
+            "description": "Registry key of the public plugin category to import.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9_-]{1,127}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SdkWorkApiResponse"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "data"
+                      ],
+                      "properties": {
+                        "data": {
+                          "type": "object",
+                          "required": [
+                            "item"
+                          ],
+                          "properties": {
+                            "item": {
+                              "$ref": "#/components/schemas/PluginCategoryRecord"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Problem detail",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Problem detail",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Problem detail",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Problem detail",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "AuthToken": [],
+            "AccessToken": []
+          }
+        ],
+        "x-sdkwork-owner": "sdkwork-plugins",
+        "x-sdkwork-api-authority": "sdkwork-plugins.backend",
+        "x-sdkwork-domain": "intelligence",
+        "x-sdkwork-resource": "pluginsAdmin",
+        "x-sdkwork-public": false,
+        "x-sdkwork-api-surface": "backend-api",
+        "x-sdkwork-request-context": "WebRequestContext",
+        "x-sdkwork-permission": "plugins.admin.category.manage",
+        "description": "Clones one public-market plugin category into the caller organization, preserving its public ancestor chain top-down and remapping parentId. A category code already owned by the caller organization conflicts (409). A TENANT login is rejected with 40304."
+      }
+    },
+    "/backend/v3/api/plugins/featured_shelves/public": {
+      "get": {
+        "tags": [
+          "pluginsAdmin"
+        ],
+        "summary": "Plugins pluginsAdmin.featuredShelves.listPublic",
+        "operationId": "pluginsAdmin.featuredShelves.listPublic",
+        "parameters": [
+          {
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "description": "Catalog scope of the shelves; defaults to `plugin`.",
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "description": "One-based page index for offset pagination. Default 1.",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "description": "Page size for offset pagination. Default 20, maximum 200.",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 20
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "description": "Opaque cursor token from a previous list response pageInfo.nextCursor.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "description": "Generic free-text search keyword.",
+            "schema": {
+              "type": "string",
+              "maxLength": 256
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SdkWorkApiResponse"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "data"
+                      ],
+                      "properties": {
+                        "data": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "items",
+                            "pageInfo"
+                          ],
+                          "properties": {
+                            "items": {
+                              "type": "array",
+                              "items": {
+                                "$ref": "#/components/schemas/FeaturedShelfRecord"
+                              }
+                            },
+                            "pageInfo": {
+                              "$ref": "#/components/schemas/PageInfo"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Problem detail",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Problem detail",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Problem detail",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Problem detail",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "AuthToken": [],
+            "AccessToken": []
+          }
+        ],
+        "x-sdkwork-owner": "sdkwork-plugins",
+        "x-sdkwork-api-authority": "sdkwork-plugins.backend",
+        "x-sdkwork-domain": "intelligence",
+        "x-sdkwork-resource": "pluginsAdmin",
+        "x-sdkwork-public": false,
+        "x-sdkwork-api-surface": "backend-api",
+        "x-sdkwork-request-context": "WebRequestContext",
+        "x-sdkwork-permission": "plugins.admin.plugin.manage",
+        "description": "Public-market read under the declared base-data tenant-global fallback (API_SPEC.md section 10.4.2, specs/organization-global-fallback.json): the verified tenant is bound server-side and only the tenant-global tier (tenant_id = verified tenant, organization_id = 0) is returned, so an ORGANIZATION login browses the same public data a TENANT login sees without widening into another organization or tenant. Private rows are excluded; the read is read-only and never returns the caller organization own rows. Public-market featured shelves of the requested scope (tenant-global tier)."
+      }
+    },
+    "/backend/v3/api/plugins/featured_shelves/public/{shelfCode}/import": {
+      "post": {
+        "tags": [
+          "pluginsAdmin"
+        ],
+        "summary": "Plugins pluginsAdmin.featuredShelves.importPublic",
+        "description": "Clones one public-market featured shelf into the caller organization under the same shelf code, copying its title, description, artwork, sort order, visibility and role audience. Members reuse existing organization plugins, missing active public-market member plugins are cloned first, and unresolvable members are dropped; a shelf code already owned by the organization conflicts (409). A TENANT login is rejected with 40304.",
+        "operationId": "pluginsAdmin.featuredShelves.importPublic",
+        "parameters": [
+          {
+            "name": "shelfCode",
+            "in": "path",
+            "required": true,
+            "description": "Stable shelf handle of the public shelf to import.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The stored shelf.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SdkWorkApiResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "type": "object",
+                          "properties": {
+                            "item": {
+                              "$ref": "#/components/schemas/FeaturedShelfRecord"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Problem detail",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Problem detail",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Problem detail",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Problem detail",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "AuthToken": [],
+            "AccessToken": []
+          }
+        ],
+        "x-sdkwork-owner": "sdkwork-plugins",
+        "x-sdkwork-api-authority": "sdkwork-plugins.backend",
+        "x-sdkwork-domain": "intelligence",
+        "x-sdkwork-resource": "pluginsAdmin",
+        "x-sdkwork-public": false,
+        "x-sdkwork-api-surface": "backend-api",
+        "x-sdkwork-request-context": "WebRequestContext",
+        "x-sdkwork-permission": "plugins.admin.plugin.manage"
+      }
     }
   },
   "components": {

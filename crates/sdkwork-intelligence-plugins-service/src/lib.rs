@@ -12,6 +12,8 @@ mod featured_shelf_tests;
 #[cfg(test)]
 mod installation_tests;
 #[cfg(test)]
+mod public_market_tests;
+#[cfg(test)]
 mod summary_tests;
 #[cfg(test)]
 mod validation_tests;
@@ -93,6 +95,10 @@ pub enum PluginsServiceError {
     InvalidArgument(String),
     #[error("conflict: {0}")]
     Conflict(String),
+    /// The operation is bound to one non-zero organization, so a `TENANT`
+    /// login (sentinel organization 0) cannot perform it (`40304`).
+    #[error("organization scope required: {0}")]
+    OrganizationScopeRequired(String),
     #[error("repository error: {0}")]
     Repository(String),
 }
@@ -235,6 +241,37 @@ pub trait PluginsRepository: Send + Sync {
         limit: i64,
         offset: i64,
     ) -> PluginsResult<(Vec<PluginRecord>, i64)>;
+
+    /// Paged public-market plugins: only active, catalog-visible rows of the
+    /// verified tenant's tenant-global tier (`organization_id = 0`), excluding
+    /// `private` rows. Every returned plugin is hydrated with its child
+    /// targets/media/capabilities.
+    async fn list_public_plugins_page(
+        &self,
+        tenant_id: u64,
+        filter: &CatalogViewFilter,
+        keyword: Option<&str>,
+        limit: i64,
+        offset: i64,
+    ) -> PluginsResult<(Vec<PluginRecord>, i64)>;
+
+    /// One active public-market plugin by key from the tenant-global tier.
+    async fn get_public_plugin(
+        &self,
+        tenant_id: u64,
+        plugin_key: &str,
+    ) -> PluginsResult<PluginRecord>;
+
+    /// Clones one public-market plugin (and its child targets/media/capability
+    /// rows plus role grants) into `organization_id` as a new plugin owned by
+    /// `operator_id` with organization visibility, unfeatured.
+    async fn import_public_plugin(
+        &self,
+        tenant_id: u64,
+        organization_id: u64,
+        operator_id: u64,
+        plugin_key: &str,
+    ) -> PluginsResult<PluginRecord>;
 
     /// Tenant-and-organization-scoped aggregate over every non-deleted plugin
     /// matching the same filters as `list_plugins_page`, independent of any
@@ -593,8 +630,12 @@ impl<R: PluginsRepository> PluginsService<R> {
         operator_id: u64,
         command: CreatePluginCategoryCommand,
     ) -> PluginsResult<PluginCategoryRecord> {
-        let mut record =
-            validation::category_record_from_create(tenant_id, organization_id, operator_id, &command)?;
+        let mut record = validation::category_record_from_create(
+            tenant_id,
+            organization_id,
+            operator_id,
+            &command,
+        )?;
         if self
             .repository
             .get_category(tenant_id, organization_id, &record.category_code)
@@ -606,7 +647,10 @@ impl<R: PluginsRepository> PluginsService<R> {
                 record.category_code
             )));
         }
-        let categories = self.repository.list_categories(tenant_id, organization_id).await?;
+        let categories = self
+            .repository
+            .list_categories(tenant_id, organization_id)
+            .await?;
         validation::validate_category_placement(
             &categories,
             record.category_code.as_str(),
@@ -641,7 +685,10 @@ impl<R: PluginsRepository> PluginsService<R> {
             .repository
             .get_category(tenant_id, organization_id, category_code)
             .await?;
-        let categories = self.repository.list_categories(tenant_id, organization_id).await?;
+        let categories = self
+            .repository
+            .list_categories(tenant_id, organization_id)
+            .await?;
         validation::apply_category_update(&mut record, &command)?;
         validation::validate_category_placement(
             &categories,
@@ -650,7 +697,13 @@ impl<R: PluginsRepository> PluginsService<R> {
             record.parent_id,
         )?;
         self.repository
-            .update_category(tenant_id, organization_id, operator_id, category_code, record)
+            .update_category(
+                tenant_id,
+                organization_id,
+                operator_id,
+                category_code,
+                record,
+            )
             .await
     }
 
@@ -671,7 +724,10 @@ impl<R: PluginsRepository> PluginsService<R> {
             .repository
             .get_category(tenant_id, organization_id, category_code)
             .await?;
-        let categories = self.repository.list_categories(tenant_id, organization_id).await?;
+        let categories = self
+            .repository
+            .list_categories(tenant_id, organization_id)
+            .await?;
         let descendant_ids = validation::descendant_category_ids(&categories, category.id);
         let descendant_codes = categories
             .iter()
@@ -679,9 +735,9 @@ impl<R: PluginsRepository> PluginsService<R> {
             .map(|candidate| candidate.category_code.as_str())
             .collect::<std::collections::HashSet<_>>();
         let mut referenced = 0_i64;
-        for code in std::iter::once(category_code.to_string()).chain(
-            descendant_codes.iter().map(|code| (*code).to_string()),
-        ) {
+        for code in std::iter::once(category_code.to_string())
+            .chain(descendant_codes.iter().map(|code| (*code).to_string()))
+        {
             referenced += self
                 .repository
                 .count_plugins_in_category(tenant_id, organization_id, code.as_str())
@@ -736,12 +792,14 @@ impl<R: PluginsRepository> PluginsService<R> {
         command: MovePluginCategoryCommand,
     ) -> PluginsResult<()> {
         validation::validate_category_code(category_code)?;
-        let categories = self.repository.list_categories(tenant_id, organization_id).await?;
+        let categories = self
+            .repository
+            .list_categories(tenant_id, organization_id)
+            .await?;
         let category = categories
             .iter()
             .find(|record| {
-                record.category_code == category_code
-                    && record.organization_id == organization_id
+                record.category_code == category_code && record.organization_id == organization_id
             })
             .cloned()
             .ok_or_else(|| PluginsServiceError::NotFound(category_code.to_string()))?;
@@ -821,6 +879,288 @@ impl<R: PluginsRepository> PluginsService<R> {
                 limit,
                 offset,
             )
+            .await
+    }
+
+    /// Public-market plugin page for the admin import picker: active
+    /// tenant-global rows (`organization_id = 0`) of the verified tenant.
+    pub async fn list_public_plugins_page(
+        &self,
+        tenant_id: u64,
+        filter: &CatalogViewFilter,
+        keyword: Option<&str>,
+        limit: i64,
+        offset: i64,
+    ) -> PluginsResult<(Vec<PluginRecord>, i64)> {
+        self.repository
+            .list_public_plugins_page(tenant_id, filter, keyword, limit, offset)
+            .await
+    }
+
+    /// One active public-market plugin by key.
+    pub async fn get_public_plugin(
+        &self,
+        tenant_id: u64,
+        plugin_key: &str,
+    ) -> PluginsResult<PluginRecord> {
+        validation::validate_plugin_key(plugin_key)?;
+        self.repository
+            .get_public_plugin(tenant_id, plugin_key)
+            .await
+    }
+
+    /// Imports one public-market plugin into the caller's organization.
+    pub async fn import_public_plugin(
+        &self,
+        tenant_id: u64,
+        organization_id: u64,
+        operator_id: u64,
+        plugin_key: &str,
+    ) -> PluginsResult<PluginRecord> {
+        if organization_id == 0 {
+            return Err(PluginsServiceError::OrganizationScopeRequired(
+                "importing a public plugin requires an ORGANIZATION login".to_string(),
+            ));
+        }
+        validation::validate_plugin_key(plugin_key)?;
+        self.repository
+            .import_public_plugin(tenant_id, organization_id, operator_id, plugin_key)
+            .await
+    }
+
+    /// Public-market plugin category page: the verified tenant's
+    /// tenant-global (`organization_id = 0`) category rows.
+    pub async fn list_public_categories_page(
+        &self,
+        tenant_id: u64,
+        filter: &CatalogViewFilter,
+        keyword: Option<&str>,
+        lifecycle_status: Option<PluginLifecycleStatus>,
+        limit: i64,
+        offset: i64,
+    ) -> PluginsResult<(Vec<PluginCategoryRecord>, i64)> {
+        self.repository
+            .list_categories_page(
+                tenant_id,
+                0,
+                filter,
+                keyword,
+                lifecycle_status,
+                limit,
+                offset,
+            )
+            .await
+    }
+
+    /// Imports one public-market category into the caller's organization,
+    /// cloning its public ancestor chain top-down and remapping `parent_id`.
+    /// A code already owned by the organization conflicts instead of
+    /// overwriting the organization row.
+    pub async fn import_public_category(
+        &self,
+        tenant_id: u64,
+        organization_id: u64,
+        operator_id: u64,
+        category_code: &str,
+    ) -> PluginsResult<PluginCategoryRecord> {
+        if organization_id == 0 {
+            return Err(PluginsServiceError::OrganizationScopeRequired(
+                "importing a public plugin category requires an ORGANIZATION login".to_string(),
+            ));
+        }
+        validation::validate_category_code(category_code)?;
+        let public_categories = self.repository.list_categories(tenant_id, 0).await?;
+        let target = public_categories
+            .iter()
+            .find(|category| category.category_code == category_code)
+            .cloned()
+            .ok_or_else(|| PluginsServiceError::NotFound(category_code.to_string()))?;
+        let mut chain: Vec<PluginCategoryRecord> = vec![target.clone()];
+        let mut cursor = target;
+        let mut guard = 0usize;
+        while cursor.parent_id != 0 {
+            guard += 1;
+            if guard > 16 {
+                return Err(PluginsServiceError::InvalidArgument(
+                    "public category ancestor chain is cyclic or too deep".to_string(),
+                ));
+            }
+            let parent = public_categories
+                .iter()
+                .find(|category| category.id == cursor.parent_id)
+                .cloned()
+                .ok_or_else(|| {
+                    PluginsServiceError::InvalidArgument(
+                        "public category parent is missing from the public market".to_string(),
+                    )
+                })?;
+            chain.push(parent.clone());
+            cursor = parent;
+        }
+        chain.reverse();
+        let mut mapped_parent_id: i64 = 0;
+        let mut created: Option<PluginCategoryRecord> = None;
+        for source in chain {
+            if self
+                .repository
+                .get_category(tenant_id, organization_id, &source.category_code)
+                .await
+                .is_ok()
+            {
+                return Err(PluginsServiceError::Conflict(format!(
+                    "plugin category already exists in this organization: {}",
+                    source.category_code
+                )));
+            }
+            let mut clone = source;
+            clone.id = 0;
+            clone.uuid = String::new();
+            clone.organization_id = organization_id;
+            clone.parent_id = mapped_parent_id;
+            clone.version = 0;
+            clone.created_at = String::new();
+            clone.updated_at = String::new();
+            validation::validate_category_record(&clone)?;
+            let stored = self
+                .repository
+                .create_category(tenant_id, organization_id, operator_id, clone)
+                .await?
+                .ok_or_else(|| {
+                    PluginsServiceError::Conflict(format!(
+                        "plugin category already exists in this organization: {}",
+                        category_code
+                    ))
+                })?;
+            mapped_parent_id = stored.id;
+            created = Some(stored);
+        }
+        created.ok_or_else(|| PluginsServiceError::NotFound(category_code.to_string()))
+    }
+
+    /// Public-market featured shelves of one scope: the verified tenant's
+    /// tenant-global (`organization_id = 0`) shelves.
+    pub async fn list_public_featured_shelves(
+        &self,
+        tenant_id: u64,
+        scope: &str,
+    ) -> PluginsResult<Vec<FeaturedShelfRecord>> {
+        if !validation::FEATURED_SCOPES.contains(&scope) {
+            return Err(PluginsServiceError::InvalidArgument(format!(
+                "unsupported featured scope: {scope}"
+            )));
+        }
+        Ok(self
+            .repository
+            .list_featured_shelves_with_access(tenant_id, 0, scope)
+            .await?
+            .into_iter()
+            .map(|record| record.shelf)
+            .collect())
+    }
+
+    /// Imports one public-market featured shelf into the caller's
+    /// organization under the same shelf code. Members reuse existing
+    /// organization plugins, auto-import missing active public-market member
+    /// plugins, and drop unresolvable members; a shelf code already owned by
+    /// the organization conflicts.
+    pub async fn import_public_featured_shelf(
+        &self,
+        tenant_id: u64,
+        organization_id: u64,
+        operator_id: u64,
+        scope: &str,
+        shelf_code: &str,
+    ) -> PluginsResult<FeaturedShelfRecord> {
+        if organization_id == 0 {
+            return Err(PluginsServiceError::OrganizationScopeRequired(
+                "importing a public featured shelf requires an ORGANIZATION login".to_string(),
+            ));
+        }
+        if !validation::FEATURED_SCOPES.contains(&scope) {
+            return Err(PluginsServiceError::InvalidArgument(format!(
+                "unsupported featured scope: {scope}"
+            )));
+        }
+        let shelf_code = shelf_code.trim();
+        if shelf_code.is_empty() {
+            return Err(PluginsServiceError::InvalidArgument(
+                "shelfCode is required".to_string(),
+            ));
+        }
+        let source = self
+            .repository
+            .list_featured_shelves_with_access(tenant_id, 0, scope)
+            .await?
+            .into_iter()
+            .find(|record| record.shelf.shelf_code == shelf_code)
+            .ok_or_else(|| PluginsServiceError::NotFound(shelf_code.to_string()))?;
+        let existing = self
+            .repository
+            .list_featured_shelves(tenant_id, organization_id, scope)
+            .await?;
+        if existing.iter().any(|shelf| shelf.shelf_code == shelf_code) {
+            return Err(PluginsServiceError::Conflict(format!(
+                "featured shelf already exists in this organization: {shelf_code}"
+            )));
+        }
+        let mut members: Vec<FeaturedShelfMemberCommand> = Vec::new();
+        for member in &source.shelf.items {
+            if self
+                .repository
+                .get_plugin(tenant_id, organization_id, &member.item_key)
+                .await
+                .is_err()
+            {
+                match self
+                    .repository
+                    .get_public_plugin(tenant_id, &member.item_key)
+                    .await
+                {
+                    Ok(_) => match self
+                        .import_public_plugin(
+                            tenant_id,
+                            organization_id,
+                            operator_id,
+                            &member.item_key,
+                        )
+                        .await
+                    {
+                        Ok(_) | Err(PluginsServiceError::Conflict(_)) => {}
+                        Err(PluginsServiceError::NotFound(_)) => continue,
+                        Err(error) => return Err(error),
+                    },
+                    Err(PluginsServiceError::NotFound(_)) => continue,
+                    Err(error) => return Err(error),
+                }
+            }
+            members.push(FeaturedShelfMemberCommand {
+                item_key: member.item_key.clone(),
+                sort_order: member.sort_order,
+                install_with_collection: member.install_with_collection,
+                display_name: member.display_name.clone(),
+                display_description: member.display_description.clone(),
+            });
+        }
+        if members.is_empty() || (source.shelf.kind == "item" && members.len() != 1) {
+            return Err(PluginsServiceError::InvalidArgument(
+                "public featured shelf has no importable members".to_string(),
+            ));
+        }
+        let command = UpsertFeaturedShelfCommand {
+            scope: scope.to_string(),
+            shelf_code: shelf_code.to_string(),
+            kind: source.shelf.kind.clone(),
+            title: source.shelf.title.clone(),
+            description: source.shelf.description.clone(),
+            title_locales: source.shelf.title_locales.clone(),
+            description_locales: source.shelf.description_locales.clone(),
+            artwork_url: source.shelf.artwork_url.clone(),
+            sort_order: source.shelf.sort_order,
+            visibility: Some(source.visibility.as_str().to_string()),
+            allowed_role_codes: source.allowed_role_codes.clone(),
+            members,
+        };
+        self.upsert_featured_shelf(tenant_id, organization_id, operator_id, &command)
             .await
     }
 

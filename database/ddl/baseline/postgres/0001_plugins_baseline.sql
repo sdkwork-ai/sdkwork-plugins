@@ -105,7 +105,7 @@ CREATE TABLE IF NOT EXISTS ai_plugin (
     updated_by BIGINT NOT NULL DEFAULT 0,
     deleted_at TIMESTAMPTZ,
     UNIQUE (uuid),
-    UNIQUE (tenant_id, plugin_key),
+    CONSTRAINT uk_ai_plugin_tenant_org_plugin_key UNIQUE (tenant_id, organization_id, plugin_key),
     CONSTRAINT ck_ai_plugin_usage_count_nonnegative CHECK (usage_count >= 0),
     CONSTRAINT ck_ai_plugin_name_locales_object CHECK (jsonb_typeof(name_locales_json) = 'object'),
     CONSTRAINT ck_ai_plugin_description_locales_object CHECK (jsonb_typeof(description_locales_json) = 'object'),

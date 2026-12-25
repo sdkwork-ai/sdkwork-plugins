@@ -1,18 +1,17 @@
-use std::collections::{BTreeMap, HashMap};
 use sdkwork_featured_contract::{FeaturedShelfItemRecord, FeaturedShelfRecord};
+use std::collections::{BTreeMap, HashMap};
 
 use sdkwork_id_core::SnowflakeIdGenerator;
 use sdkwork_intelligence_plugins_service::{
     FeaturedShelfAccessRecord, PluginCatalogSort, PluginsResult, PluginsServiceError,
 };
 use sdkwork_plugins_contract::{
-    PluginCategoryRecord, PluginImplementationType,
+    normalize_allowed_role_codes, PluginCategoryRecord, PluginImplementationType,
     PluginInstallStatus, PluginInstallTarget, PluginLifecycleStatus, PluginMarketplaceMetadata,
     PluginMedia, PluginRecord, PluginSummary, PluginVisibility, VisibilityPolicyRecord,
-    normalize_allowed_role_codes,
 };
-use sdkwork_utils_rust::{CatalogViewFilter, LIST_TOTAL_SQL_COLUMN};
 use sdkwork_utils_rust::data_visibility::VisibilityFilter;
+use sdkwork_utils_rust::{CatalogViewFilter, LIST_TOTAL_SQL_COLUMN};
 use sdkwork_web_bootstrap::CatalogCache;
 use sqlx::{PgPool, Postgres, Row, Transaction};
 
@@ -257,6 +256,26 @@ const PLUGIN_PAGE_SQL_ADMIN: &str = concat!(
     " ORDER BY created_at DESC, id DESC LIMIT $5 OFFSET $6"
 );
 
+/// Public-market plugin page: active tenant-global (`organization_id = 0`)
+/// catalog rows of the verified tenant, excluding `private` rows. Bind order:
+/// tenant, keyword, category, roles, limit, offset.
+const PLUGIN_PAGE_SQL_PUBLIC: &str = concat!(
+    "SELECT ",
+    plugin_columns!(),
+    ", COUNT(*) OVER() AS __list_total FROM ai_plugin WHERE ",
+    "tenant_id = $1 AND organization_id = 0 AND ",
+    catalog_visible_filter!(),
+    " AND visibility <> 'private' AND ",
+    plugin_keyword_predicate!("$2"),
+    " AND ",
+    category_code_predicate!("$3"),
+    " AND ",
+    plugin_role_predicate!("$4"),
+    " AND ",
+    plugin_category_active_predicate!(),
+    " ORDER BY created_at DESC, id DESC LIMIT $5 OFFSET $6"
+);
+
 /// Admin plugin summary: counts over every matching row in the caller's
 /// tenant and resolved organization scope, never over one page. The predicate
 /// list is shared with `PLUGIN_PAGE_SQL_ADMIN`, and the soft-deleted filter is
@@ -326,10 +345,8 @@ const PLUGIN_CATALOG_PAGE_SQL_FEATURED: &str = concat!(
 
 /// Exact total of one caller-scoped page's filtered set (audience, keyword,
 /// category, featured placement and role policy included).
-const PLUGIN_CATALOG_COUNT_SQL: &str = concat!(
-    "SELECT COUNT(*) AS __catalog_total",
-    catalog_page_where!()
-);
+const PLUGIN_CATALOG_COUNT_SQL: &str =
+    concat!("SELECT COUNT(*) AS __catalog_total", catalog_page_where!());
 
 /// Total of one featured page; the featured shelf is a static predicate, so it
 /// needs its own count statement instead of a bound flag.
@@ -582,10 +599,7 @@ fn map_lifecycle(value: i16) -> PluginsResult<PluginLifecycleStatus> {
 }
 
 /// Reads an optional `DATE` column as an ISO `YYYY-MM-DD` string.
-fn optional_date_column(
-    row: &sqlx::postgres::PgRow,
-    field: &str,
-) -> PluginsResult<Option<String>> {
+fn optional_date_column(row: &sqlx::postgres::PgRow, field: &str) -> PluginsResult<Option<String>> {
     let value = row
         .try_get::<Option<chrono::NaiveDate>, _>(field)
         .map_err(map_sqlx)?;
@@ -605,7 +619,10 @@ fn optional_timestamp_column(
 
 /// Parses the wire `YYYY-MM-DD` form back into the SQL `DATE` type.
 fn parse_date(value: Option<&String>, field: &str) -> PluginsResult<Option<chrono::NaiveDate>> {
-    match value.map(|text| text.trim()).filter(|text| !text.is_empty()) {
+    match value
+        .map(|text| text.trim())
+        .filter(|text| !text.is_empty())
+    {
         None => Ok(None),
         Some(text) => chrono::NaiveDate::parse_from_str(text, "%Y-%m-%d")
             .map(Some)
@@ -622,7 +639,10 @@ fn parse_timestamp(
     value: Option<&String>,
     field: &str,
 ) -> PluginsResult<Option<chrono::DateTime<chrono::Utc>>> {
-    match value.map(|text| text.trim()).filter(|text| !text.is_empty()) {
+    match value
+        .map(|text| text.trim())
+        .filter(|text| !text.is_empty())
+    {
         None => Ok(None),
         Some(text) => chrono::DateTime::parse_from_rfc3339(text)
             .map(|timestamp| Some(timestamp.with_timezone(&chrono::Utc)))
@@ -703,11 +723,15 @@ async fn load_plugin_children(
     .map_err(map_sqlx)?;
     for row in &media_rows {
         let plugin_id: i64 = row.try_get("plugin_id").map_err(map_sqlx)?;
-        children.media.entry(plugin_id).or_default().push(PluginMedia {
-            kind: row.try_get("media_kind").map_err(map_sqlx)?,
-            url: row.try_get("url").map_err(map_sqlx)?,
-            sort_order: row.try_get("sort_order").map_err(map_sqlx)?,
-        });
+        children
+            .media
+            .entry(plugin_id)
+            .or_default()
+            .push(PluginMedia {
+                kind: row.try_get("media_kind").map_err(map_sqlx)?,
+                url: row.try_get("url").map_err(map_sqlx)?,
+                sort_order: row.try_get("sort_order").map_err(map_sqlx)?,
+            });
     }
 
     let capability_rows = sqlx::query(
@@ -788,9 +812,7 @@ fn row_to_category(row: &sqlx::postgres::PgRow) -> PluginsResult<PluginCategoryR
     Ok(PluginCategoryRecord {
         id: row.try_get::<i64, _>("id").map_err(map_sqlx)?,
         uuid: row.try_get("uuid").map_err(map_sqlx)?,
-        organization_id: row
-            .try_get::<i64, _>("organization_id")
-            .map_err(map_sqlx)? as u64,
+        organization_id: row.try_get::<i64, _>("organization_id").map_err(map_sqlx)? as u64,
         category_code: row.try_get("category_code").map_err(map_sqlx)?,
         name: row.try_get("name").map_err(map_sqlx)?,
         description: row.try_get("description").map_err(map_sqlx)?,
@@ -800,10 +822,7 @@ fn row_to_category(row: &sqlx::postgres::PgRow) -> PluginsResult<PluginCategoryR
         sort_order: row.try_get("sort_order").map_err(map_sqlx)?,
         icon_ref: row.try_get("icon_ref").map_err(map_sqlx)?,
         tags: string_list_from_json(tags_json.to_string().as_str(), "tags_json")?,
-        attributes: string_map_from_json(
-            attributes_json.to_string().as_str(),
-            "attributes_json",
-        )?,
+        attributes: string_map_from_json(attributes_json.to_string().as_str(), "attributes_json")?,
         lifecycle_status: map_lifecycle(row.try_get("lifecycle_status").map_err(map_sqlx)?)?,
         version: row.try_get::<i64, _>("version").map_err(map_sqlx)?,
         created_at: timestamp_to_rfc3339(row.try_get("created_at").map_err(map_sqlx)?),
@@ -886,9 +905,7 @@ pub(crate) fn row_to_plugin(row: &sqlx::postgres::PgRow) -> PluginsResult<Plugin
         downloads_end: optional_date_column(row, "downloads_end")?,
         downloads_checked_at: optional_timestamp_column(row, "downloads_checked_at")?,
         is_deprecated: row.try_get("is_deprecated").map_err(map_sqlx)?,
-        replaced_by_catalog_url: row
-            .try_get("replaced_by_catalog_url")
-            .map_err(map_sqlx)?,
+        replaced_by_catalog_url: row.try_get("replaced_by_catalog_url").map_err(map_sqlx)?,
         catalog_revision: row.try_get("catalog_revision").map_err(map_sqlx)?,
         // Child collections are hydrated in one batched read per page by
         // `hydrate_plugin_children`; a single row decode starts empty.
@@ -1022,9 +1039,10 @@ pub async fn upsert_featured_shelf(
     let title_locales = serde_json::to_string(&command.title_locales).map_err(|error| {
         PluginsServiceError::Repository(format!("encode featured title locales: {error}"))
     })?;
-    let description_locales = serde_json::to_string(&command.description_locales).map_err(|error| {
-        PluginsServiceError::Repository(format!("encode featured description locales: {error}"))
-    })?;
+    let description_locales =
+        serde_json::to_string(&command.description_locales).map_err(|error| {
+            PluginsServiceError::Repository(format!("encode featured description locales: {error}"))
+        })?;
 
     let row = sqlx::query(
         r#"
@@ -1167,9 +1185,7 @@ pub async fn upsert_featured_shelf(
     tx.commit().await.map_err(map_sqlx)?;
 
     let title_locales: String = row.try_get("title_locales_json").map_err(map_sqlx)?;
-    let description_locales: String = row
-        .try_get("description_locales_json")
-        .map_err(map_sqlx)?;
+    let description_locales: String = row.try_get("description_locales_json").map_err(map_sqlx)?;
     Ok(FeaturedShelfRecord {
         id: shelf_id.to_string(),
         uuid: uuid_value,
@@ -1298,17 +1314,18 @@ pub async fn list_featured_shelves_with_access(
     let mut items_by_shelf: BTreeMap<i64, Vec<FeaturedShelfItemRecord>> = BTreeMap::new();
     for row in item_rows.iter() {
         let featured_id: i64 = row.try_get("featured_id").map_err(map_sqlx)?;
-        items_by_shelf.entry(featured_id).or_default().push(FeaturedShelfItemRecord {
-            item_key: row.try_get("item_key").map_err(map_sqlx)?,
-            sort_order: row.try_get("sort_order").map_err(map_sqlx)?,
-            install_with_collection: row
-                .try_get("install_with_collection")
-                .map_err(map_sqlx)?,
-            display_name: row.try_get("display_name").map_err(map_sqlx)?,
-            display_description: row
-                .try_get("display_description")
-                .map_err(map_sqlx)?,
-        });
+        items_by_shelf
+            .entry(featured_id)
+            .or_default()
+            .push(FeaturedShelfItemRecord {
+                item_key: row.try_get("item_key").map_err(map_sqlx)?,
+                sort_order: row.try_get("sort_order").map_err(map_sqlx)?,
+                install_with_collection: row
+                    .try_get("install_with_collection")
+                    .map_err(map_sqlx)?,
+                display_name: row.try_get("display_name").map_err(map_sqlx)?,
+                display_description: row.try_get("display_description").map_err(map_sqlx)?,
+            });
     }
 
     let mut shelves = Vec::with_capacity(shelf_rows.len());
@@ -1317,9 +1334,8 @@ pub async fn list_featured_shelves_with_access(
         let title_locales: String = row.try_get("title_locales_json").map_err(map_sqlx)?;
         let description_locales: String =
             row.try_get("description_locales_json").map_err(map_sqlx)?;
-        let allowed_role_codes: String = row
-            .try_get("allowed_role_codes_json")
-            .map_err(map_sqlx)?;
+        let allowed_role_codes: String =
+            row.try_get("allowed_role_codes_json").map_err(map_sqlx)?;
         let visibility: String = row.try_get("visibility").map_err(map_sqlx)?;
         let visibility = PluginVisibility::parse(&visibility).ok_or_else(|| {
             PluginsServiceError::Repository(format!(
@@ -1347,10 +1363,7 @@ pub async fn list_featured_shelves_with_access(
             visibility,
             organization_id: row.try_get::<i64, _>("organization_id").map_err(map_sqlx)? as u64,
             owner_user_id: row.try_get::<i64, _>("created_by").map_err(map_sqlx)? as u64,
-            allowed_role_codes: string_list_from_json(
-                &allowed_role_codes,
-                "featured shelf roles",
-            )?,
+            allowed_role_codes: string_list_from_json(&allowed_role_codes, "featured shelf roles")?,
         });
     }
     Ok(shelves)
@@ -1368,11 +1381,13 @@ pub async fn list_featured_shelves(
     organization_id: u64,
     scope: &str,
 ) -> PluginsResult<Vec<FeaturedShelfRecord>> {
-    Ok(list_featured_shelves_with_access(pool, tenant_id, organization_id, scope)
-        .await?
-        .into_iter()
-        .map(|record| record.shelf)
-        .collect())
+    Ok(
+        list_featured_shelves_with_access(pool, tenant_id, organization_id, scope)
+            .await?
+            .into_iter()
+            .map(|record| record.shelf)
+            .collect(),
+    )
 }
 
 /// Admin category page with store-side filtering and an exact filtered total.
@@ -1548,9 +1563,9 @@ pub async fn create_category(
         .bind(attributes_json)
         .bind(record.lifecycle_status.as_db_code())
         .bind(record.version)
-    .bind(operator_id as i64)
-    .bind(operator_id as i64)
-    .bind(organization_id as i64)
+        .bind(operator_id as i64)
+        .bind(operator_id as i64)
+        .bind(organization_id as i64)
         .fetch_optional(pool)
         .await
         .map_err(map_sqlx)?;
@@ -1611,9 +1626,9 @@ pub async fn update_category(
         .bind(&record.icon_ref)
         .bind(tags_json)
         .bind(attributes_json)
-    .bind(record.lifecycle_status.as_db_code())
-    .bind(operator_id as i64)
-    .bind(organization_id as i64)
+        .bind(record.lifecycle_status.as_db_code())
+        .bind(operator_id as i64)
+        .bind(organization_id as i64)
         .fetch_optional(pool)
         .await
         .map_err(map_sqlx)?;
@@ -1649,9 +1664,9 @@ pub async fn delete_category(
     );
     let row = sqlx::query(sqlx::AssertSqlSafe(query.as_str()))
         .bind(tenant_id as i64)
-    .bind(category_code)
-    .bind(operator_id as i64)
-    .bind(organization_id as i64)
+        .bind(category_code)
+        .bind(operator_id as i64)
+        .bind(organization_id as i64)
         .fetch_optional(pool)
         .await
         .map_err(map_sqlx)?;
@@ -1809,6 +1824,300 @@ pub async fn list_plugins_page(
     Ok((items, total))
 }
 
+/// Public-market plugin page with hydrated child collections.
+pub async fn list_public_plugins_page(
+    pool: &PgPool,
+    tenant_id: u64,
+    filter: &CatalogViewFilter,
+    keyword: Option<&str>,
+    limit: i64,
+    offset: i64,
+) -> PluginsResult<(Vec<PluginRecord>, i64)> {
+    let rows = sqlx::query(PLUGIN_PAGE_SQL_PUBLIC)
+        .bind(tenant_id as i64)
+        .bind(keyword_pattern(keyword))
+        .bind(filter.category_code())
+        .bind(filter.role_codes().to_vec())
+        .bind(limit)
+        .bind(offset)
+        .fetch_all(pool)
+        .await
+        .map_err(map_sqlx)?;
+    let (mut items, mut total) = page(rows, row_to_plugin)?;
+    if items.is_empty() && offset > 0 {
+        total = sqlx::query(PLUGIN_PAGE_SQL_PUBLIC)
+            .bind(tenant_id as i64)
+            .bind(keyword_pattern(keyword))
+            .bind(filter.category_code())
+            .bind(filter.role_codes().to_vec())
+            .bind(1_i64)
+            .bind(0_i64)
+            .fetch_optional(pool)
+            .await
+            .map_err(map_sqlx)?
+            .and_then(|row| row.try_get::<i64, _>(LIST_TOTAL_SQL_COLUMN).ok())
+            .unwrap_or(0);
+    }
+    hydrate_plugin_children(pool, tenant_id, &mut items).await?;
+    Ok((items, total))
+}
+
+/// One active public-market plugin by key with hydrated children. Private
+/// rows and non-active rows collapse to `NotFound`.
+pub async fn get_public_plugin(
+    pool: &PgPool,
+    tenant_id: u64,
+    plugin_key: &str,
+) -> PluginsResult<PluginRecord> {
+    let query = format!(
+        r#"
+        SELECT {PLUGIN_SELECT}
+        FROM ai_plugin
+        WHERE tenant_id = $1 AND plugin_key = $2
+          AND organization_id = 0 AND {CATALOG_VISIBLE_FILTER}
+          AND visibility <> 'private'
+        LIMIT 1
+        "#
+    );
+    let row = sqlx::query(sqlx::AssertSqlSafe(query.as_str()))
+        .bind(tenant_id as i64)
+        .bind(plugin_key)
+        .fetch_optional(pool)
+        .await
+        .map_err(map_sqlx)?;
+    let Some(mut record) = row.as_ref().map(row_to_plugin).transpose()? else {
+        return Err(PluginsServiceError::NotFound(plugin_key.to_string()));
+    };
+    hydrate_plugin_children(pool, tenant_id, std::slice::from_mut(&mut record)).await?;
+    Ok(record)
+}
+
+/// Clones one active public-market plugin into `organization_id` in one
+/// transaction: parent row, role grants, install targets, media and capability
+/// disclosures are copied; the clone is organization-visible, unfeatured and
+/// owned by the operator.
+pub async fn import_public_plugin(
+    pool: &PgPool,
+    id_generator: &SnowflakeIdGenerator,
+    tenant_id: u64,
+    organization_id: u64,
+    operator_id: u64,
+    plugin_key: &str,
+) -> PluginsResult<PluginRecord> {
+    let mut tx = pool.begin().await.map_err(map_sqlx)?;
+    let source_id: Option<i64> = sqlx::query_scalar(
+        "SELECT id FROM ai_plugin
+         WHERE tenant_id = $1 AND plugin_key = $2 AND organization_id = 0
+           AND deleted_at IS NULL AND lifecycle_status = 1 AND visibility <> 'private'
+         LIMIT 1",
+    )
+    .bind(tenant_id as i64)
+    .bind(plugin_key)
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(map_sqlx)?;
+    let Some(source_id) = source_id else {
+        return Err(PluginsServiceError::NotFound(plugin_key.to_string()));
+    };
+    let conflict = sqlx::query_scalar::<_, bool>(
+        "SELECT EXISTS(
+             SELECT 1 FROM ai_plugin
+             WHERE tenant_id = $1 AND organization_id = $2 AND plugin_key = $3
+               AND deleted_at IS NULL
+         )",
+    )
+    .bind(tenant_id as i64)
+    .bind(organization_id as i64)
+    .bind(plugin_key)
+    .fetch_one(&mut *tx)
+    .await
+    .map_err(map_sqlx)?;
+    if conflict {
+        return Err(PluginsServiceError::Conflict(format!(
+            "plugin already exists in this organization: {plugin_key}"
+        )));
+    }
+    let new_id = new_plugins_snowflake_id(id_generator);
+    let insert_sql = r#"
+        INSERT INTO ai_plugin (
+            id, uuid, tenant_id, organization_id, owner_user_id, plugin_key, name, description,
+            name_locales_json, description_locales_json, icon_url, usage_count, is_featured,
+            featured_order, featured_title_locales_json, featured_description_locales_json,
+            featured_image_url, category_id, category_code, version_label, provider,
+            implementation_type, visibility, manifest_json, source_json,
+            marketplace_metadata_json, install_status, lifecycle_status, tags_json,
+            role_restricted, version, created_by, updated_by,
+            catalog_provider, catalog_url, catalog_page_url, owner_login, npm_package,
+            tarball_url, repository_url, repository_path, repository_ref, registry_version,
+            added_on, stars_count, stars_checked_at, downloads_count, downloads_start,
+            downloads_end, downloads_checked_at, is_deprecated, replaced_by_catalog_url,
+            catalog_revision
+        )
+        SELECT
+            $1, $2, tenant_id, $3, $4, plugin_key, name, description,
+            name_locales_json, description_locales_json, icon_url, usage_count, FALSE,
+            0, '{}'::jsonb, '{}'::jsonb, NULL, category_id, category_code, version_label,
+            provider, implementation_type, 'organization', manifest_json, source_json,
+            marketplace_metadata_json, install_status, 1, tags_json,
+            role_restricted, 1, $4, $4,
+            catalog_provider, catalog_url, catalog_page_url, owner_login, npm_package,
+            tarball_url, repository_url, repository_path, repository_ref, registry_version,
+            added_on, stars_count, stars_checked_at, downloads_count, downloads_start,
+            downloads_end, downloads_checked_at, is_deprecated, replaced_by_catalog_url,
+            catalog_revision
+        FROM ai_plugin
+        WHERE id = $5 AND tenant_id = $6 AND organization_id = 0
+          AND deleted_at IS NULL AND lifecycle_status = 1 AND visibility <> 'private'
+        "#;
+    let inserted = sqlx::query(sqlx::AssertSqlSafe(insert_sql))
+        .bind(new_id)
+        .bind(new_plugins_uuid())
+        .bind(organization_id as i64)
+        .bind(operator_id as i64)
+        .bind(source_id)
+        .bind(tenant_id as i64)
+        .execute(&mut *tx)
+        .await
+        .map_err(map_sqlx)?;
+    if inserted.rows_affected() != 1 {
+        return Err(PluginsServiceError::NotFound(plugin_key.to_string()));
+    }
+    sqlx::query(
+        "INSERT INTO plugin_visibility_grant (tenant_id, resource_id, role_code)
+         SELECT tenant_id, $1, role_code FROM plugin_visibility_grant
+         WHERE tenant_id = $2 AND resource_id = $3
+         ON CONFLICT (tenant_id, resource_id, role_code) DO NOTHING",
+    )
+    .bind(new_id)
+    .bind(tenant_id as i64)
+    .bind(source_id)
+    .execute(&mut *tx)
+    .await
+    .map_err(map_sqlx)?;
+    let targets = sqlx::query(
+        "SELECT target_kind, target_spec, package_name, package_version, is_default, source_priority, verified_at
+         FROM ai_plugin_install_target
+         WHERE tenant_id = $1 AND plugin_id = $2 AND deleted_at IS NULL",
+    )
+    .bind(tenant_id as i64)
+    .bind(source_id)
+    .fetch_all(&mut *tx)
+    .await
+    .map_err(map_sqlx)?;
+    for row in &targets {
+        sqlx::query(
+            "INSERT INTO ai_plugin_install_target (
+                 id, uuid, tenant_id, organization_id, plugin_id, target_kind, target_spec,
+                 package_name, package_version, is_default, source_priority, verified_at,
+                 lifecycle_status, version, created_by, updated_by
+             ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,1,1,$13,$13)",
+        )
+        .bind(new_plugins_snowflake_id(id_generator))
+        .bind(new_plugins_uuid())
+        .bind(tenant_id as i64)
+        .bind(organization_id as i64)
+        .bind(new_id)
+        .bind(row.try_get::<String, _>("target_kind").map_err(map_sqlx)?)
+        .bind(row.try_get::<String, _>("target_spec").map_err(map_sqlx)?)
+        .bind(
+            row.try_get::<Option<String>, _>("package_name")
+                .map_err(map_sqlx)?,
+        )
+        .bind(
+            row.try_get::<Option<String>, _>("package_version")
+                .map_err(map_sqlx)?,
+        )
+        .bind(row.try_get::<bool, _>("is_default").map_err(map_sqlx)?)
+        .bind(row.try_get::<i32, _>("source_priority").map_err(map_sqlx)?)
+        .bind(
+            row.try_get::<Option<chrono::DateTime<chrono::Utc>>, _>("verified_at")
+                .map_err(map_sqlx)?,
+        )
+        .bind(operator_id as i64)
+        .execute(&mut *tx)
+        .await
+        .map_err(map_sqlx)?;
+    }
+    let media = sqlx::query(
+        "SELECT media_kind, url, sort_order, mime_type, width, height, source_url
+         FROM ai_plugin_media
+         WHERE tenant_id = $1 AND plugin_id = $2 AND deleted_at IS NULL",
+    )
+    .bind(tenant_id as i64)
+    .bind(source_id)
+    .fetch_all(&mut *tx)
+    .await
+    .map_err(map_sqlx)?;
+    for row in &media {
+        sqlx::query(
+            "INSERT INTO ai_plugin_media (
+                 id, uuid, tenant_id, organization_id, plugin_id, media_kind, url, sort_order,
+                 mime_type, width, height, source_url, lifecycle_status, version, created_by, updated_by
+             ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,1,1,$13,$13)",
+        )
+        .bind(new_plugins_snowflake_id(id_generator))
+        .bind(new_plugins_uuid())
+        .bind(tenant_id as i64)
+        .bind(organization_id as i64)
+        .bind(new_id)
+        .bind(row.try_get::<String, _>("media_kind").map_err(map_sqlx)?)
+        .bind(row.try_get::<String, _>("url").map_err(map_sqlx)?)
+        .bind(row.try_get::<i32, _>("sort_order").map_err(map_sqlx)?)
+        .bind(row.try_get::<Option<String>, _>("mime_type").map_err(map_sqlx)?)
+        .bind(row.try_get::<Option<i32>, _>("width").map_err(map_sqlx)?)
+        .bind(row.try_get::<Option<i32>, _>("height").map_err(map_sqlx)?)
+        .bind(row.try_get::<Option<String>, _>("source_url").map_err(map_sqlx)?)
+        .bind(operator_id as i64)
+        .execute(&mut *tx)
+        .await
+        .map_err(map_sqlx)?;
+    }
+    let capabilities = sqlx::query(
+        "SELECT disclosure_kind, capability_code, checked_at, sort_order
+         FROM ai_plugin_capability
+         WHERE tenant_id = $1 AND plugin_id = $2 AND deleted_at IS NULL",
+    )
+    .bind(tenant_id as i64)
+    .bind(source_id)
+    .fetch_all(&mut *tx)
+    .await
+    .map_err(map_sqlx)?;
+    for row in &capabilities {
+        sqlx::query(
+            "INSERT INTO ai_plugin_capability (
+                 id, uuid, tenant_id, organization_id, plugin_id, disclosure_kind,
+                 capability_code, checked_at, sort_order, lifecycle_status, version,
+                 created_by, updated_by
+             ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,1,1,$10,$10)",
+        )
+        .bind(new_plugins_snowflake_id(id_generator))
+        .bind(new_plugins_uuid())
+        .bind(tenant_id as i64)
+        .bind(organization_id as i64)
+        .bind(new_id)
+        .bind(
+            row.try_get::<String, _>("disclosure_kind")
+                .map_err(map_sqlx)?,
+        )
+        .bind(
+            row.try_get::<String, _>("capability_code")
+                .map_err(map_sqlx)?,
+        )
+        .bind(
+            row.try_get::<Option<chrono::DateTime<chrono::Utc>>, _>("checked_at")
+                .map_err(map_sqlx)?,
+        )
+        .bind(row.try_get::<i32, _>("sort_order").map_err(map_sqlx)?)
+        .bind(operator_id as i64)
+        .execute(&mut *tx)
+        .await
+        .map_err(map_sqlx)?;
+    }
+    tx.commit().await.map_err(map_sqlx)?;
+    refresh_catalog_state(pool, tenant_id).await;
+    get_plugin(pool, tenant_id, organization_id, plugin_key).await
+}
+
 /// Admin plugin summary: counts over every non-deleted plugin matching the
 /// same tenant/organization scope and filters as [`list_plugins_page`]. It
 /// runs one aggregate query and never loads rows or a page window into memory.
@@ -1940,7 +2249,10 @@ pub async fn list_catalog_plugins_page(
         .fetch_all(pool)
         .await
         .map_err(map_sqlx)?;
-    let mut items = rows.iter().map(row_to_plugin).collect::<PluginsResult<Vec<_>>>()?;
+    let mut items = rows
+        .iter()
+        .map(row_to_plugin)
+        .collect::<PluginsResult<Vec<_>>>()?;
     let total = catalog_page_total(
         pool,
         tenant_id,
@@ -1972,9 +2284,9 @@ pub async fn get_plugin(
         "#
     );
     let row = sqlx::query(sqlx::AssertSqlSafe(query.as_str()))
-    .bind(tenant_id as i64)
-    .bind(plugin_key)
-    .bind(organization_id as i64)
+        .bind(tenant_id as i64)
+        .bind(plugin_key)
+        .bind(organization_id as i64)
         .fetch_optional(pool)
         .await
         .map_err(map_sqlx)?;
@@ -2167,7 +2479,9 @@ pub async fn create_plugin(
         .map(serde_json::to_value)
         .transpose()
         .map_err(|error| {
-            PluginsServiceError::Repository(format!("encode marketplace_metadata_json failed: {error}"))
+            PluginsServiceError::Repository(format!(
+                "encode marketplace_metadata_json failed: {error}"
+            ))
         })?;
     let query = format!(
         r#"
@@ -2249,15 +2563,15 @@ pub async fn create_plugin(
         .await
         .map_err(map_sqlx)?;
     let created = row_to_plugin(&row)?;
-    replace_visibility_grants(
+    replace_visibility_grants(pool, tenant_id, created.id, &record.allowed_role_codes).await?;
+    refresh_catalog_state(pool, tenant_id).await;
+    get_plugin(
         pool,
         tenant_id,
-        created.id,
-        &record.allowed_role_codes,
+        created.organization_id,
+        &created.plugin_key,
     )
-    .await?;
-    refresh_catalog_state(pool, tenant_id).await;
-    get_plugin(pool, tenant_id, created.organization_id, &created.plugin_key).await
+    .await
 }
 
 pub async fn update_plugin(
@@ -2283,7 +2597,9 @@ pub async fn update_plugin(
         .map(serde_json::to_value)
         .transpose()
         .map_err(|error| {
-            PluginsServiceError::Repository(format!("encode marketplace_metadata_json failed: {error}"))
+            PluginsServiceError::Repository(format!(
+                "encode marketplace_metadata_json failed: {error}"
+            ))
         })?;
     let query = format!(
         r#"
@@ -2390,7 +2706,10 @@ pub async fn update_plugin(
             "starsCheckedAt",
         )?)
         .bind(i64::try_from(record.downloads_count).unwrap_or(i64::MAX))
-        .bind(parse_date(record.downloads_start.as_ref(), "downloadsStart")?)
+        .bind(parse_date(
+            record.downloads_start.as_ref(),
+            "downloadsStart",
+        )?)
         .bind(parse_date(record.downloads_end.as_ref(), "downloadsEnd")?)
         .bind(parse_timestamp(
             record.downloads_checked_at.as_ref(),
@@ -2406,13 +2725,7 @@ pub async fn update_plugin(
     let Some(updated) = row.as_ref().map(row_to_plugin).transpose()? else {
         return Err(PluginsServiceError::NotFound(plugin_key.to_string()));
     };
-    replace_visibility_grants(
-        pool,
-        tenant_id,
-        updated.id,
-        &record.allowed_role_codes,
-    )
-    .await?;
+    replace_visibility_grants(pool, tenant_id, updated.id, &record.allowed_role_codes).await?;
     refresh_catalog_state(pool, tenant_id).await;
     get_plugin(pool, tenant_id, organization_id, plugin_key).await
 }
@@ -2501,15 +2814,13 @@ async fn replace_visibility_grants(
         .await
         .map_err(map_sqlx)?;
     }
-    sqlx::query(
-        "UPDATE ai_plugin SET role_restricted = $3 WHERE tenant_id = $1 AND id = $2",
-    )
-    .bind(tenant)
-    .bind(resource)
-    .bind(!grants.is_empty())
-    .execute(&mut *tx)
-    .await
-    .map_err(map_sqlx)?;
+    sqlx::query("UPDATE ai_plugin SET role_restricted = $3 WHERE tenant_id = $1 AND id = $2")
+        .bind(tenant)
+        .bind(resource)
+        .bind(!grants.is_empty())
+        .execute(&mut *tx)
+        .await
+        .map_err(map_sqlx)?;
     tx.commit().await.map_err(map_sqlx)?;
     Ok(())
 }
@@ -2530,9 +2841,9 @@ pub async fn delete_plugin(
         "#
     );
     let row = sqlx::query(sqlx::AssertSqlSafe(query.as_str()))
-    .bind(tenant_id as i64)
-    .bind(plugin_key)
-    .bind(organization_id as i64)
+        .bind(tenant_id as i64)
+        .bind(plugin_key)
+        .bind(organization_id as i64)
         .fetch_optional(pool)
         .await
         .map_err(map_sqlx)?;
@@ -2643,9 +2954,8 @@ mod tests {
     fn admin_default_orders_are_newest_first_and_preserve_configured_order() {
         assert!(PLUGIN_PAGE_SQL_ADMIN
             .ends_with(" ORDER BY created_at DESC, id DESC LIMIT $5 OFFSET $6"));
-        assert!(CATEGORY_PAGE_SQL_ADMIN.ends_with(
-            " ORDER BY sort_order ASC, created_at DESC, id DESC LIMIT $4 OFFSET $5"
-        ));
+        assert!(CATEGORY_PAGE_SQL_ADMIN
+            .ends_with(" ORDER BY sort_order ASC, created_at DESC, id DESC LIMIT $4 OFFSET $5"));
         assert!(CATEGORY_PAGE_SQL_CATALOG
             .ends_with(" ORDER BY sort_order ASC, category_code ASC LIMIT $4 OFFSET $5"));
         for sql in CATALOG_PAGE_STATEMENTS {
@@ -2757,10 +3067,20 @@ mod tests {
         // The plain tenant-wide catalog is the one shape the snapshot holds.
         assert!(!catalog_page_is_narrowed(None, &all_data, false, &open));
         // Each remaining predicate selects a set the snapshot does not hold.
-        assert!(catalog_page_is_narrowed(Some("catalog"), &all_data, false, &open));
+        assert!(catalog_page_is_narrowed(
+            Some("catalog"),
+            &all_data,
+            false,
+            &open
+        ));
         assert!(catalog_page_is_narrowed(None, &one_category, false, &open));
         assert!(catalog_page_is_narrowed(None, &all_data, true, &open));
-        assert!(catalog_page_is_narrowed(None, &all_data, false, &restricted));
+        assert!(catalog_page_is_narrowed(
+            None,
+            &all_data,
+            false,
+            &restricted
+        ));
         assert!(catalog_page_is_narrowed(
             Some("catalog"),
             &one_category,
@@ -2768,7 +3088,12 @@ mod tests {
             &restricted
         ));
         // A blank keyword is the unfiltered view, exactly like `None`.
-        assert!(!catalog_page_is_narrowed(Some("  "), &all_data, false, &open));
+        assert!(!catalog_page_is_narrowed(
+            Some("  "),
+            &all_data,
+            false,
+            &open
+        ));
     }
 
     #[test]
@@ -2776,8 +3101,7 @@ mod tests {
         assert!(CATALOG_STATE_REFRESH_SQL.contains(CATALOG_VISIBLE_FILTER));
         assert!(CATALOG_STATE_REFRESH_SQL.contains(plugin_category_active_predicate!()));
         assert!(CATALOG_STATE_REFRESH_SQL.contains("ON CONFLICT (tenant_id) DO UPDATE"));
-        assert!(CATALOG_STATE_REFRESH_SQL
-            .contains("revision = plugin_catalog_state.revision + 1"));
+        assert!(CATALOG_STATE_REFRESH_SQL.contains("revision = plugin_catalog_state.revision + 1"));
         assert!(CATALOG_STATE_REFRESH_SQL.contains("item_count = EXCLUDED.item_count"));
 
         for sql in [PLUGIN_CATALOG_COUNT_SQL, PLUGIN_CATALOG_COUNT_FEATURED_SQL] {
@@ -2785,14 +3109,12 @@ mod tests {
             assert!(sql.contains(catalog_page_where!()));
             assert!(sql.contains(plugin_category_active_predicate!()));
             // The only ORDER BY allowed is the resolved-category subquery's.
-            assert!(
-                !sql.replace(plugin_category_active_predicate!(), "")
-                    .contains("ORDER BY")
-            );
-            assert!(
-                !sql.replace(plugin_category_active_predicate!(), "")
-                    .contains("LIMIT")
-            );
+            assert!(!sql
+                .replace(plugin_category_active_predicate!(), "")
+                .contains("ORDER BY"));
+            assert!(!sql
+                .replace(plugin_category_active_predicate!(), "")
+                .contains("LIMIT"));
             assert!(!sql.contains("COUNT(*) OVER()"));
         }
         assert!(PLUGIN_CATALOG_COUNT_SQL.contains(plugin_policy_predicate!("$6", "$7")));
@@ -2865,7 +3187,10 @@ mod tests {
             !source.contains(widened_scope),
             "category plugin count must not switch a TENANT login to every organization"
         );
-        let exact_scope = concat!("AND organization_id = $3", "\n          AND deleted_at IS NULL");
+        let exact_scope = concat!(
+            "AND organization_id = $3",
+            "\n          AND deleted_at IS NULL"
+        );
         assert!(
             source.contains(exact_scope),
             "category plugin count must bind the resolved organization exactly"
@@ -2878,17 +3203,21 @@ mod tests {
     #[test]
     fn category_reads_bind_the_resolved_scope_exactly() {
         let source = include_str!("postgres.rs").replace("\r\n", "\n");
-        assert!(source.contains(
-            "WHERE tenant_id = $1 AND category_code = $2 AND organization_id = $3"
-        ));
+        assert!(
+            source.contains("WHERE tenant_id = $1 AND category_code = $2 AND organization_id = $3")
+        );
         assert!(source.contains(
             "WHERE tenant_id = $1 AND category_code = $2 AND organization_id = $3\n          AND deleted_at IS NULL\n        LIMIT 1"
         ));
-        assert!(CATEGORY_PAGE_SQL_ADMIN.contains("WHERE tenant_id = $1 AND organization_id = $7 AND "));
-        assert!(CATEGORY_PAGE_SQL_CATALOG.contains("WHERE tenant_id = $1 AND organization_id = $6 AND "));
+        assert!(
+            CATEGORY_PAGE_SQL_ADMIN.contains("WHERE tenant_id = $1 AND organization_id = $7 AND ")
+        );
+        assert!(CATEGORY_PAGE_SQL_CATALOG
+            .contains("WHERE tenant_id = $1 AND organization_id = $6 AND "));
         assert!(!CATEGORY_PAGE_SQL_ADMIN.contains("organization_id IN (0"));
         assert!(!CATEGORY_PAGE_SQL_CATALOG.contains("organization_id IN (0"));
-        assert!(PLUGIN_CATEGORY_ACTIVE_PREDICATE.contains("pc.organization_id = ai_plugin.organization_id"));
+        assert!(PLUGIN_CATEGORY_ACTIVE_PREDICATE
+            .contains("pc.organization_id = ai_plugin.organization_id"));
         assert!(!PLUGIN_CATEGORY_ACTIVE_PREDICATE.contains("pc.tenant_id IN (0"));
     }
 }

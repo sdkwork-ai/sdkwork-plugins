@@ -85,6 +85,15 @@ impl SdkWorkListQuery {
     }
 }
 
+/// Public-market featured-shelf list query: the shared list window plus the
+/// catalog `scope` (fixed to `plugin` by this service).
+#[derive(Debug, Default, Deserialize)]
+pub struct PublicFeaturedShelfListQuery {
+    #[serde(flatten)]
+    pub pagination: SdkWorkListQuery,
+    pub scope: Option<String>,
+}
+
 /// The filter vocabulary of `pluginsAdmin.summarizePlugins`: the list query's
 /// keyword, catalog view and lifecycle narrowing without pagination fields.
 /// Page tokens are not part of the summary contract and never alter its
@@ -216,7 +225,10 @@ mod tests {
             lifecycle_status: value.map(str::to_string),
             ..Default::default()
         };
-        assert_eq!(query(None).lifecycle_status_filter().expect("omitted"), None);
+        assert_eq!(
+            query(None).lifecycle_status_filter().expect("omitted"),
+            None
+        );
         let rejected = query(Some("disordered"))
             .lifecycle_status_filter()
             .expect_err("unknown status must be rejected");

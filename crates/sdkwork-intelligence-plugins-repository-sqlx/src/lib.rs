@@ -4,8 +4,8 @@ mod installations;
 mod json_util;
 mod postgres;
 
-use std::sync::Arc;
 use sdkwork_featured_contract::{FeaturedShelfItemRecord, FeaturedShelfRecord};
+use std::sync::Arc;
 
 use async_trait::async_trait;
 use sdkwork_id_core::SnowflakeIdGenerator;
@@ -16,8 +16,8 @@ use sdkwork_plugins_contract::{
     PluginCategoryRecord, PluginInstallationRecord, PluginLifecycleStatus, PluginRecord,
     PluginSummary, VisibilityPolicyRecord,
 };
-use sdkwork_utils_rust::CatalogViewFilter;
 use sdkwork_utils_rust::data_visibility::VisibilityFilter;
+use sdkwork_utils_rust::CatalogViewFilter;
 use sdkwork_web_bootstrap::CatalogCache;
 use sqlx::PgPool;
 
@@ -289,14 +289,8 @@ impl PluginsRepository for SqlxPluginsRepository {
         operator_id: u64,
         orders: &[(i64, i32)],
     ) -> PluginsResult<()> {
-        postgres::apply_category_order(
-            &self.pool,
-            tenant_id,
-            organization_id,
-            operator_id,
-            orders,
-        )
-        .await
+        postgres::apply_category_order(&self.pool, tenant_id, organization_id, operator_id, orders)
+            .await
     }
 
     async fn list_plugins(&self, tenant_id: u64) -> PluginsResult<Vec<PluginRecord>> {
@@ -326,6 +320,46 @@ impl PluginsRepository for SqlxPluginsRepository {
         .await
     }
 
+    async fn list_public_plugins_page(
+        &self,
+        tenant_id: u64,
+        filter: &CatalogViewFilter,
+        keyword: Option<&str>,
+        limit: i64,
+        offset: i64,
+    ) -> PluginsResult<(Vec<PluginRecord>, i64)> {
+        postgres::list_public_plugins_page(&self.pool, tenant_id, filter, keyword, limit, offset)
+            .await
+    }
+
+    async fn get_public_plugin(
+        &self,
+        tenant_id: u64,
+        plugin_key: &str,
+    ) -> PluginsResult<PluginRecord> {
+        postgres::get_public_plugin(&self.pool, tenant_id, plugin_key).await
+    }
+
+    async fn import_public_plugin(
+        &self,
+        tenant_id: u64,
+        organization_id: u64,
+        operator_id: u64,
+        plugin_key: &str,
+    ) -> PluginsResult<PluginRecord> {
+        let record = postgres::import_public_plugin(
+            &self.pool,
+            self.id_generator.as_ref(),
+            tenant_id,
+            organization_id,
+            operator_id,
+            plugin_key,
+        )
+        .await?;
+        self.invalidate_catalog();
+        Ok(record)
+    }
+
     async fn summarize_plugins(
         &self,
         tenant_id: u64,
@@ -352,14 +386,8 @@ impl PluginsRepository for SqlxPluginsRepository {
         user_id: u64,
         visibility: &VisibilityFilter,
     ) -> PluginsResult<Vec<PluginRecord>> {
-        postgres::list_catalog_plugins(
-            &self.pool,
-            tenant_id,
-            organization_id,
-            user_id,
-            visibility,
-        )
-        .await
+        postgres::list_catalog_plugins(&self.pool, tenant_id, organization_id, user_id, visibility)
+            .await
     }
 
     async fn list_catalog_plugins_page(

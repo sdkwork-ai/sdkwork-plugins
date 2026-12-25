@@ -27,6 +27,9 @@ impl From<sdkwork_intelligence_plugins_service::PluginsServiceError> for ApiProb
             PluginsServiceError::NotFound(message) => ApiProblem::not_found(message),
             PluginsServiceError::InvalidArgument(message) => ApiProblem::bad_request(message),
             PluginsServiceError::Conflict(message) => ApiProblem::conflict(message),
+            PluginsServiceError::OrganizationScopeRequired(message) => {
+                ApiProblem::organization_access_denied(message)
+            }
             PluginsServiceError::Repository(message) => ApiProblem::internal_server_error(message),
         }
     }
@@ -161,6 +164,15 @@ impl ApiProblem {
             message: message.into(),
             status: StatusCode::FORBIDDEN,
             result_code: None,
+        }
+    }
+
+    /// A request that requires an organization login scope (`40304`).
+    pub fn organization_access_denied(message: impl Into<String>) -> Self {
+        Self {
+            message: message.into(),
+            status: StatusCode::FORBIDDEN,
+            result_code: Some(SdkWorkResultCode::OrganizationAccessDenied),
         }
     }
 

@@ -39,6 +39,9 @@ provisioned before a fold.
   same scope and shelf code; `0` shelves remain platform-shared.
 - `0014_plugin_category_organization_scope` includes `organization_id` in the
   plugin-category natural key; `0` rows remain platform-shared taxonomy.
+- `0016_plugin_organization_scope_plugin_key` includes `organization_id` in the
+  managed-plugin natural key, so an organization can own an imported plugin
+  without colliding with the tenant-global (`0`) public row.
 - `0015_plugin_upload_artifact_source` opens `ai_plugin.source_json` to the
   `upload` descriptor kind (content-addressed ZIP archives stored by this
   service) with a database integrity constraint on storage key, checksum,

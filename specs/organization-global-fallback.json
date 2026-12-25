@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "kind": "sdkwork.organization-global-fallback",
+  "authority": {
+    "spec": "../sdkwork-specs/API_SPEC.md",
+    "section": "10.4.2"
+  },
+  "declarations": [
+    {
+      "domain": "base-data",
+      "readOnly": true,
+      "operations": [
+        "infrastructure.sql.plugins.list_public_plugins_page",
+        "infrastructure.sql.plugins.get_public_plugin",
+        "infrastructure.sql.plugins.import_public_plugin_source_read",
+        "infrastructure.sql.plugins.list_public_categories_page",
+        "infrastructure.sql.plugins.list_public_featured_shelves"
+      ],
+      "resources": [
+        "ai_plugin",
+        "ai_plugin_category",
+        "ai_featured_shelf"
+      ],
+      "sources": [
+        "crates/sdkwork-intelligence-plugins-repository-sqlx/src/postgres.rs"
+      ],
+      "fallbackRule": "Read-only public-market catalog fallback for pluginsAdmin.listPublicPlugins, pluginsAdmin.listPublicCategories, pluginsAdmin.featuredShelves.listPublic and the source reads of pluginsAdmin.importPublicPlugin, pluginsAdmin.importPublicCategory and pluginsAdmin.featuredShelves.importPublic. The public market is the verified tenant's tenant-global bucket (tenant_id bound to the verified tenant, organization_id = 0): active non-private plugins, categories, and active featured shelves of that bucket. The caller's own organization rows are never part of these reads. Import writes bind the caller's resolved organization exactly: the clones are new organization-owned plugin rows (with copied child targets/media/capability disclosures and role grants), categories (with their public ancestor chain), and featured shelves (with copied member references); no statement updates or deletes a tenant-global row. These operations reject a TENANT login with 40304."
+    }
+  ]
+}

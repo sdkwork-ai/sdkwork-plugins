@@ -8,6 +8,14 @@ export interface PluginsAdminFeaturedShelvesListParams {
   scope?: string;
 }
 
+export interface PluginsAdminFeaturedShelvesListPublicParams {
+  scope?: string;
+  page?: number;
+  pageSize?: number;
+  cursor?: string;
+  q?: string;
+}
+
 export class PluginsAdminFeaturedShelvesApi {
   private client: HttpClient;
 
@@ -33,6 +41,23 @@ export class PluginsAdminFeaturedShelvesApi {
     ]);
     return this.client.request<{ items: FeaturedShelfRecord[]; pageInfo: PageInfo; }>(appendQueryString(backendApiPath(`/plugins/featured_shelves`), query), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'GET' as any, sdkworkUnwrapKind: 'page' });
   }
+
+/** Plugins pluginsAdmin.featuredShelves.listPublic */
+  async listPublic(params?: PluginsAdminFeaturedShelvesListPublicParams, requestOptions?: ApiRequestOptions): Promise<{ items: FeaturedShelfRecord[]; pageInfo: PageInfo; }> {
+    const query = buildQueryString([
+      { name: 'scope', value: params?.scope, style: 'form', explode: true, allowReserved: false },
+      { name: 'page', value: params?.page, style: 'form', explode: true, allowReserved: false },
+      { name: 'page_size', value: params?.pageSize, style: 'form', explode: true, allowReserved: false },
+      { name: 'cursor', value: params?.cursor, style: 'form', explode: true, allowReserved: false },
+      { name: 'q', value: params?.q, style: 'form', explode: true, allowReserved: false },
+    ]);
+    return this.client.request<{ items: FeaturedShelfRecord[]; pageInfo: PageInfo; }>(appendQueryString(backendApiPath(`/plugins/featured_shelves/public`), query), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'GET' as any, sdkworkUnwrapKind: 'page' });
+  }
+
+/** Plugins pluginsAdmin.featuredShelves.importPublic */
+  async importPublic(shelfCode: string, requestOptions?: ApiRequestOptions): Promise<{ item?: FeaturedShelfRecord; }> {
+    return this.client.request<{ item?: FeaturedShelfRecord; }>(backendApiPath(`/plugins/featured_shelves/public/${serializePathParameter(shelfCode, { name: 'shelfCode', style: 'simple', explode: false })}/import`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'POST' as any, sdkworkUnwrapKind: 'data' });
+  }
 }
 
 export interface PluginsAdminListCategoriesParams {
@@ -57,6 +82,23 @@ export interface PluginsAdminSummarizePluginsParams {
   q?: string;
   categoryCode?: string;
   roleCodes?: string;
+  lifecycleStatus?: 'draft' | 'active' | 'disabled' | 'archived';
+}
+
+export interface PluginsAdminListPublicPluginsParams {
+  page?: number;
+  pageSize?: number;
+  cursor?: string;
+  q?: string;
+  categoryCode?: string;
+  roleCodes?: string;
+}
+
+export interface PluginsAdminListPublicCategoriesParams {
+  page?: number;
+  pageSize?: number;
+  cursor?: string;
+  q?: string;
   lifecycleStatus?: 'draft' | 'active' | 'disabled' | 'archived';
 }
 
@@ -165,6 +207,41 @@ export class PluginsAdminApi {
 /** Plugins pluginsAdmin.setCategoriesStatus */
   async setCategoriesStatus(body: SetPluginCategoriesStatusCommand, requestOptions?: ApiRequestOptions): Promise<PluginBulkSetStatusResult> {
     return this.client.request<PluginBulkSetStatusResult>(backendApiPath(`/plugin_categories/bulk_status`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'POST' as any, body, contentType: 'application/json', sdkworkUnwrapKind: 'data' });
+  }
+
+/** Plugins pluginsAdmin.listPublicPlugins */
+  async listPublicPlugins(params?: PluginsAdminListPublicPluginsParams, requestOptions?: ApiRequestOptions): Promise<{ items: PluginRecord[]; pageInfo: PageInfo; }> {
+    const query = buildQueryString([
+      { name: 'page', value: params?.page, style: 'form', explode: true, allowReserved: false },
+      { name: 'page_size', value: params?.pageSize, style: 'form', explode: true, allowReserved: false },
+      { name: 'cursor', value: params?.cursor, style: 'form', explode: true, allowReserved: false },
+      { name: 'q', value: params?.q, style: 'form', explode: true, allowReserved: false },
+      { name: 'category_code', value: params?.categoryCode, style: 'form', explode: true, allowReserved: false },
+      { name: 'role_codes', value: params?.roleCodes, style: 'form', explode: true, allowReserved: false },
+    ]);
+    return this.client.request<{ items: PluginRecord[]; pageInfo: PageInfo; }>(appendQueryString(backendApiPath(`/plugins/public`), query), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'GET' as any, sdkworkUnwrapKind: 'page' });
+  }
+
+/** Plugins pluginsAdmin.importPublicPlugin */
+  async importPublicPlugin(pluginKey: string, requestOptions?: ApiRequestOptions): Promise<PluginRecord> {
+    return this.client.request<PluginRecord>(backendApiPath(`/plugins/public/${serializePathParameter(pluginKey, { name: 'pluginKey', style: 'simple', explode: false })}/import`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'POST' as any, sdkworkUnwrapKind: 'item' });
+  }
+
+/** Plugins pluginsAdmin.listPublicCategories */
+  async listPublicCategories(params?: PluginsAdminListPublicCategoriesParams, requestOptions?: ApiRequestOptions): Promise<{ items: PluginCategoryRecord[]; pageInfo: PageInfo; }> {
+    const query = buildQueryString([
+      { name: 'page', value: params?.page, style: 'form', explode: true, allowReserved: false },
+      { name: 'page_size', value: params?.pageSize, style: 'form', explode: true, allowReserved: false },
+      { name: 'cursor', value: params?.cursor, style: 'form', explode: true, allowReserved: false },
+      { name: 'q', value: params?.q, style: 'form', explode: true, allowReserved: false },
+      { name: 'lifecycle_status', value: params?.lifecycleStatus, style: 'form', explode: true, allowReserved: false },
+    ]);
+    return this.client.request<{ items: PluginCategoryRecord[]; pageInfo: PageInfo; }>(appendQueryString(backendApiPath(`/plugin_categories/public`), query), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'GET' as any, sdkworkUnwrapKind: 'page' });
+  }
+
+/** Plugins pluginsAdmin.importPublicCategory */
+  async importPublicCategory(categoryCode: string, requestOptions?: ApiRequestOptions): Promise<PluginCategoryRecord> {
+    return this.client.request<PluginCategoryRecord>(backendApiPath(`/plugin_categories/public/${serializePathParameter(categoryCode, { name: 'categoryCode', style: 'simple', explode: false })}/import`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'POST' as any, sdkworkUnwrapKind: 'item' });
   }
 }
 
