@@ -31,6 +31,11 @@ pub const OP_ADMIN_LIST_PUBLIC_PLUGIN_PUBLICATIONS: &str =
     "pluginsAdmin.listPublicPluginPublications";
 /// Read-only public-market plugin category listing (tenant-global tier).
 pub const OP_ADMIN_LIST_PUBLIC_CATEGORIES: &str = "pluginsAdmin.listPublicCategories";
+/// Backend-maintained industry category template catalog.
+pub const OP_ADMIN_RETRIEVE_CATEGORY_TEMPLATES: &str =
+    "pluginsAdmin.categoryTemplates.retrieve";
+/// Initializes one industry category template into the caller's login scope.
+pub const OP_ADMIN_APPLY_CATEGORY_TEMPLATE: &str = "pluginsAdmin.categoryTemplates.apply";
 /// Clones one public-market plugin category into the caller's organization.
 pub const OP_ADMIN_IMPORT_PUBLIC_CATEGORY: &str = "pluginsAdmin.importPublicCategory";
 /// Read-only public-market featured shelf listing (tenant-global tier).

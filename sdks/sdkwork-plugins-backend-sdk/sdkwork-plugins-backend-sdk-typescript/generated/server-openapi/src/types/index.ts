@@ -35,6 +35,12 @@ export type { SetPluginCategoriesStatusCommand } from './set-plugin-categories-s
 export type { PluginBulkSetStatusResult } from './plugin-bulk-set-status-result';
 export type { PluginSummary } from './plugin-summary';
 export type { PublicMarketPublicationRecord } from './public-market-publication-record';
+export type { CategoryTemplateIndustryRecord } from './category-template-industry-record';
+export type { CategoryTemplateNodeRecord } from './category-template-node-record';
+export type { CategoryTemplateRecord } from './category-template-record';
+export type { CategoryTemplateCatalog } from './category-template-catalog';
+export type { ApplyCategoryTemplateCommand } from './apply-category-template-command';
+export type { CategoryTemplateApplyResult } from './category-template-apply-result';
 export type { PluginsAdminListCategoriesResponse } from './plugins-admin-list-categories-response';
 export type { PluginsAdminCreateCategoryResponse201 } from './plugins-admin-create-category-response201';
 export type { PluginsAdminUpdateCategoryResponse } from './plugins-admin-update-category-response';
@@ -59,3 +65,5 @@ export type { PluginsAdminFeaturedShelvesImportPublicResponse } from './plugins-
 export type { PluginsAdminPublishPublicResponse } from './plugins-admin-publish-public-response';
 export type { PluginsAdminUnpublishPublicResponse } from './plugins-admin-unpublish-public-response';
 export type { PluginsAdminListPublicPublicationsResponse } from './plugins-admin-list-public-publications-response';
+export type { PluginsAdminCategoryTemplatesRetrieveResponse } from './plugins-admin-category-templates-retrieve-response';
+export type { PluginsAdminCategoryTemplatesApplyResponse } from './plugins-admin-category-templates-apply-response';

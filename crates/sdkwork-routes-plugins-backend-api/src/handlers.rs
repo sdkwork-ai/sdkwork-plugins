@@ -7,6 +7,7 @@ use sdkwork_intelligence_plugins_service::{
     UpdatePluginCategoryCommand,
 };
 use sdkwork_plugins_contract::{
+    ApplyCategoryTemplateCommand, CategoryTemplateApplyResult, CategoryTemplateCatalog,
     PluginCategoryRecord, PluginLifecycleStatus, PluginRecord, PluginSummary,
     PublicMarketPublicationRecord,
 };
@@ -166,6 +167,35 @@ pub async fn import_public_category<R: sdkwork_intelligence_plugins_service::Plu
         .import_public_category(tenant_id, organization_id, operator_id, category_code)
         .await?;
     Ok(item_data(category))
+}
+
+/// Backend-maintained industry category template catalog.
+pub async fn retrieve_category_templates<R: sdkwork_intelligence_plugins_service::PluginsRepository>(
+    service: &PluginsService<R>,
+) -> ApiResult<SdkWorkResourceData<CategoryTemplateCatalog>> {
+    Ok(item_data(service.list_category_templates()))
+}
+
+/// Initializes one backend-maintained industry category template into the
+/// caller's exact login scope.
+pub async fn apply_category_template<R: sdkwork_intelligence_plugins_service::PluginsRepository>(
+    service: &PluginsService<R>,
+    tenant_id: u64,
+    organization_id: u64,
+    operator_id: u64,
+    template_code: &str,
+    command: ApplyCategoryTemplateCommand,
+) -> ApiResult<SdkWorkResourceData<CategoryTemplateApplyResult>> {
+    let result = service
+        .apply_category_template(
+            tenant_id,
+            organization_id,
+            operator_id,
+            template_code,
+            command.locale.as_deref(),
+        )
+        .await?;
+    Ok(item_data(result))
 }
 
 /// `(limit, offset)` window handed to the store paged query.

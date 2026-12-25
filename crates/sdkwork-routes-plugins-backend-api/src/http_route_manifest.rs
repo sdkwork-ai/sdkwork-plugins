@@ -70,6 +70,18 @@ const HTTP_ROUTES: &[HttpRoute] = &[
     ),
     admin_route(
         HttpMethod::Get,
+        "/backend/v3/api/plugin_categories/templates",
+        "pluginsAdmin.categoryTemplates.retrieve",
+        PERM_ADMIN_CATEGORY_READ,
+    ),
+    admin_route(
+        HttpMethod::Post,
+        "/backend/v3/api/plugin_categories/templates/{templateCode}/apply",
+        "pluginsAdmin.categoryTemplates.apply",
+        PERM_ADMIN_CATEGORY_MANAGE,
+    ),
+    admin_route(
+        HttpMethod::Get,
         "/backend/v3/api/plugins/featured_shelves/public",
         "pluginsAdmin.featuredShelves.listPublic",
         PERM_ADMIN_FEATURED_MANAGE,
@@ -266,6 +278,18 @@ mod tests {
                 "POST",
                 "/backend/v3/api/plugin_categories/official/move_category",
                 "pluginsAdmin.moveCategory",
+                PERM_ADMIN_CATEGORY_MANAGE,
+            ),
+            (
+                "GET",
+                "/backend/v3/api/plugin_categories/templates",
+                "pluginsAdmin.categoryTemplates.retrieve",
+                PERM_ADMIN_CATEGORY_READ,
+            ),
+            (
+                "POST",
+                "/backend/v3/api/plugin_categories/templates/{templateCode}/apply",
+                "pluginsAdmin.categoryTemplates.apply",
                 PERM_ADMIN_CATEGORY_MANAGE,
             ),
         ] {

@@ -1,8 +1,27 @@
 import { backendApiPath } from './paths';
 import type { ApiRequestOptions, HttpClient } from '../http/client';
 
-import type { CreatePluginCategoryCommand, CreatePluginCommand, FeaturedShelfRecord, MovePluginCategoryCommand, PageInfo, PluginBulkSetStatusResult, PluginCategoryRecord, PluginRecord, PluginSummary, PublicMarketPublicationRecord, SdkWorkCommandData, SetPluginCategoriesStatusCommand, SetPluginsStatusCommand, UpdatePluginCategoryCommand, UpdatePluginCommand, UpdateVisibilityPolicyCommand, UploadedPluginArchive, UploadPluginArchiveCommand, UpsertFeaturedShelfCommand, VisibilityPolicyRecord } from '../types';
+import type { ApplyCategoryTemplateCommand, CategoryTemplateApplyResult, CategoryTemplateCatalog, CreatePluginCategoryCommand, CreatePluginCommand, FeaturedShelfRecord, MovePluginCategoryCommand, PageInfo, PluginBulkSetStatusResult, PluginCategoryRecord, PluginRecord, PluginSummary, PublicMarketPublicationRecord, SdkWorkCommandData, SetPluginCategoriesStatusCommand, SetPluginsStatusCommand, UpdatePluginCategoryCommand, UpdatePluginCommand, UpdateVisibilityPolicyCommand, UploadedPluginArchive, UploadPluginArchiveCommand, UpsertFeaturedShelfCommand, VisibilityPolicyRecord } from '../types';
 
+
+export class PluginsAdminCategoryTemplatesApi {
+  private client: HttpClient;
+
+  constructor(client: HttpClient) {
+    this.client = client;
+  }
+
+
+/** Plugins pluginsAdmin.categoryTemplates.retrieve */
+  async retrieve(requestOptions?: ApiRequestOptions): Promise<CategoryTemplateCatalog> {
+    return this.client.request<CategoryTemplateCatalog>(backendApiPath(`/plugin_categories/templates`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'GET' as any, sdkworkUnwrapKind: 'item' });
+  }
+
+/** Plugins pluginsAdmin.categoryTemplates.apply */
+  async apply(templateCode: string, body: ApplyCategoryTemplateCommand, requestOptions?: ApiRequestOptions): Promise<CategoryTemplateApplyResult> {
+    return this.client.request<CategoryTemplateApplyResult>(backendApiPath(`/plugin_categories/templates/${serializePathParameter(templateCode, { name: 'templateCode', style: 'simple', explode: false })}/apply`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'POST' as any, body, contentType: 'application/json', sdkworkUnwrapKind: 'item' });
+  }
+}
 
 export interface PluginsAdminFeaturedShelvesListParams {
   scope?: string;
@@ -105,10 +124,12 @@ export interface PluginsAdminListPublicCategoriesParams {
 export class PluginsAdminApi {
   private client: HttpClient;
   public readonly featuredShelves: PluginsAdminFeaturedShelvesApi;
+  public readonly categoryTemplates: PluginsAdminCategoryTemplatesApi;
 
   constructor(client: HttpClient) {
     this.client = client;
     this.featuredShelves = new PluginsAdminFeaturedShelvesApi(client);
+    this.categoryTemplates = new PluginsAdminCategoryTemplatesApi(client);
   }
 
 

@@ -6,6 +6,10 @@ pub const ADMIN_CATEGORIES_LIST: &str = "/backend/v3/api/plugin_categories";
 pub const ADMIN_PUBLIC_CATEGORIES_LIST: &str = "/backend/v3/api/plugin_categories/public";
 pub const ADMIN_PUBLIC_CATEGORY_IMPORT: &str =
     "/backend/v3/api/plugin_categories/public/{categoryCode}/import";
+pub const ADMIN_CATEGORY_TEMPLATES_RETRIEVE: &str =
+    "/backend/v3/api/plugin_categories/templates";
+pub const ADMIN_CATEGORY_TEMPLATE_APPLY: &str =
+    "/backend/v3/api/plugin_categories/templates/{templateCode}/apply";
 pub const ADMIN_CATEGORY_CREATE: &str = "/backend/v3/api/plugin_categories";
 pub const ADMIN_CATEGORY_UPDATE: &str = "/backend/v3/api/plugin_categories/{categoryCode}";
 pub const ADMIN_CATEGORY_DELETE: &str = "/backend/v3/api/plugin_categories/{categoryCode}";

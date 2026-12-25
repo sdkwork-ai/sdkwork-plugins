@@ -31,13 +31,13 @@ use sdkwork_web_core::{HttpRouteManifest, WebRequestContext};
 use sqlx::PgPool;
 
 pub use handlers::{
-    create_category, create_plugin, default_category_record, default_plugin_record,
-    delete_category, delete_featured_shelf, delete_plugin, import_public_category,
-    import_public_featured_shelf, import_public_plugin, list_categories,
+    apply_category_template, create_category, create_plugin, default_category_record,
+    default_plugin_record, delete_category, delete_featured_shelf, delete_plugin,
+    import_public_category, import_public_featured_shelf, import_public_plugin, list_categories,
     list_featured_shelves_admin, list_plugins, list_public_categories,
     list_public_featured_shelves, list_public_plugin_publications, list_public_plugins,
-    move_category, publish_public_plugin, set_categories_status, set_plugins_status,
-    summarize_plugins, unpublish_public_plugin, update_category, update_plugin,
+    move_category, publish_public_plugin, retrieve_category_templates, set_categories_status,
+    set_plugins_status, summarize_plugins, unpublish_public_plugin, update_category, update_plugin,
     upsert_featured_shelf, BulkSetStatusResult,
 };
 pub use health::DbReadinessCheck;
@@ -112,6 +112,14 @@ where
         .route(
             paths::ADMIN_PUBLIC_CATEGORY_IMPORT,
             post(import_public_category_handler),
+        )
+        .route(
+            paths::ADMIN_CATEGORY_TEMPLATES_RETRIEVE,
+            get(retrieve_category_templates_handler),
+        )
+        .route(
+            paths::ADMIN_CATEGORY_TEMPLATE_APPLY,
+            post(apply_category_template_handler),
         )
         .route(paths::ADMIN_CATEGORY_CREATE, post(create_category_handler))
         .route(paths::ADMIN_CATEGORY_UPDATE, patch(update_category_handler))
@@ -335,6 +343,53 @@ where
                     organization_id,
                     operator_id,
                     category_code.as_str(),
+                )
+                .await?,
+            )
+        }
+        .await,
+    )
+}
+
+async fn retrieve_category_templates_handler<R>(
+    ctx: WebRequestContext,
+    State(state): State<BackendState<R>>,
+) -> Response
+where
+    R: PluginsRepository + Send + Sync,
+{
+    response::finish_api_json(
+        &ctx,
+        handlers::retrieve_category_templates(state.service.as_ref()).await,
+    )
+}
+
+async fn apply_category_template_handler<R>(
+    ctx: WebRequestContext,
+    State(state): State<BackendState<R>>,
+    _headers: HeaderMap,
+    axum::extract::Path(template_code): axum::extract::Path<String>,
+    context: Option<Extension<PluginsBackendRequestContext>>,
+    Json(body): Json<sdkwork_plugins_contract::ApplyCategoryTemplateCommand>,
+) -> Response
+where
+    R: PluginsRepository + Send + Sync,
+{
+    response::finish_api_json(
+        &ctx,
+        async {
+            let tenant_id =
+                resolve_request_tenant_id(&ctx, context.as_ref(), state.default_tenant_id);
+            let organization_id = resolve_request_organization_id(&ctx, context.as_ref());
+            let operator_id = resolve_request_operator_id(&ctx, context.as_ref());
+            Ok::<_, response::ApiProblem>(
+                handlers::apply_category_template(
+                    state.service.as_ref(),
+                    tenant_id,
+                    organization_id,
+                    operator_id,
+                    template_code.as_str(),
+                    body,
                 )
                 .await?,
             )

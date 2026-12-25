@@ -1,0 +1,1658 @@
+{
+  "catalogVersion": "2026.12.1",
+  "updatedAt": "2026-12-25T00:00:00Z",
+  "industries": [
+    {
+      "industryCode": "general",
+      "name": "通用企业",
+      "nameEn": "General Enterprise",
+      "sortOrder": 10
+    },
+    {
+      "industryCode": "internet-tech",
+      "name": "互联网科技",
+      "nameEn": "Internet & Technology",
+      "sortOrder": 20
+    },
+    {
+      "industryCode": "manufacturing",
+      "name": "制造业",
+      "nameEn": "Manufacturing",
+      "sortOrder": 30
+    },
+    {
+      "industryCode": "retail-ecommerce",
+      "name": "零售电商",
+      "nameEn": "Retail & E-commerce",
+      "sortOrder": 40
+    },
+    {
+      "industryCode": "healthcare",
+      "name": "医疗健康",
+      "nameEn": "Healthcare",
+      "sortOrder": 50
+    },
+    {
+      "industryCode": "professional-services",
+      "name": "专业服务",
+      "nameEn": "Professional Services",
+      "sortOrder": 60
+    },
+    {
+      "industryCode": "finance",
+      "name": "金融",
+      "nameEn": "Finance",
+      "sortOrder": 70
+    },
+    {
+      "industryCode": "education",
+      "name": "教育",
+      "nameEn": "Education",
+      "sortOrder": 80
+    },
+    {
+      "industryCode": "construction-real-estate",
+      "name": "建筑地产",
+      "nameEn": "Construction & Real Estate",
+      "sortOrder": 90
+    },
+    {
+      "industryCode": "logistics",
+      "name": "物流运输",
+      "nameEn": "Logistics & Transportation",
+      "sortOrder": 100
+    },
+    {
+      "industryCode": "hospitality-tourism",
+      "name": "住宿餐饮与文旅",
+      "nameEn": "Hospitality & Tourism",
+      "sortOrder": 110
+    },
+    {
+      "industryCode": "media-culture",
+      "name": "文化传媒",
+      "nameEn": "Media & Culture",
+      "sortOrder": 120
+    },
+    {
+      "industryCode": "energy-environment",
+      "name": "能源环保",
+      "nameEn": "Energy & Environment",
+      "sortOrder": 130
+    },
+    {
+      "industryCode": "agriculture-forestry-fishery",
+      "name": "农林牧渔",
+      "nameEn": "Agriculture, Forestry & Fishery",
+      "sortOrder": 140
+    },
+    {
+      "industryCode": "scientific-research",
+      "name": "科学研究",
+      "nameEn": "Scientific Research",
+      "sortOrder": 150
+    }
+  ],
+  "templates": [
+    {
+      "templateCode": "plugins-general",
+      "industryCode": "general",
+      "industryName": "通用企业",
+      "industryNameEn": "General Enterprise",
+      "name": "通用企业插件分类模板",
+      "nameEn": "General Enterprise Plugin Taxonomy",
+      "description": "按办公协作、开发工具、数据报表、营销客服组织的通用企业插件分类，可直接初始化并按企业实际继续调整。",
+      "descriptionEn": "General Enterprise 插件 taxonomy organized around Office & Collaboration, Developer Tools, Data & Reporting, Marketing & Support; initialize in one step and refine to fit your organization.",
+      "version": "1.0.0",
+      "sortOrder": 0,
+      "quickStart": false,
+      "nodeCount": 12,
+      "maxDepth": 2,
+      "nodes": [
+        {
+          "code": "plugin-general-office",
+          "parentCode": null,
+          "name": "办公协作",
+          "nameEn": "Office & Collaboration",
+          "sortOrder": 10
+        },
+        {
+          "code": "plugin-general-office-documents",
+          "parentCode": "plugin-general-office",
+          "name": "文档协同",
+          "nameEn": "Document Collaboration",
+          "sortOrder": 10
+        },
+        {
+          "code": "plugin-general-office-calendar-tasks",
+          "parentCode": "plugin-general-office",
+          "name": "日程任务",
+          "nameEn": "Calendar & Tasks",
+          "sortOrder": 20
+        },
+        {
+          "code": "plugin-general-devtools",
+          "parentCode": null,
+          "name": "开发工具",
+          "nameEn": "Developer Tools",
+          "sortOrder": 20
+        },
+        {
+          "code": "plugin-general-devtools-git",
+          "parentCode": "plugin-general-devtools",
+          "name": "代码托管",
+          "nameEn": "Code Hosting",
+          "sortOrder": 10
+        },
+        {
+          "code": "plugin-general-devtools-api-debug",
+          "parentCode": "plugin-general-devtools",
+          "name": "接口调试",
+          "nameEn": "API Debugging",
+          "sortOrder": 20
+        },
+        {
+          "code": "plugin-general-data-report",
+          "parentCode": null,
+          "name": "数据报表",
+          "nameEn": "Data & Reporting",
+          "sortOrder": 30
+        },
+        {
+          "code": "plugin-general-data-report-connectors",
+          "parentCode": "plugin-general-data-report",
+          "name": "数据连接",
+          "nameEn": "Data Connectors",
+          "sortOrder": 10
+        },
+        {
+          "code": "plugin-general-data-report-dashboards",
+          "parentCode": "plugin-general-data-report",
+          "name": "报表看板",
+          "nameEn": "Dashboards",
+          "sortOrder": 20
+        },
+        {
+          "code": "plugin-general-marketing-support",
+          "parentCode": null,
+          "name": "营销客服",
+          "nameEn": "Marketing & Support",
+          "sortOrder": 40
+        },
+        {
+          "code": "plugin-general-marketing-support-channels",
+          "parentCode": "plugin-general-marketing-support",
+          "name": "渠道投放",
+          "nameEn": "Channel Campaigns",
+          "sortOrder": 10
+        },
+        {
+          "code": "plugin-general-marketing-support-tickets",
+          "parentCode": "plugin-general-marketing-support",
+          "name": "客服工单",
+          "nameEn": "Support Tickets",
+          "sortOrder": 20
+        }
+      ]
+    },
+    {
+      "templateCode": "plugins-general-quickstart",
+      "industryCode": "general",
+      "industryName": "通用企业",
+      "industryNameEn": "General Enterprise",
+      "name": "快速落地精简插件分类模板",
+      "nameEn": "Quick-start Lean Plugin Taxonomy",
+      "description": "4 个一级分类开箱即用，适合首次落地或小团队快速启用，后续可按需继续细分。",
+      "descriptionEn": "Four ready-to-use root categories for a fast first rollout or a small team; refine into subcategories later as needed.",
+      "version": "1.0.0",
+      "sortOrder": 1,
+      "quickStart": true,
+      "nodeCount": 4,
+      "maxDepth": 1,
+      "nodes": [
+        {
+          "code": "plugin-general-quick-office",
+          "parentCode": null,
+          "name": "办公协作",
+          "nameEn": "Office Collaboration",
+          "sortOrder": 10
+        },
+        {
+          "code": "plugin-general-quick-dev",
+          "parentCode": null,
+          "name": "开发工具",
+          "nameEn": "Developer Tools",
+          "sortOrder": 20
+        },
+        {
+          "code": "plugin-general-quick-data",
+          "parentCode": null,
+          "name": "数据报表",
+          "nameEn": "Data & Reporting",
+          "sortOrder": 30
+        },
+        {
+          "code": "plugin-general-quick-support",
+          "parentCode": null,
+          "name": "营销客服",
+          "nameEn": "Marketing & Support",
+          "sortOrder": 40
+        }
+      ]
+    },
+    {
+      "templateCode": "plugins-internet-tech",
+      "industryCode": "internet-tech",
+      "industryName": "互联网科技",
+      "industryNameEn": "Internet & Technology",
+      "name": "互联网科技插件分类模板",
+      "nameEn": "Internet & Technology Plugin Taxonomy",
+      "description": "按研发工具、数据基础设施、云与可观测、增长平台组织的互联网科技插件分类，可直接初始化并按企业实际继续调整。",
+      "descriptionEn": "Internet & Technology 插件 taxonomy organized around Developer Tools, Data Infrastructure, Cloud & Observability, Growth Platforms; initialize in one step and refine to fit your organization.",
+      "version": "1.0.0",
+      "sortOrder": 10,
+      "quickStart": false,
+      "nodeCount": 12,
+      "maxDepth": 2,
+      "nodes": [
+        {
+          "code": "plugin-internet-tech-devops",
+          "parentCode": null,
+          "name": "研发工具",
+          "nameEn": "Developer Tools",
+          "sortOrder": 10
+        },
+        {
+          "code": "plugin-internet-tech-devops-git",
+          "parentCode": "plugin-internet-tech-devops",
+          "name": "代码托管",
+          "nameEn": "Code Hosting",
+          "sortOrder": 10
+        },
+        {
+          "code": "plugin-internet-tech-devops-ci-release",
+          "parentCode": "plugin-internet-tech-devops",
+          "name": "CI 发布",
+          "nameEn": "CI & Release",
+          "sortOrder": 20
+        },
+        {
+          "code": "plugin-internet-tech-data-infra",
+          "parentCode": null,
+          "name": "数据基础设施",
+          "nameEn": "Data Infrastructure",
+          "sortOrder": 20
+        },
+        {
+          "code": "plugin-internet-tech-data-infra-database",
+          "parentCode": "plugin-internet-tech-data-infra",
+          "name": "数据库",
+          "nameEn": "Databases",
+          "sortOrder": 10
+        },
+        {
+          "code": "plugin-internet-tech-data-infra-message-queue",
+          "parentCode": "plugin-internet-tech-data-infra",
+          "name": "消息队列",
+          "nameEn": "Message Queues",
+          "sortOrder": 20
+        },
+        {
+          "code": "plugin-internet-tech-cloud-observability",
+          "parentCode": null,
+          "name": "云与可观测",
+          "nameEn": "Cloud & Observability",
+          "sortOrder": 30
+        },
+        {
+          "code": "plugin-internet-tech-cloud-observability-cloud-resources",
+          "parentCode": "plugin-internet-tech-cloud-observability",
+          "name": "云资源",
+          "nameEn": "Cloud Resources",
+          "sortOrder": 10
+        },
+        {
+          "code": "plugin-internet-tech-cloud-observability-monitoring",
+          "parentCode": "plugin-internet-tech-cloud-observability",
+          "name": "监控告警",
+          "nameEn": "Monitoring & Alerts",
+          "sortOrder": 20
+        },
+        {
+          "code": "plugin-internet-tech-growth-platform",
+          "parentCode": null,
+          "name": "增长平台",
+          "nameEn": "Growth Platforms",
+          "sortOrder": 40
+        },
+        {
+          "code": "plugin-internet-tech-growth-platform-analytics",
+          "parentCode": "plugin-internet-tech-growth-platform",
+          "name": "埋点分析",
+          "nameEn": "Event Analytics",
+          "sortOrder": 10
+        },
+        {
+          "code": "plugin-internet-tech-growth-platform-notifications",
+          "parentCode": "plugin-internet-tech-growth-platform",
+          "name": "推送触达",
+          "nameEn": "Push Notifications",
+          "sortOrder": 20
+        }
+      ]
+    },
+    {
+      "templateCode": "plugins-manufacturing",
+      "industryCode": "manufacturing",
+      "industryName": "制造业",
+      "industryNameEn": "Manufacturing",
+      "name": "制造业插件分类模板",
+      "nameEn": "Manufacturing Plugin Taxonomy",
+      "description": "按生产执行、质量管理、设备物联、供应链协同组织的制造业插件分类，可直接初始化并按企业实际继续调整。",
+      "descriptionEn": "Manufacturing 插件 taxonomy organized around Production Execution, Quality Management, Equipment IoT, Supply Collaboration; initialize in one step and refine to fit your organization.",
+      "version": "1.0.0",
+      "sortOrder": 20,
+      "quickStart": false,
+      "nodeCount": 12,
+      "maxDepth": 2,
+      "nodes": [
+        {
+          "code": "plugin-manufacturing-production",
+          "parentCode": null,
+          "name": "生产执行",
+          "nameEn": "Production Execution",
+          "sortOrder": 10
+        },
+        {
+          "code": "plugin-manufacturing-production-mes",
+          "parentCode": "plugin-manufacturing-production",
+          "name": "MES 集成",
+          "nameEn": "MES Integration",
+          "sortOrder": 10
+        },
+        {
+          "code": "plugin-manufacturing-production-work-orders",
+          "parentCode": "plugin-manufacturing-production",
+          "name": "工单看板",
+          "nameEn": "Work Order Boards",
+          "sortOrder": 20
+        },
+        {
+          "code": "plugin-manufacturing-quality",
+          "parentCode": null,
+          "name": "质量管理",
+          "nameEn": "Quality Management",
+          "sortOrder": 20
+        },
+        {
+          "code": "plugin-manufacturing-quality-qms",
+          "parentCode": "plugin-manufacturing-quality",
+          "name": "QMS 集成",
+          "nameEn": "QMS Integration",
+          "sortOrder": 10
+        },
+        {
+          "code": "plugin-manufacturing-quality-inspection-data",
+          "parentCode": "plugin-manufacturing-quality",
+          "name": "检测数据",
+          "nameEn": "Inspection Data",
+          "sortOrder": 20
+        },
+        {
+          "code": "plugin-manufacturing-equipment-iot",
+          "parentCode": null,
+          "name": "设备物联",
+          "nameEn": "Equipment IoT",
+          "sortOrder": 30
+        },
+        {
+          "code": "plugin-manufacturing-equipment-iot-device-connect",
+          "parentCode": "plugin-manufacturing-equipment-iot",
+          "name": "设备接入",
+          "nameEn": "Device Connectivity",
+          "sortOrder": 10
+        },
+        {
+          "code": "plugin-manufacturing-equipment-iot-predictive-maintenance",
+          "parentCode": "plugin-manufacturing-equipment-iot",
+          "name": "预测维护",
+          "nameEn": "Predictive Maintenance",
+          "sortOrder": 20
+        },
+        {
+          "code": "plugin-manufacturing-supply-collab",
+          "parentCode": null,
+          "name": "供应链协同",
+          "nameEn": "Supply Collaboration",
+          "sortOrder": 40
+        },
+        {
+          "code": "plugin-manufacturing-supply-collab-supplier-portal",
+          "parentCode": "plugin-manufacturing-supply-collab",
+          "name": "供应商门户",
+          "nameEn": "Supplier Portal",
+          "sortOrder": 10
+        },
+        {
+          "code": "plugin-manufacturing-supply-collab-warehouse-logistics",
+          "parentCode": "plugin-manufacturing-supply-collab",
+          "name": "仓储物流",
+          "nameEn": "Warehouse & Logistics",
+          "sortOrder": 20
+        }
+      ]
+    },
+    {
+      "templateCode": "plugins-retail-ecommerce",
+      "industryCode": "retail-ecommerce",
+      "industryName": "零售电商",
+      "industryNameEn": "Retail & E-commerce",
+      "name": "零售电商插件分类模板",
+      "nameEn": "Retail & E-commerce Plugin Taxonomy",
+      "description": "按电商平台、营销工具、客服售后、履约供应链组织的零售电商插件分类，可直接初始化并按企业实际继续调整。",
+      "descriptionEn": "Retail & E-commerce 插件 taxonomy organized around E-commerce Platforms, Marketing Tools, Customer Service, Fulfillment & Supply; initialize in one step and refine to fit your organization.",
+      "version": "1.0.0",
+      "sortOrder": 30,
+      "quickStart": false,
+      "nodeCount": 12,
+      "maxDepth": 2,
+      "nodes": [
+        {
+          "code": "plugin-retail-ecommerce-ecommerce-platform",
+          "parentCode": null,
+          "name": "电商平台",
+          "nameEn": "E-commerce Platforms",
+          "sortOrder": 10
+        },
+        {
+          "code": "plugin-retail-ecommerce-ecommerce-platform-store-orders",
+          "parentCode": "plugin-retail-ecommerce-ecommerce-platform",
+          "name": "店铺订单",
+          "nameEn": "Store Orders",
+          "sortOrder": 10
+        },
+        {
+          "code": "plugin-retail-ecommerce-ecommerce-platform-product-sync",
+          "parentCode": "plugin-retail-ecommerce-ecommerce-platform",
+          "name": "商品同步",
+          "nameEn": "Product Sync",
+          "sortOrder": 20
+        },
+        {
+          "code": "plugin-retail-ecommerce-marketing-tools",
+          "parentCode": null,
+          "name": "营销工具",
+          "nameEn": "Marketing Tools",
+          "sortOrder": 20
+        },
+        {
+          "code": "plugin-retail-ecommerce-marketing-tools-ecommerce-ads",
+          "parentCode": "plugin-retail-ecommerce-marketing-tools",
+          "name": "电商广告",
+          "nameEn": "Commerce Ads",
+          "sortOrder": 10
+        },
+        {
+          "code": "plugin-retail-ecommerce-marketing-tools-member-marketing",
+          "parentCode": "plugin-retail-ecommerce-marketing-tools",
+          "name": "会员营销",
+          "nameEn": "Member Marketing",
+          "sortOrder": 20
+        },
+        {
+          "code": "plugin-retail-ecommerce-customer-service",
+          "parentCode": null,
+          "name": "客服售后",
+          "nameEn": "Customer Service",
+          "sortOrder": 30
+        },
+        {
+          "code": "plugin-retail-ecommerce-customer-service-live-chat",
+          "parentCode": "plugin-retail-ecommerce-customer-service",
+          "name": "在线客服",
+          "nameEn": "Live Chat",
+          "sortOrder": 10
+        },
+        {
+          "code": "plugin-retail-ecommerce-customer-service-return-tickets",
+          "parentCode": "plugin-retail-ecommerce-customer-service",
+          "name": "退换工单",
+          "nameEn": "Return Tickets",
+          "sortOrder": 20
+        },
+        {
+          "code": "plugin-retail-ecommerce-fulfillment",
+          "parentCode": null,
+          "name": "履约供应链",
+          "nameEn": "Fulfillment & Supply",
+          "sortOrder": 40
+        },
+        {
+          "code": "plugin-retail-ecommerce-fulfillment-inventory-sync",
+          "parentCode": "plugin-retail-ecommerce-fulfillment",
+          "name": "库存同步",
+          "nameEn": "Inventory Sync",
+          "sortOrder": 10
+        },
+        {
+          "code": "plugin-retail-ecommerce-fulfillment-logistics-tracking",
+          "parentCode": "plugin-retail-ecommerce-fulfillment",
+          "name": "物流轨迹",
+          "nameEn": "Logistics Tracking",
+          "sortOrder": 20
+        }
+      ]
+    },
+    {
+      "templateCode": "plugins-healthcare",
+      "industryCode": "healthcare",
+      "industryName": "医疗健康",
+      "industryNameEn": "Healthcare",
+      "name": "医疗健康插件分类模板",
+      "nameEn": "Healthcare Plugin Taxonomy",
+      "description": "按医院信息系统、影像检验、药事管理、健康服务组织的医疗健康插件分类，可直接初始化并按企业实际继续调整。",
+      "descriptionEn": "Healthcare 插件 taxonomy organized around Hospital Information Systems, Imaging & Laboratory, Pharmacy Management, Health Services; initialize in one step and refine to fit your organization.",
+      "version": "1.0.0",
+      "sortOrder": 40,
+      "quickStart": false,
+      "nodeCount": 12,
+      "maxDepth": 2,
+      "nodes": [
+        {
+          "code": "plugin-healthcare-hospital-info",
+          "parentCode": null,
+          "name": "医院信息系统",
+          "nameEn": "Hospital Information Systems",
+          "sortOrder": 10
+        },
+        {
+          "code": "plugin-healthcare-hospital-info-his",
+          "parentCode": "plugin-healthcare-hospital-info",
+          "name": "HIS 集成",
+          "nameEn": "HIS Integration",
+          "sortOrder": 10
+        },
+        {
+          "code": "plugin-healthcare-hospital-info-emr",
+          "parentCode": "plugin-healthcare-hospital-info",
+          "name": "电子病历",
+          "nameEn": "Electronic Medical Records",
+          "sortOrder": 20
+        },
+        {
+          "code": "plugin-healthcare-imaging-lab",
+          "parentCode": null,
+          "name": "影像检验",
+          "nameEn": "Imaging & Laboratory",
+          "sortOrder": 20
+        },
+        {
+          "code": "plugin-healthcare-imaging-lab-pacs",
+          "parentCode": "plugin-healthcare-imaging-lab",
+          "name": "PACS 影像",
+          "nameEn": "PACS Imaging",
+          "sortOrder": 10
+        },
+        {
+          "code": "plugin-healthcare-imaging-lab-lis",
+          "parentCode": "plugin-healthcare-imaging-lab",
+          "name": "LIS 检验",
+          "nameEn": "LIS Laboratory",
+          "sortOrder": 20
+        },
+        {
+          "code": "plugin-healthcare-pharmacy",
+          "parentCode": null,
+          "name": "药事管理",
+          "nameEn": "Pharmacy Management",
+          "sortOrder": 30
+        },
+        {
+          "code": "plugin-healthcare-pharmacy-medication-safety",
+          "parentCode": "plugin-healthcare-pharmacy",
+          "name": "合理用药",
+          "nameEn": "Medication Safety",
+          "sortOrder": 10
+        },
+        {
+          "code": "plugin-healthcare-pharmacy-prescription-review",
+          "parentCode": "plugin-healthcare-pharmacy",
+          "name": "处方审核",
+          "nameEn": "Prescription Review",
+          "sortOrder": 20
+        },
+        {
+          "code": "plugin-healthcare-health-service",
+          "parentCode": null,
+          "name": "健康服务",
+          "nameEn": "Health Services",
+          "sortOrder": 40
+        },
+        {
+          "code": "plugin-healthcare-health-service-follow-up",
+          "parentCode": "plugin-healthcare-health-service",
+          "name": "随访管理",
+          "nameEn": "Follow-up Management",
+          "sortOrder": 10
+        },
+        {
+          "code": "plugin-healthcare-health-service-health-records",
+          "parentCode": "plugin-healthcare-health-service",
+          "name": "健康档案",
+          "nameEn": "Health Records",
+          "sortOrder": 20
+        }
+      ]
+    },
+    {
+      "templateCode": "plugins-professional-services",
+      "industryCode": "professional-services",
+      "industryName": "专业服务",
+      "industryNameEn": "Professional Services",
+      "name": "专业服务插件分类模板",
+      "nameEn": "Professional Services Plugin Taxonomy",
+      "description": "按咨询协作、法务合规、财税工具、客户关系组织的专业服务插件分类，可直接初始化并按企业实际继续调整。",
+      "descriptionEn": "Professional Services 插件 taxonomy organized around Consulting Collaboration, Legal & Compliance, Finance & Tax Tools, Customer Relationship; initialize in one step and refine to fit your organization.",
+      "version": "1.0.0",
+      "sortOrder": 50,
+      "quickStart": false,
+      "nodeCount": 12,
+      "maxDepth": 2,
+      "nodes": [
+        {
+          "code": "plugin-professional-services-consulting-collab",
+          "parentCode": null,
+          "name": "咨询协作",
+          "nameEn": "Consulting Collaboration",
+          "sortOrder": 10
+        },
+        {
+          "code": "plugin-professional-services-consulting-collab-knowledge-base",
+          "parentCode": "plugin-professional-services-consulting-collab",
+          "name": "知识库",
+          "nameEn": "Knowledge Base",
+          "sortOrder": 10
+        },
+        {
+          "code": "plugin-professional-services-consulting-collab-project-delivery",
+          "parentCode": "plugin-professional-services-consulting-collab",
+          "name": "项目交付",
+          "nameEn": "Project Delivery",
+          "sortOrder": 20
+        },
+        {
+          "code": "plugin-professional-services-legal-compliance",
+          "parentCode": null,
+          "name": "法务合规",
+          "nameEn": "Legal & Compliance",
+          "sortOrder": 20
+        },
+        {
+          "code": "plugin-professional-services-legal-compliance-contracts",
+          "parentCode": "plugin-professional-services-legal-compliance",
+          "name": "合同管理",
+          "nameEn": "Contract Management",
+          "sortOrder": 10
+        },
+        {
+          "code": "plugin-professional-services-legal-compliance-regulations",
+          "parentCode": "plugin-professional-services-legal-compliance",
+          "name": "法规库",
+          "nameEn": "Regulation Library",
+          "sortOrder": 20
+        },
+        {
+          "code": "plugin-professional-services-finance-tax",
+          "parentCode": null,
+          "name": "财税工具",
+          "nameEn": "Finance & Tax Tools",
+          "sortOrder": 30
+        },
+        {
+          "code": "plugin-professional-services-finance-tax-accounting",
+          "parentCode": "plugin-professional-services-finance-tax",
+          "name": "财务软件",
+          "nameEn": "Accounting Software",
+          "sortOrder": 10
+        },
+        {
+          "code": "plugin-professional-services-finance-tax-e-invoice",
+          "parentCode": "plugin-professional-services-finance-tax",
+          "name": "电子发票",
+          "nameEn": "E-invoicing",
+          "sortOrder": 20
+        },
+        {
+          "code": "plugin-professional-services-crm",
+          "parentCode": null,
+          "name": "客户关系",
+          "nameEn": "Customer Relationship",
+          "sortOrder": 40
+        },
+        {
+          "code": "plugin-professional-services-crm-crm",
+          "parentCode": "plugin-professional-services-crm",
+          "name": "CRM",
+          "nameEn": "CRM",
+          "sortOrder": 10
+        },
+        {
+          "code": "plugin-professional-services-crm-client-portal",
+          "parentCode": "plugin-professional-services-crm",
+          "name": "客户门户",
+          "nameEn": "Client Portal",
+          "sortOrder": 20
+        }
+      ]
+    },
+    {
+      "templateCode": "plugins-finance",
+      "industryCode": "finance",
+      "industryName": "金融",
+      "industryNameEn": "Finance",
+      "name": "金融插件分类模板",
+      "nameEn": "Finance Plugin Taxonomy",
+      "description": "按核心金融、风控合规、数据研究、客户服务组织的金融插件分类，可直接初始化并按企业实际继续调整。",
+      "descriptionEn": "Finance 插件 taxonomy organized around Core Financial Systems, Risk & Compliance, Data & Research, Client Services; initialize in one step and refine to fit your organization.",
+      "version": "1.0.0",
+      "sortOrder": 60,
+      "quickStart": false,
+      "nodeCount": 12,
+      "maxDepth": 2,
+      "nodes": [
+        {
+          "code": "plugin-finance-core-banking",
+          "parentCode": null,
+          "name": "核心金融",
+          "nameEn": "Core Financial Systems",
+          "sortOrder": 10
+        },
+        {
+          "code": "plugin-finance-core-banking-core-system",
+          "parentCode": "plugin-finance-core-banking",
+          "name": "核心系统",
+          "nameEn": "Core Banking",
+          "sortOrder": 10
+        },
+        {
+          "code": "plugin-finance-core-banking-payments",
+          "parentCode": "plugin-finance-core-banking",
+          "name": "支付清算",
+          "nameEn": "Payments & Clearing",
+          "sortOrder": 20
+        },
+        {
+          "code": "plugin-finance-risk-compliance",
+          "parentCode": null,
+          "name": "风控合规",
+          "nameEn": "Risk & Compliance",
+          "sortOrder": 20
+        },
+        {
+          "code": "plugin-finance-risk-compliance-anti-fraud",
+          "parentCode": "plugin-finance-risk-compliance",
+          "name": "反欺诈",
+          "nameEn": "Anti-fraud",
+          "sortOrder": 10
+        },
+        {
+          "code": "plugin-finance-risk-compliance-regulatory-report",
+          "parentCode": "plugin-finance-risk-compliance",
+          "name": "合规报送",
+          "nameEn": "Regulatory Reporting",
+          "sortOrder": 20
+        },
+        {
+          "code": "plugin-finance-data-research",
+          "parentCode": null,
+          "name": "数据研究",
+          "nameEn": "Data & Research",
+          "sortOrder": 30
+        },
+        {
+          "code": "plugin-finance-data-research-market-data",
+          "parentCode": "plugin-finance-data-research",
+          "name": "行情数据",
+          "nameEn": "Market Data",
+          "sortOrder": 10
+        },
+        {
+          "code": "plugin-finance-data-research-research-platform",
+          "parentCode": "plugin-finance-data-research",
+          "name": "研报平台",
+          "nameEn": "Research Platforms",
+          "sortOrder": 20
+        },
+        {
+          "code": "plugin-finance-client-service",
+          "parentCode": null,
+          "name": "客户服务",
+          "nameEn": "Client Services",
+          "sortOrder": 40
+        },
+        {
+          "code": "plugin-finance-client-service-wealth-management",
+          "parentCode": "plugin-finance-client-service",
+          "name": "财富管理",
+          "nameEn": "Wealth Management",
+          "sortOrder": 10
+        },
+        {
+          "code": "plugin-finance-client-service-service-platform",
+          "parentCode": "plugin-finance-client-service",
+          "name": "客服平台",
+          "nameEn": "Service Platforms",
+          "sortOrder": 20
+        }
+      ]
+    },
+    {
+      "templateCode": "plugins-education",
+      "industryCode": "education",
+      "industryName": "教育",
+      "industryNameEn": "Education",
+      "name": "教育插件分类模板",
+      "nameEn": "Education Plugin Taxonomy",
+      "description": "按教学平台、教研资源、学生服务、校园管理组织的教育插件分类，可直接初始化并按企业实际继续调整。",
+      "descriptionEn": "Education 插件 taxonomy organized around Teaching Platforms, Teaching Resources, Student Services, Campus Operations; initialize in one step and refine to fit your organization.",
+      "version": "1.0.0",
+      "sortOrder": 70,
+      "quickStart": false,
+      "nodeCount": 12,
+      "maxDepth": 2,
+      "nodes": [
+        {
+          "code": "plugin-education-teaching-platform",
+          "parentCode": null,
+          "name": "教学平台",
+          "nameEn": "Teaching Platforms",
+          "sortOrder": 10
+        },
+        {
+          "code": "plugin-education-teaching-platform-lms",
+          "parentCode": "plugin-education-teaching-platform",
+          "name": "LMS 集成",
+          "nameEn": "LMS Integration",
+          "sortOrder": 10
+        },
+        {
+          "code": "plugin-education-teaching-platform-live-classroom",
+          "parentCode": "plugin-education-teaching-platform",
+          "name": "直播课堂",
+          "nameEn": "Live Classroom",
+          "sortOrder": 20
+        },
+        {
+          "code": "plugin-education-teaching-resources",
+          "parentCode": null,
+          "name": "教研资源",
+          "nameEn": "Teaching Resources",
+          "sortOrder": 20
+        },
+        {
+          "code": "plugin-education-teaching-resources-question-bank",
+          "parentCode": "plugin-education-teaching-resources",
+          "name": "题库资源",
+          "nameEn": "Question Banks",
+          "sortOrder": 10
+        },
+        {
+          "code": "plugin-education-teaching-resources-courseware-tools",
+          "parentCode": "plugin-education-teaching-resources",
+          "name": "课件工具",
+          "nameEn": "Courseware Tools",
+          "sortOrder": 20
+        },
+        {
+          "code": "plugin-education-student-services",
+          "parentCode": null,
+          "name": "学生服务",
+          "nameEn": "Student Services",
+          "sortOrder": 30
+        },
+        {
+          "code": "plugin-education-student-services-homework-assessment",
+          "parentCode": "plugin-education-student-services",
+          "name": "作业测评",
+          "nameEn": "Homework & Assessment",
+          "sortOrder": 10
+        },
+        {
+          "code": "plugin-education-student-services-learning-analytics",
+          "parentCode": "plugin-education-student-services",
+          "name": "学情分析",
+          "nameEn": "Learning Analytics",
+          "sortOrder": 20
+        },
+        {
+          "code": "plugin-education-campus-ops",
+          "parentCode": null,
+          "name": "校园管理",
+          "nameEn": "Campus Operations",
+          "sortOrder": 40
+        },
+        {
+          "code": "plugin-education-campus-ops-scheduling",
+          "parentCode": "plugin-education-campus-ops",
+          "name": "教务排课",
+          "nameEn": "Academic Scheduling",
+          "sortOrder": 10
+        },
+        {
+          "code": "plugin-education-campus-ops-school-home",
+          "parentCode": "plugin-education-campus-ops",
+          "name": "家校沟通",
+          "nameEn": "School-home Communication",
+          "sortOrder": 20
+        }
+      ]
+    },
+    {
+      "templateCode": "plugins-construction-real-estate",
+      "industryCode": "construction-real-estate",
+      "industryName": "建筑地产",
+      "industryNameEn": "Construction & Real Estate",
+      "name": "建筑地产插件分类模板",
+      "nameEn": "Construction & Real Estate Plugin Taxonomy",
+      "description": "按设计协同、工程现场、成本采购、资产运营组织的建筑地产插件分类，可直接初始化并按企业实际继续调整。",
+      "descriptionEn": "Construction & Real Estate 插件 taxonomy organized around Design Collaboration, Construction Site, Cost & Procurement, Asset Operations; initialize in one step and refine to fit your organization.",
+      "version": "1.0.0",
+      "sortOrder": 80,
+      "quickStart": false,
+      "nodeCount": 12,
+      "maxDepth": 2,
+      "nodes": [
+        {
+          "code": "plugin-construction-real-estate-design-collab",
+          "parentCode": null,
+          "name": "设计协同",
+          "nameEn": "Design Collaboration",
+          "sortOrder": 10
+        },
+        {
+          "code": "plugin-construction-real-estate-design-collab-bim",
+          "parentCode": "plugin-construction-real-estate-design-collab",
+          "name": "BIM 集成",
+          "nameEn": "BIM Integration",
+          "sortOrder": 10
+        },
+        {
+          "code": "plugin-construction-real-estate-design-collab-drawing-management",
+          "parentCode": "plugin-construction-real-estate-design-collab",
+          "name": "图纸管理",
+          "nameEn": "Drawing Management",
+          "sortOrder": 20
+        },
+        {
+          "code": "plugin-construction-real-estate-site-management",
+          "parentCode": null,
+          "name": "工程现场",
+          "nameEn": "Construction Site",
+          "sortOrder": 20
+        },
+        {
+          "code": "plugin-construction-real-estate-site-management-progress",
+          "parentCode": "plugin-construction-real-estate-site-management",
+          "name": "进度管理",
+          "nameEn": "Progress Management",
+          "sortOrder": 10
+        },
+        {
+          "code": "plugin-construction-real-estate-site-management-quality-safety",
+          "parentCode": "plugin-construction-real-estate-site-management",
+          "name": "质量安全",
+          "nameEn": "Quality & Safety",
+          "sortOrder": 20
+        },
+        {
+          "code": "plugin-construction-real-estate-cost-procurement",
+          "parentCode": null,
+          "name": "成本采购",
+          "nameEn": "Cost & Procurement",
+          "sortOrder": 30
+        },
+        {
+          "code": "plugin-construction-real-estate-cost-procurement-cost-tools",
+          "parentCode": "plugin-construction-real-estate-cost-procurement",
+          "name": "造价工具",
+          "nameEn": "Cost Estimation Tools",
+          "sortOrder": 10
+        },
+        {
+          "code": "plugin-construction-real-estate-cost-procurement-tendering",
+          "parentCode": "plugin-construction-real-estate-cost-procurement",
+          "name": "招采平台",
+          "nameEn": "Tendering Platforms",
+          "sortOrder": 20
+        },
+        {
+          "code": "plugin-construction-real-estate-asset-ops",
+          "parentCode": null,
+          "name": "资产运营",
+          "nameEn": "Asset Operations",
+          "sortOrder": 40
+        },
+        {
+          "code": "plugin-construction-real-estate-asset-ops-property-system",
+          "parentCode": "plugin-construction-real-estate-asset-ops",
+          "name": "物业系统",
+          "nameEn": "Property Systems",
+          "sortOrder": 10
+        },
+        {
+          "code": "plugin-construction-real-estate-asset-ops-leasing",
+          "parentCode": "plugin-construction-real-estate-asset-ops",
+          "name": "招商租赁",
+          "nameEn": "Leasing Platforms",
+          "sortOrder": 20
+        }
+      ]
+    },
+    {
+      "templateCode": "plugins-logistics",
+      "industryCode": "logistics",
+      "industryName": "物流运输",
+      "industryNameEn": "Logistics & Transportation",
+      "name": "物流运输插件分类模板",
+      "nameEn": "Logistics & Transportation Plugin Taxonomy",
+      "description": "按运输管理、仓储系统、跨境关务、客服协同组织的物流运输插件分类，可直接初始化并按企业实际继续调整。",
+      "descriptionEn": "Logistics & Transportation 插件 taxonomy organized around Transportation Management, Warehouse Systems, Cross-border Customs, Customer Collaboration; initialize in one step and refine to fit your organization.",
+      "version": "1.0.0",
+      "sortOrder": 90,
+      "quickStart": false,
+      "nodeCount": 12,
+      "maxDepth": 2,
+      "nodes": [
+        {
+          "code": "plugin-logistics-tms",
+          "parentCode": null,
+          "name": "运输管理",
+          "nameEn": "Transportation Management",
+          "sortOrder": 10
+        },
+        {
+          "code": "plugin-logistics-tms-tms",
+          "parentCode": "plugin-logistics-tms",
+          "name": "TMS 集成",
+          "nameEn": "TMS Integration",
+          "sortOrder": 10
+        },
+        {
+          "code": "plugin-logistics-tms-vehicle-tracking",
+          "parentCode": "plugin-logistics-tms",
+          "name": "车辆定位",
+          "nameEn": "Vehicle Tracking",
+          "sortOrder": 20
+        },
+        {
+          "code": "plugin-logistics-wms",
+          "parentCode": null,
+          "name": "仓储系统",
+          "nameEn": "Warehouse Systems",
+          "sortOrder": 20
+        },
+        {
+          "code": "plugin-logistics-wms-wms",
+          "parentCode": "plugin-logistics-wms",
+          "name": "WMS 集成",
+          "nameEn": "WMS Integration",
+          "sortOrder": 10
+        },
+        {
+          "code": "plugin-logistics-wms-barcode-stocktake",
+          "parentCode": "plugin-logistics-wms",
+          "name": "条码盘点",
+          "nameEn": "Barcode Counting",
+          "sortOrder": 20
+        },
+        {
+          "code": "plugin-logistics-customs",
+          "parentCode": null,
+          "name": "跨境关务",
+          "nameEn": "Cross-border Customs",
+          "sortOrder": 30
+        },
+        {
+          "code": "plugin-logistics-customs-declaration",
+          "parentCode": "plugin-logistics-customs",
+          "name": "报关平台",
+          "nameEn": "Customs Platforms",
+          "sortOrder": 10
+        },
+        {
+          "code": "plugin-logistics-customs-document-ocr",
+          "parentCode": "plugin-logistics-customs",
+          "name": "单证识别",
+          "nameEn": "Document OCR",
+          "sortOrder": 20
+        },
+        {
+          "code": "plugin-logistics-customer-collab",
+          "parentCode": null,
+          "name": "客服协同",
+          "nameEn": "Customer Collaboration",
+          "sortOrder": 40
+        },
+        {
+          "code": "plugin-logistics-customer-collab-tracking",
+          "parentCode": "plugin-logistics-customer-collab",
+          "name": "物流查询",
+          "nameEn": "Shipment Tracking",
+          "sortOrder": 10
+        },
+        {
+          "code": "plugin-logistics-customer-collab-exception-tickets",
+          "parentCode": "plugin-logistics-customer-collab",
+          "name": "异常工单",
+          "nameEn": "Exception Tickets",
+          "sortOrder": 20
+        }
+      ]
+    },
+    {
+      "templateCode": "plugins-hospitality-tourism",
+      "industryCode": "hospitality-tourism",
+      "industryName": "住宿餐饮与文旅",
+      "industryNameEn": "Hospitality & Tourism",
+      "name": "住宿餐饮与文旅插件分类模板",
+      "nameEn": "Hospitality & Tourism Plugin Taxonomy",
+      "description": "按酒店管理、餐饮系统、旅游平台、会员营销组织的住宿餐饮与文旅插件分类，可直接初始化并按企业实际继续调整。",
+      "descriptionEn": "Hospitality & Tourism 插件 taxonomy organized around Hotel Management, Dining Systems, Travel Platforms, Membership Marketing; initialize in one step and refine to fit your organization.",
+      "version": "1.0.0",
+      "sortOrder": 100,
+      "quickStart": false,
+      "nodeCount": 12,
+      "maxDepth": 2,
+      "nodes": [
+        {
+          "code": "plugin-hospitality-tourism-hotel-pms",
+          "parentCode": null,
+          "name": "酒店管理",
+          "nameEn": "Hotel Management",
+          "sortOrder": 10
+        },
+        {
+          "code": "plugin-hospitality-tourism-hotel-pms-pms",
+          "parentCode": "plugin-hospitality-tourism-hotel-pms",
+          "name": "PMS 集成",
+          "nameEn": "PMS Integration",
+          "sortOrder": 10
+        },
+        {
+          "code": "plugin-hospitality-tourism-hotel-pms-guest-services",
+          "parentCode": "plugin-hospitality-tourism-hotel-pms",
+          "name": "客房服务",
+          "nameEn": "Guest Services",
+          "sortOrder": 20
+        },
+        {
+          "code": "plugin-hospitality-tourism-dining-systems",
+          "parentCode": null,
+          "name": "餐饮系统",
+          "nameEn": "Dining Systems",
+          "sortOrder": 20
+        },
+        {
+          "code": "plugin-hospitality-tourism-dining-systems-ordering-pos",
+          "parentCode": "plugin-hospitality-tourism-dining-systems",
+          "name": "点餐收银",
+          "nameEn": "Ordering & POS",
+          "sortOrder": 10
+        },
+        {
+          "code": "plugin-hospitality-tourism-dining-systems-kitchen-supply",
+          "parentCode": "plugin-hospitality-tourism-dining-systems",
+          "name": "餐饮供应链",
+          "nameEn": "Kitchen Supply Chain",
+          "sortOrder": 20
+        },
+        {
+          "code": "plugin-hospitality-tourism-travel-platform",
+          "parentCode": null,
+          "name": "旅游平台",
+          "nameEn": "Travel Platforms",
+          "sortOrder": 30
+        },
+        {
+          "code": "plugin-hospitality-tourism-travel-platform-ota",
+          "parentCode": "plugin-hospitality-tourism-travel-platform",
+          "name": "OTA 对接",
+          "nameEn": "OTA Integration",
+          "sortOrder": 10
+        },
+        {
+          "code": "plugin-hospitality-tourism-travel-platform-itinerary",
+          "parentCode": "plugin-hospitality-tourism-travel-platform",
+          "name": "行程管理",
+          "nameEn": "Itinerary Management",
+          "sortOrder": 20
+        },
+        {
+          "code": "plugin-hospitality-tourism-member-marketing",
+          "parentCode": null,
+          "name": "会员营销",
+          "nameEn": "Membership Marketing",
+          "sortOrder": 40
+        },
+        {
+          "code": "plugin-hospitality-tourism-member-marketing-membership",
+          "parentCode": "plugin-hospitality-tourism-member-marketing",
+          "name": "会员系统",
+          "nameEn": "Membership Systems",
+          "sortOrder": 10
+        },
+        {
+          "code": "plugin-hospitality-tourism-member-marketing-reviews",
+          "parentCode": "plugin-hospitality-tourism-member-marketing",
+          "name": "评价管理",
+          "nameEn": "Review Management",
+          "sortOrder": 20
+        }
+      ]
+    },
+    {
+      "templateCode": "plugins-media-culture",
+      "industryCode": "media-culture",
+      "industryName": "文化传媒",
+      "industryNameEn": "Media & Culture",
+      "name": "文化传媒插件分类模板",
+      "nameEn": "Media & Culture Plugin Taxonomy",
+      "description": "按内容生产、视觉设计、视频直播、分发运营组织的文化传媒插件分类，可直接初始化并按企业实际继续调整。",
+      "descriptionEn": "Media & Culture 插件 taxonomy organized around Content Production, Visual Design, Video & Live, Distribution & Ops; initialize in one step and refine to fit your organization.",
+      "version": "1.0.0",
+      "sortOrder": 110,
+      "quickStart": false,
+      "nodeCount": 12,
+      "maxDepth": 2,
+      "nodes": [
+        {
+          "code": "plugin-media-culture-content-production",
+          "parentCode": null,
+          "name": "内容生产",
+          "nameEn": "Content Production",
+          "sortOrder": 10
+        },
+        {
+          "code": "plugin-media-culture-content-production-cms",
+          "parentCode": "plugin-media-culture-content-production",
+          "name": "采编系统",
+          "nameEn": "Editorial Systems",
+          "sortOrder": 10
+        },
+        {
+          "code": "plugin-media-culture-content-production-asset-library",
+          "parentCode": "plugin-media-culture-content-production",
+          "name": "素材库",
+          "nameEn": "Asset Libraries",
+          "sortOrder": 20
+        },
+        {
+          "code": "plugin-media-culture-visual-design",
+          "parentCode": null,
+          "name": "视觉设计",
+          "nameEn": "Visual Design",
+          "sortOrder": 20
+        },
+        {
+          "code": "plugin-media-culture-visual-design-design-tools",
+          "parentCode": "plugin-media-culture-visual-design",
+          "name": "设计工具",
+          "nameEn": "Design Tools",
+          "sortOrder": 10
+        },
+        {
+          "code": "plugin-media-culture-visual-design-stock-copyright",
+          "parentCode": "plugin-media-culture-visual-design",
+          "name": "图库版权",
+          "nameEn": "Stock & Rights",
+          "sortOrder": 20
+        },
+        {
+          "code": "plugin-media-culture-video-live",
+          "parentCode": null,
+          "name": "视频直播",
+          "nameEn": "Video & Live",
+          "sortOrder": 30
+        },
+        {
+          "code": "plugin-media-culture-video-live-video-editing",
+          "parentCode": "plugin-media-culture-video-live",
+          "name": "剪辑工具",
+          "nameEn": "Editing Tools",
+          "sortOrder": 10
+        },
+        {
+          "code": "plugin-media-culture-video-live-live-streaming",
+          "parentCode": "plugin-media-culture-video-live",
+          "name": "直播推流",
+          "nameEn": "Live Streaming",
+          "sortOrder": 20
+        },
+        {
+          "code": "plugin-media-culture-distribution",
+          "parentCode": null,
+          "name": "分发运营",
+          "nameEn": "Distribution & Ops",
+          "sortOrder": 40
+        },
+        {
+          "code": "plugin-media-culture-distribution-multi-platform",
+          "parentCode": "plugin-media-culture-distribution",
+          "name": "多平台分发",
+          "nameEn": "Multi-platform Publishing",
+          "sortOrder": 10
+        },
+        {
+          "code": "plugin-media-culture-distribution-sentiment",
+          "parentCode": "plugin-media-culture-distribution",
+          "name": "舆情监测",
+          "nameEn": "Sentiment Monitoring",
+          "sortOrder": 20
+        }
+      ]
+    },
+    {
+      "templateCode": "plugins-energy-environment",
+      "industryCode": "energy-environment",
+      "industryName": "能源环保",
+      "industryNameEn": "Energy & Environment",
+      "name": "能源环保插件分类模板",
+      "nameEn": "Energy & Environment Plugin Taxonomy",
+      "description": "按能源监控、环保监测、碳管理、安全生产组织的能源环保插件分类，可直接初始化并按企业实际继续调整。",
+      "descriptionEn": "Energy & Environment 插件 taxonomy organized around Energy Monitoring, Environmental Monitoring, Carbon Management, Workplace Safety; initialize in one step and refine to fit your organization.",
+      "version": "1.0.0",
+      "sortOrder": 120,
+      "quickStart": false,
+      "nodeCount": 12,
+      "maxDepth": 2,
+      "nodes": [
+        {
+          "code": "plugin-energy-environment-energy-monitoring",
+          "parentCode": null,
+          "name": "能源监控",
+          "nameEn": "Energy Monitoring",
+          "sortOrder": 10
+        },
+        {
+          "code": "plugin-energy-environment-energy-monitoring-energy-data",
+          "parentCode": "plugin-energy-environment-energy-monitoring",
+          "name": "能耗采集",
+          "nameEn": "Energy Data Collection",
+          "sortOrder": 10
+        },
+        {
+          "code": "plugin-energy-environment-energy-monitoring-energy-mgmt",
+          "parentCode": "plugin-energy-environment-energy-monitoring",
+          "name": "能源管理",
+          "nameEn": "Energy Management",
+          "sortOrder": 20
+        },
+        {
+          "code": "plugin-energy-environment-env-monitoring",
+          "parentCode": null,
+          "name": "环保监测",
+          "nameEn": "Environmental Monitoring",
+          "sortOrder": 20
+        },
+        {
+          "code": "plugin-energy-environment-env-monitoring-online-monitoring",
+          "parentCode": "plugin-energy-environment-env-monitoring",
+          "name": "在线监测",
+          "nameEn": "Online Monitoring",
+          "sortOrder": 10
+        },
+        {
+          "code": "plugin-energy-environment-env-monitoring-env-ledger",
+          "parentCode": "plugin-energy-environment-env-monitoring",
+          "name": "环保台账",
+          "nameEn": "Environmental Ledgers",
+          "sortOrder": 20
+        },
+        {
+          "code": "plugin-energy-environment-carbon-mgmt",
+          "parentCode": null,
+          "name": "碳管理",
+          "nameEn": "Carbon Management",
+          "sortOrder": 30
+        },
+        {
+          "code": "plugin-energy-environment-carbon-mgmt-carbon-accounting",
+          "parentCode": "plugin-energy-environment-carbon-mgmt",
+          "name": "碳核算",
+          "nameEn": "Carbon Accounting",
+          "sortOrder": 10
+        },
+        {
+          "code": "plugin-energy-environment-carbon-mgmt-carbon-trading",
+          "parentCode": "plugin-energy-environment-carbon-mgmt",
+          "name": "碳交易",
+          "nameEn": "Carbon Trading",
+          "sortOrder": 20
+        },
+        {
+          "code": "plugin-energy-environment-safety",
+          "parentCode": null,
+          "name": "安全生产",
+          "nameEn": "Workplace Safety",
+          "sortOrder": 40
+        },
+        {
+          "code": "plugin-energy-environment-safety-risk-control",
+          "parentCode": "plugin-energy-environment-safety",
+          "name": "风险管控",
+          "nameEn": "Risk Control",
+          "sortOrder": 10
+        },
+        {
+          "code": "plugin-energy-environment-safety-emergency-command",
+          "parentCode": "plugin-energy-environment-safety",
+          "name": "应急指挥",
+          "nameEn": "Emergency Command",
+          "sortOrder": 20
+        }
+      ]
+    },
+    {
+      "templateCode": "plugins-agriculture-forestry-fishery",
+      "industryCode": "agriculture-forestry-fishery",
+      "industryName": "农林牧渔",
+      "industryNameEn": "Agriculture, Forestry & Fishery",
+      "name": "农林牧渔插件分类模板",
+      "nameEn": "Agriculture, Forestry & Fishery Plugin Taxonomy",
+      "description": "按农业生产、养殖管理、农品流通、林业生态组织的农林牧渔插件分类，可直接初始化并按企业实际继续调整。",
+      "descriptionEn": "Agriculture, Forestry & Fishery 插件 taxonomy organized around Agricultural Production, Breeding Management, Agri-product Distribution, Forestry & Ecology; initialize in one step and refine to fit your organization.",
+      "version": "1.0.0",
+      "sortOrder": 130,
+      "quickStart": false,
+      "nodeCount": 12,
+      "maxDepth": 2,
+      "nodes": [
+        {
+          "code": "plugin-agriculture-forestry-fishery-agri-production",
+          "parentCode": null,
+          "name": "农业生产",
+          "nameEn": "Agricultural Production",
+          "sortOrder": 10
+        },
+        {
+          "code": "plugin-agriculture-forestry-fishery-agri-production-agri-iot",
+          "parentCode": "plugin-agriculture-forestry-fishery-agri-production",
+          "name": "农机物联网",
+          "nameEn": "Agricultural IoT",
+          "sortOrder": 10
+        },
+        {
+          "code": "plugin-agriculture-forestry-fishery-agri-production-farming-mgmt",
+          "parentCode": "plugin-agriculture-forestry-fishery-agri-production",
+          "name": "农事管理",
+          "nameEn": "Farm Management",
+          "sortOrder": 20
+        },
+        {
+          "code": "plugin-agriculture-forestry-fishery-breeding",
+          "parentCode": null,
+          "name": "养殖管理",
+          "nameEn": "Breeding Management",
+          "sortOrder": 20
+        },
+        {
+          "code": "plugin-agriculture-forestry-fishery-breeding-environment-monitor",
+          "parentCode": "plugin-agriculture-forestry-fishery-breeding",
+          "name": "环境监控",
+          "nameEn": "Environment Monitoring",
+          "sortOrder": 10
+        },
+        {
+          "code": "plugin-agriculture-forestry-fishery-breeding-breeding-records",
+          "parentCode": "plugin-agriculture-forestry-fishery-breeding",
+          "name": "养殖档案",
+          "nameEn": "Breeding Records",
+          "sortOrder": 20
+        },
+        {
+          "code": "plugin-agriculture-forestry-fishery-agri-commerce",
+          "parentCode": null,
+          "name": "农品流通",
+          "nameEn": "Agri-product Distribution",
+          "sortOrder": 30
+        },
+        {
+          "code": "plugin-agriculture-forestry-fishery-agri-commerce-traceability",
+          "parentCode": "plugin-agriculture-forestry-fishery-agri-commerce",
+          "name": "溯源系统",
+          "nameEn": "Traceability Systems",
+          "sortOrder": 10
+        },
+        {
+          "code": "plugin-agriculture-forestry-fishery-agri-commerce-ecommerce",
+          "parentCode": "plugin-agriculture-forestry-fishery-agri-commerce",
+          "name": "电商平台",
+          "nameEn": "E-commerce Platforms",
+          "sortOrder": 20
+        },
+        {
+          "code": "plugin-agriculture-forestry-fishery-forestry",
+          "parentCode": null,
+          "name": "林业生态",
+          "nameEn": "Forestry & Ecology",
+          "sortOrder": 40
+        },
+        {
+          "code": "plugin-agriculture-forestry-fishery-forestry-forest-monitor",
+          "parentCode": "plugin-agriculture-forestry-fishery-forestry",
+          "name": "林草监测",
+          "nameEn": "Forest Monitoring",
+          "sortOrder": 10
+        },
+        {
+          "code": "plugin-agriculture-forestry-fishery-forestry-patrol-system",
+          "parentCode": "plugin-agriculture-forestry-fishery-forestry",
+          "name": "巡护系统",
+          "nameEn": "Patrol Systems",
+          "sortOrder": 20
+        }
+      ]
+    },
+    {
+      "templateCode": "plugins-scientific-research",
+      "industryCode": "scientific-research",
+      "industryName": "科学研究",
+      "industryNameEn": "Scientific Research",
+      "name": "科学研究插件分类模板",
+      "nameEn": "Scientific Research Plugin Taxonomy",
+      "description": "按科研工具、数据分析、学术服务、项目管理组织的科学研究插件分类，可直接初始化并按企业实际继续调整。",
+      "descriptionEn": "Scientific Research 插件 taxonomy organized around Research Tools, Data Analysis, Academic Services, Project Management; initialize in one step and refine to fit your organization.",
+      "version": "1.0.0",
+      "sortOrder": 140,
+      "quickStart": false,
+      "nodeCount": 12,
+      "maxDepth": 2,
+      "nodes": [
+        {
+          "code": "plugin-scientific-research-research-tools",
+          "parentCode": null,
+          "name": "科研工具",
+          "nameEn": "Research Tools",
+          "sortOrder": 10
+        },
+        {
+          "code": "plugin-scientific-research-research-tools-reference-mgmt",
+          "parentCode": "plugin-scientific-research-research-tools",
+          "name": "文献管理",
+          "nameEn": "Reference Management",
+          "sortOrder": 10
+        },
+        {
+          "code": "plugin-scientific-research-research-tools-elab-notebook",
+          "parentCode": "plugin-scientific-research-research-tools",
+          "name": "实验记录",
+          "nameEn": "Electronic Lab Notebooks",
+          "sortOrder": 20
+        },
+        {
+          "code": "plugin-scientific-research-data-analysis",
+          "parentCode": null,
+          "name": "数据分析",
+          "nameEn": "Data Analysis",
+          "sortOrder": 20
+        },
+        {
+          "code": "plugin-scientific-research-data-analysis-statistics",
+          "parentCode": "plugin-scientific-research-data-analysis",
+          "name": "统计软件",
+          "nameEn": "Statistics Software",
+          "sortOrder": 10
+        },
+        {
+          "code": "plugin-scientific-research-data-analysis-compute-platform",
+          "parentCode": "plugin-scientific-research-data-analysis",
+          "name": "计算平台",
+          "nameEn": "Compute Platforms",
+          "sortOrder": 20
+        },
+        {
+          "code": "plugin-scientific-research-academic-services",
+          "parentCode": null,
+          "name": "学术服务",
+          "nameEn": "Academic Services",
+          "sortOrder": 30
+        },
+        {
+          "code": "plugin-scientific-research-academic-services-plagiarism-check",
+          "parentCode": "plugin-scientific-research-academic-services",
+          "name": "论文查重",
+          "nameEn": "Plagiarism Checking",
+          "sortOrder": 10
+        },
+        {
+          "code": "plugin-scientific-research-academic-services-submission-system",
+          "parentCode": "plugin-scientific-research-academic-services",
+          "name": "投稿系统",
+          "nameEn": "Submission Systems",
+          "sortOrder": 20
+        },
+        {
+          "code": "plugin-scientific-research-project-mgmt",
+          "parentCode": null,
+          "name": "项目管理",
+          "nameEn": "Project Management",
+          "sortOrder": 40
+        },
+        {
+          "code": "plugin-scientific-research-project-mgmt-research-projects",
+          "parentCode": "plugin-scientific-research-project-mgmt",
+          "name": "科研项目",
+          "nameEn": "Research Projects",
+          "sortOrder": 10
+        },
+        {
+          "code": "plugin-scientific-research-project-mgmt-funding-mgmt",
+          "parentCode": "plugin-scientific-research-project-mgmt",
+          "name": "经费管理",
+          "nameEn": "Funding Management",
+          "sortOrder": 20
+        }
+      ]
+    }
+  ]
+}

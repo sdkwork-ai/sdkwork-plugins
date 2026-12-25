@@ -1,0 +1,2778 @@
+{
+  "catalogVersion": "2026.12.1",
+  "updatedAt": "2026-12-25T00:00:00Z",
+  "industries": [
+    {
+      "industryCode": "general",
+      "name": "通用企业",
+      "nameEn": "General Enterprise",
+      "sortOrder": 10
+    },
+    {
+      "industryCode": "internet-tech",
+      "name": "互联网科技",
+      "nameEn": "Internet & Technology",
+      "sortOrder": 20
+    },
+    {
+      "industryCode": "manufacturing",
+      "name": "制造业",
+      "nameEn": "Manufacturing",
+      "sortOrder": 30
+    },
+    {
+      "industryCode": "retail-ecommerce",
+      "name": "零售电商",
+      "nameEn": "Retail & E-commerce",
+      "sortOrder": 40
+    },
+    {
+      "industryCode": "healthcare",
+      "name": "医疗健康",
+      "nameEn": "Healthcare",
+      "sortOrder": 50
+    },
+    {
+      "industryCode": "professional-services",
+      "name": "专业服务",
+      "nameEn": "Professional Services",
+      "sortOrder": 60
+    },
+    {
+      "industryCode": "finance",
+      "name": "金融",
+      "nameEn": "Finance",
+      "sortOrder": 70
+    },
+    {
+      "industryCode": "education",
+      "name": "教育",
+      "nameEn": "Education",
+      "sortOrder": 80
+    },
+    {
+      "industryCode": "construction-real-estate",
+      "name": "建筑地产",
+      "nameEn": "Construction & Real Estate",
+      "sortOrder": 90
+    },
+    {
+      "industryCode": "logistics",
+      "name": "物流运输",
+      "nameEn": "Logistics & Transportation",
+      "sortOrder": 100
+    },
+    {
+      "industryCode": "hospitality-tourism",
+      "name": "住宿餐饮与文旅",
+      "nameEn": "Hospitality & Tourism",
+      "sortOrder": 110
+    },
+    {
+      "industryCode": "media-culture",
+      "name": "文化传媒",
+      "nameEn": "Media & Culture",
+      "sortOrder": 120
+    },
+    {
+      "industryCode": "energy-environment",
+      "name": "能源环保",
+      "nameEn": "Energy & Environment",
+      "sortOrder": 130
+    },
+    {
+      "industryCode": "agriculture-forestry-fishery",
+      "name": "农林牧渔",
+      "nameEn": "Agriculture, Forestry & Fishery",
+      "sortOrder": 140
+    },
+    {
+      "industryCode": "scientific-research",
+      "name": "科学研究",
+      "nameEn": "Scientific Research",
+      "sortOrder": 150
+    }
+  ],
+  "templates": [
+    {
+      "templateCode": "plugins-general",
+      "industryCode": "general",
+      "industryName": "通用企业",
+      "industryNameEn": "General Enterprise",
+      "name": "通用企业插件行业数据模板",
+      "nameEn": "General Enterprise Plugin Data Template",
+      "description": "按行业和已配置分类一键初始化通用企业的插件模板数据；初始化前需先完成对应行业分类初始化。",
+      "descriptionEn": "Initialize General Enterprise plugin data template data for the configured categories in one step; initialize the matching industry categories first.",
+      "version": "1.0.0",
+      "sortOrder": 0,
+      "quickStart": false,
+      "requiredCategoryCodes": [
+        "plugin-general-office",
+        "plugin-general-office-documents",
+        "plugin-general-office-calendar-tasks",
+        "plugin-general-devtools",
+        "plugin-general-devtools-git",
+        "plugin-general-devtools-api-debug",
+        "plugin-general-data-report",
+        "plugin-general-data-report-connectors",
+        "plugin-general-data-report-dashboards",
+        "plugin-general-marketing-support",
+        "plugin-general-marketing-support-channels",
+        "plugin-general-marketing-support-tickets"
+      ],
+      "itemCount": 12,
+      "items": [
+        {
+          "itemCode": "plugin-general-office-starter",
+          "categoryCode": "plugin-general-office",
+          "name": "办公协作连接插件",
+          "nameEn": "Office & Collaboration Connector Plugin",
+          "description": "连接通用企业常用业务系统的办公协作插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Office & Collaboration workflows in General Enterprise, with configurable invocation and result callbacks.",
+          "tags": [
+            "general"
+          ],
+          "sortOrder": 10
+        },
+        {
+          "itemCode": "plugin-general-office-documents-starter",
+          "categoryCode": "plugin-general-office-documents",
+          "name": "文档协同连接插件",
+          "nameEn": "Document Collaboration Connector Plugin",
+          "description": "连接通用企业常用业务系统的文档协同插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Document Collaboration workflows in General Enterprise, with configurable invocation and result callbacks.",
+          "tags": [
+            "general"
+          ],
+          "sortOrder": 20
+        },
+        {
+          "itemCode": "plugin-general-office-calendar-tasks-starter",
+          "categoryCode": "plugin-general-office-calendar-tasks",
+          "name": "日程任务连接插件",
+          "nameEn": "Calendar & Tasks Connector Plugin",
+          "description": "连接通用企业常用业务系统的日程任务插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Calendar & Tasks workflows in General Enterprise, with configurable invocation and result callbacks.",
+          "tags": [
+            "general"
+          ],
+          "sortOrder": 30
+        },
+        {
+          "itemCode": "plugin-general-devtools-starter",
+          "categoryCode": "plugin-general-devtools",
+          "name": "开发工具连接插件",
+          "nameEn": "Developer Tools Connector Plugin",
+          "description": "连接通用企业常用业务系统的开发工具插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Developer Tools workflows in General Enterprise, with configurable invocation and result callbacks.",
+          "tags": [
+            "general"
+          ],
+          "sortOrder": 40
+        },
+        {
+          "itemCode": "plugin-general-devtools-git-starter",
+          "categoryCode": "plugin-general-devtools-git",
+          "name": "代码托管连接插件",
+          "nameEn": "Code Hosting Connector Plugin",
+          "description": "连接通用企业常用业务系统的代码托管插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Code Hosting workflows in General Enterprise, with configurable invocation and result callbacks.",
+          "tags": [
+            "general"
+          ],
+          "sortOrder": 50
+        },
+        {
+          "itemCode": "plugin-general-devtools-api-debug-starter",
+          "categoryCode": "plugin-general-devtools-api-debug",
+          "name": "接口调试连接插件",
+          "nameEn": "API Debugging Connector Plugin",
+          "description": "连接通用企业常用业务系统的接口调试插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for API Debugging workflows in General Enterprise, with configurable invocation and result callbacks.",
+          "tags": [
+            "general"
+          ],
+          "sortOrder": 60
+        },
+        {
+          "itemCode": "plugin-general-data-report-starter",
+          "categoryCode": "plugin-general-data-report",
+          "name": "数据报表连接插件",
+          "nameEn": "Data & Reporting Connector Plugin",
+          "description": "连接通用企业常用业务系统的数据报表插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Data & Reporting workflows in General Enterprise, with configurable invocation and result callbacks.",
+          "tags": [
+            "general"
+          ],
+          "sortOrder": 70
+        },
+        {
+          "itemCode": "plugin-general-data-report-connectors-starter",
+          "categoryCode": "plugin-general-data-report-connectors",
+          "name": "数据连接连接插件",
+          "nameEn": "Data Connectors Connector Plugin",
+          "description": "连接通用企业常用业务系统的数据连接插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Data Connectors workflows in General Enterprise, with configurable invocation and result callbacks.",
+          "tags": [
+            "general"
+          ],
+          "sortOrder": 80
+        },
+        {
+          "itemCode": "plugin-general-data-report-dashboards-starter",
+          "categoryCode": "plugin-general-data-report-dashboards",
+          "name": "报表看板连接插件",
+          "nameEn": "Dashboards Connector Plugin",
+          "description": "连接通用企业常用业务系统的报表看板插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Dashboards workflows in General Enterprise, with configurable invocation and result callbacks.",
+          "tags": [
+            "general"
+          ],
+          "sortOrder": 90
+        },
+        {
+          "itemCode": "plugin-general-marketing-support-starter",
+          "categoryCode": "plugin-general-marketing-support",
+          "name": "营销客服连接插件",
+          "nameEn": "Marketing & Support Connector Plugin",
+          "description": "连接通用企业常用业务系统的营销客服插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Marketing & Support workflows in General Enterprise, with configurable invocation and result callbacks.",
+          "tags": [
+            "general"
+          ],
+          "sortOrder": 100
+        },
+        {
+          "itemCode": "plugin-general-marketing-support-channels-starter",
+          "categoryCode": "plugin-general-marketing-support-channels",
+          "name": "渠道投放连接插件",
+          "nameEn": "Channel Campaigns Connector Plugin",
+          "description": "连接通用企业常用业务系统的渠道投放插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Channel Campaigns workflows in General Enterprise, with configurable invocation and result callbacks.",
+          "tags": [
+            "general"
+          ],
+          "sortOrder": 110
+        },
+        {
+          "itemCode": "plugin-general-marketing-support-tickets-starter",
+          "categoryCode": "plugin-general-marketing-support-tickets",
+          "name": "客服工单连接插件",
+          "nameEn": "Support Tickets Connector Plugin",
+          "description": "连接通用企业常用业务系统的客服工单插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Support Tickets workflows in General Enterprise, with configurable invocation and result callbacks.",
+          "tags": [
+            "general"
+          ],
+          "sortOrder": 120
+        }
+      ]
+    },
+    {
+      "templateCode": "plugins-general-quickstart",
+      "industryCode": "general",
+      "industryName": "通用企业",
+      "industryNameEn": "General Enterprise",
+      "name": "通用企业插件行业数据模板",
+      "nameEn": "General Enterprise Plugin Data Template",
+      "description": "按行业和已配置分类一键初始化通用企业的插件模板数据；初始化前需先完成对应行业分类初始化。",
+      "descriptionEn": "Initialize General Enterprise plugin data template data for the configured categories in one step; initialize the matching industry categories first.",
+      "version": "1.0.0",
+      "sortOrder": 1,
+      "quickStart": true,
+      "requiredCategoryCodes": [
+        "plugin-general-quick-office",
+        "plugin-general-quick-dev",
+        "plugin-general-quick-data",
+        "plugin-general-quick-support"
+      ],
+      "itemCount": 4,
+      "items": [
+        {
+          "itemCode": "plugin-general-quick-office-starter",
+          "categoryCode": "plugin-general-quick-office",
+          "name": "办公协作连接插件",
+          "nameEn": "Office Collaboration Connector Plugin",
+          "description": "连接通用企业常用业务系统的办公协作插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Office Collaboration workflows in General Enterprise, with configurable invocation and result callbacks.",
+          "tags": [
+            "general"
+          ],
+          "sortOrder": 10
+        },
+        {
+          "itemCode": "plugin-general-quick-dev-starter",
+          "categoryCode": "plugin-general-quick-dev",
+          "name": "开发工具连接插件",
+          "nameEn": "Developer Tools Connector Plugin",
+          "description": "连接通用企业常用业务系统的开发工具插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Developer Tools workflows in General Enterprise, with configurable invocation and result callbacks.",
+          "tags": [
+            "general"
+          ],
+          "sortOrder": 20
+        },
+        {
+          "itemCode": "plugin-general-quick-data-starter",
+          "categoryCode": "plugin-general-quick-data",
+          "name": "数据报表连接插件",
+          "nameEn": "Data & Reporting Connector Plugin",
+          "description": "连接通用企业常用业务系统的数据报表插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Data & Reporting workflows in General Enterprise, with configurable invocation and result callbacks.",
+          "tags": [
+            "general"
+          ],
+          "sortOrder": 30
+        },
+        {
+          "itemCode": "plugin-general-quick-support-starter",
+          "categoryCode": "plugin-general-quick-support",
+          "name": "营销客服连接插件",
+          "nameEn": "Marketing & Support Connector Plugin",
+          "description": "连接通用企业常用业务系统的营销客服插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Marketing & Support workflows in General Enterprise, with configurable invocation and result callbacks.",
+          "tags": [
+            "general"
+          ],
+          "sortOrder": 40
+        }
+      ]
+    },
+    {
+      "templateCode": "plugins-internet-tech",
+      "industryCode": "internet-tech",
+      "industryName": "互联网科技",
+      "industryNameEn": "Internet & Technology",
+      "name": "互联网科技插件行业数据模板",
+      "nameEn": "Internet & Technology Plugin Data Template",
+      "description": "按行业和已配置分类一键初始化互联网科技的插件模板数据；初始化前需先完成对应行业分类初始化。",
+      "descriptionEn": "Initialize Internet & Technology plugin data template data for the configured categories in one step; initialize the matching industry categories first.",
+      "version": "1.0.0",
+      "sortOrder": 10,
+      "quickStart": false,
+      "requiredCategoryCodes": [
+        "plugin-internet-tech-devops",
+        "plugin-internet-tech-devops-git",
+        "plugin-internet-tech-devops-ci-release",
+        "plugin-internet-tech-data-infra",
+        "plugin-internet-tech-data-infra-database",
+        "plugin-internet-tech-data-infra-message-queue",
+        "plugin-internet-tech-cloud-observability",
+        "plugin-internet-tech-cloud-observability-cloud-resources",
+        "plugin-internet-tech-cloud-observability-monitoring",
+        "plugin-internet-tech-growth-platform",
+        "plugin-internet-tech-growth-platform-analytics",
+        "plugin-internet-tech-growth-platform-notifications"
+      ],
+      "itemCount": 12,
+      "items": [
+        {
+          "itemCode": "plugin-internet-tech-devops-starter",
+          "categoryCode": "plugin-internet-tech-devops",
+          "name": "研发工具连接插件",
+          "nameEn": "Developer Tools Connector Plugin",
+          "description": "连接互联网科技常用业务系统的研发工具插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Developer Tools workflows in Internet & Technology, with configurable invocation and result callbacks.",
+          "tags": [
+            "internet-tech"
+          ],
+          "sortOrder": 10
+        },
+        {
+          "itemCode": "plugin-internet-tech-devops-git-starter",
+          "categoryCode": "plugin-internet-tech-devops-git",
+          "name": "代码托管连接插件",
+          "nameEn": "Code Hosting Connector Plugin",
+          "description": "连接互联网科技常用业务系统的代码托管插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Code Hosting workflows in Internet & Technology, with configurable invocation and result callbacks.",
+          "tags": [
+            "internet-tech"
+          ],
+          "sortOrder": 20
+        },
+        {
+          "itemCode": "plugin-internet-tech-devops-ci-release-starter",
+          "categoryCode": "plugin-internet-tech-devops-ci-release",
+          "name": "CI 发布连接插件",
+          "nameEn": "CI & Release Connector Plugin",
+          "description": "连接互联网科技常用业务系统的CI 发布插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for CI & Release workflows in Internet & Technology, with configurable invocation and result callbacks.",
+          "tags": [
+            "internet-tech"
+          ],
+          "sortOrder": 30
+        },
+        {
+          "itemCode": "plugin-internet-tech-data-infra-starter",
+          "categoryCode": "plugin-internet-tech-data-infra",
+          "name": "数据基础设施连接插件",
+          "nameEn": "Data Infrastructure Connector Plugin",
+          "description": "连接互联网科技常用业务系统的数据基础设施插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Data Infrastructure workflows in Internet & Technology, with configurable invocation and result callbacks.",
+          "tags": [
+            "internet-tech"
+          ],
+          "sortOrder": 40
+        },
+        {
+          "itemCode": "plugin-internet-tech-data-infra-database-starter",
+          "categoryCode": "plugin-internet-tech-data-infra-database",
+          "name": "数据库连接插件",
+          "nameEn": "Databases Connector Plugin",
+          "description": "连接互联网科技常用业务系统的数据库插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Databases workflows in Internet & Technology, with configurable invocation and result callbacks.",
+          "tags": [
+            "internet-tech"
+          ],
+          "sortOrder": 50
+        },
+        {
+          "itemCode": "plugin-internet-tech-data-infra-message-queue-starter",
+          "categoryCode": "plugin-internet-tech-data-infra-message-queue",
+          "name": "消息队列连接插件",
+          "nameEn": "Message Queues Connector Plugin",
+          "description": "连接互联网科技常用业务系统的消息队列插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Message Queues workflows in Internet & Technology, with configurable invocation and result callbacks.",
+          "tags": [
+            "internet-tech"
+          ],
+          "sortOrder": 60
+        },
+        {
+          "itemCode": "plugin-internet-tech-cloud-observability-starter",
+          "categoryCode": "plugin-internet-tech-cloud-observability",
+          "name": "云与可观测连接插件",
+          "nameEn": "Cloud & Observability Connector Plugin",
+          "description": "连接互联网科技常用业务系统的云与可观测插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Cloud & Observability workflows in Internet & Technology, with configurable invocation and result callbacks.",
+          "tags": [
+            "internet-tech"
+          ],
+          "sortOrder": 70
+        },
+        {
+          "itemCode": "plugin-internet-tech-cloud-observability-cloud-resources-starter",
+          "categoryCode": "plugin-internet-tech-cloud-observability-cloud-resources",
+          "name": "云资源连接插件",
+          "nameEn": "Cloud Resources Connector Plugin",
+          "description": "连接互联网科技常用业务系统的云资源插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Cloud Resources workflows in Internet & Technology, with configurable invocation and result callbacks.",
+          "tags": [
+            "internet-tech"
+          ],
+          "sortOrder": 80
+        },
+        {
+          "itemCode": "plugin-internet-tech-cloud-observability-monitoring-starter",
+          "categoryCode": "plugin-internet-tech-cloud-observability-monitoring",
+          "name": "监控告警连接插件",
+          "nameEn": "Monitoring & Alerts Connector Plugin",
+          "description": "连接互联网科技常用业务系统的监控告警插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Monitoring & Alerts workflows in Internet & Technology, with configurable invocation and result callbacks.",
+          "tags": [
+            "internet-tech"
+          ],
+          "sortOrder": 90
+        },
+        {
+          "itemCode": "plugin-internet-tech-growth-platform-starter",
+          "categoryCode": "plugin-internet-tech-growth-platform",
+          "name": "增长平台连接插件",
+          "nameEn": "Growth Platforms Connector Plugin",
+          "description": "连接互联网科技常用业务系统的增长平台插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Growth Platforms workflows in Internet & Technology, with configurable invocation and result callbacks.",
+          "tags": [
+            "internet-tech"
+          ],
+          "sortOrder": 100
+        },
+        {
+          "itemCode": "plugin-internet-tech-growth-platform-analytics-starter",
+          "categoryCode": "plugin-internet-tech-growth-platform-analytics",
+          "name": "埋点分析连接插件",
+          "nameEn": "Event Analytics Connector Plugin",
+          "description": "连接互联网科技常用业务系统的埋点分析插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Event Analytics workflows in Internet & Technology, with configurable invocation and result callbacks.",
+          "tags": [
+            "internet-tech"
+          ],
+          "sortOrder": 110
+        },
+        {
+          "itemCode": "plugin-internet-tech-growth-platform-notifications-starter",
+          "categoryCode": "plugin-internet-tech-growth-platform-notifications",
+          "name": "推送触达连接插件",
+          "nameEn": "Push Notifications Connector Plugin",
+          "description": "连接互联网科技常用业务系统的推送触达插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Push Notifications workflows in Internet & Technology, with configurable invocation and result callbacks.",
+          "tags": [
+            "internet-tech"
+          ],
+          "sortOrder": 120
+        }
+      ]
+    },
+    {
+      "templateCode": "plugins-manufacturing",
+      "industryCode": "manufacturing",
+      "industryName": "制造业",
+      "industryNameEn": "Manufacturing",
+      "name": "制造业插件行业数据模板",
+      "nameEn": "Manufacturing Plugin Data Template",
+      "description": "按行业和已配置分类一键初始化制造业的插件模板数据；初始化前需先完成对应行业分类初始化。",
+      "descriptionEn": "Initialize Manufacturing plugin data template data for the configured categories in one step; initialize the matching industry categories first.",
+      "version": "1.0.0",
+      "sortOrder": 20,
+      "quickStart": false,
+      "requiredCategoryCodes": [
+        "plugin-manufacturing-production",
+        "plugin-manufacturing-production-mes",
+        "plugin-manufacturing-production-work-orders",
+        "plugin-manufacturing-quality",
+        "plugin-manufacturing-quality-qms",
+        "plugin-manufacturing-quality-inspection-data",
+        "plugin-manufacturing-equipment-iot",
+        "plugin-manufacturing-equipment-iot-device-connect",
+        "plugin-manufacturing-equipment-iot-predictive-maintenance",
+        "plugin-manufacturing-supply-collab",
+        "plugin-manufacturing-supply-collab-supplier-portal",
+        "plugin-manufacturing-supply-collab-warehouse-logistics"
+      ],
+      "itemCount": 12,
+      "items": [
+        {
+          "itemCode": "plugin-manufacturing-production-starter",
+          "categoryCode": "plugin-manufacturing-production",
+          "name": "生产执行连接插件",
+          "nameEn": "Production Execution Connector Plugin",
+          "description": "连接制造业常用业务系统的生产执行插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Production Execution workflows in Manufacturing, with configurable invocation and result callbacks.",
+          "tags": [
+            "manufacturing"
+          ],
+          "sortOrder": 10
+        },
+        {
+          "itemCode": "plugin-manufacturing-production-mes-starter",
+          "categoryCode": "plugin-manufacturing-production-mes",
+          "name": "MES 集成连接插件",
+          "nameEn": "MES Integration Connector Plugin",
+          "description": "连接制造业常用业务系统的MES 集成插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for MES Integration workflows in Manufacturing, with configurable invocation and result callbacks.",
+          "tags": [
+            "manufacturing"
+          ],
+          "sortOrder": 20
+        },
+        {
+          "itemCode": "plugin-manufacturing-production-work-orders-starter",
+          "categoryCode": "plugin-manufacturing-production-work-orders",
+          "name": "工单看板连接插件",
+          "nameEn": "Work Order Boards Connector Plugin",
+          "description": "连接制造业常用业务系统的工单看板插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Work Order Boards workflows in Manufacturing, with configurable invocation and result callbacks.",
+          "tags": [
+            "manufacturing"
+          ],
+          "sortOrder": 30
+        },
+        {
+          "itemCode": "plugin-manufacturing-quality-starter",
+          "categoryCode": "plugin-manufacturing-quality",
+          "name": "质量管理连接插件",
+          "nameEn": "Quality Management Connector Plugin",
+          "description": "连接制造业常用业务系统的质量管理插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Quality Management workflows in Manufacturing, with configurable invocation and result callbacks.",
+          "tags": [
+            "manufacturing"
+          ],
+          "sortOrder": 40
+        },
+        {
+          "itemCode": "plugin-manufacturing-quality-qms-starter",
+          "categoryCode": "plugin-manufacturing-quality-qms",
+          "name": "QMS 集成连接插件",
+          "nameEn": "QMS Integration Connector Plugin",
+          "description": "连接制造业常用业务系统的QMS 集成插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for QMS Integration workflows in Manufacturing, with configurable invocation and result callbacks.",
+          "tags": [
+            "manufacturing"
+          ],
+          "sortOrder": 50
+        },
+        {
+          "itemCode": "plugin-manufacturing-quality-inspection-data-starter",
+          "categoryCode": "plugin-manufacturing-quality-inspection-data",
+          "name": "检测数据连接插件",
+          "nameEn": "Inspection Data Connector Plugin",
+          "description": "连接制造业常用业务系统的检测数据插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Inspection Data workflows in Manufacturing, with configurable invocation and result callbacks.",
+          "tags": [
+            "manufacturing"
+          ],
+          "sortOrder": 60
+        },
+        {
+          "itemCode": "plugin-manufacturing-equipment-iot-starter",
+          "categoryCode": "plugin-manufacturing-equipment-iot",
+          "name": "设备物联连接插件",
+          "nameEn": "Equipment IoT Connector Plugin",
+          "description": "连接制造业常用业务系统的设备物联插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Equipment IoT workflows in Manufacturing, with configurable invocation and result callbacks.",
+          "tags": [
+            "manufacturing"
+          ],
+          "sortOrder": 70
+        },
+        {
+          "itemCode": "plugin-manufacturing-equipment-iot-device-connect-starter",
+          "categoryCode": "plugin-manufacturing-equipment-iot-device-connect",
+          "name": "设备接入连接插件",
+          "nameEn": "Device Connectivity Connector Plugin",
+          "description": "连接制造业常用业务系统的设备接入插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Device Connectivity workflows in Manufacturing, with configurable invocation and result callbacks.",
+          "tags": [
+            "manufacturing"
+          ],
+          "sortOrder": 80
+        },
+        {
+          "itemCode": "plugin-manufacturing-equipment-iot-predictive-maintenance-starter",
+          "categoryCode": "plugin-manufacturing-equipment-iot-predictive-maintenance",
+          "name": "预测维护连接插件",
+          "nameEn": "Predictive Maintenance Connector Plugin",
+          "description": "连接制造业常用业务系统的预测维护插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Predictive Maintenance workflows in Manufacturing, with configurable invocation and result callbacks.",
+          "tags": [
+            "manufacturing"
+          ],
+          "sortOrder": 90
+        },
+        {
+          "itemCode": "plugin-manufacturing-supply-collab-starter",
+          "categoryCode": "plugin-manufacturing-supply-collab",
+          "name": "供应链协同连接插件",
+          "nameEn": "Supply Collaboration Connector Plugin",
+          "description": "连接制造业常用业务系统的供应链协同插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Supply Collaboration workflows in Manufacturing, with configurable invocation and result callbacks.",
+          "tags": [
+            "manufacturing"
+          ],
+          "sortOrder": 100
+        },
+        {
+          "itemCode": "plugin-manufacturing-supply-collab-supplier-portal-starter",
+          "categoryCode": "plugin-manufacturing-supply-collab-supplier-portal",
+          "name": "供应商门户连接插件",
+          "nameEn": "Supplier Portal Connector Plugin",
+          "description": "连接制造业常用业务系统的供应商门户插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Supplier Portal workflows in Manufacturing, with configurable invocation and result callbacks.",
+          "tags": [
+            "manufacturing"
+          ],
+          "sortOrder": 110
+        },
+        {
+          "itemCode": "plugin-manufacturing-supply-collab-warehouse-logistics-starter",
+          "categoryCode": "plugin-manufacturing-supply-collab-warehouse-logistics",
+          "name": "仓储物流连接插件",
+          "nameEn": "Warehouse & Logistics Connector Plugin",
+          "description": "连接制造业常用业务系统的仓储物流插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Warehouse & Logistics workflows in Manufacturing, with configurable invocation and result callbacks.",
+          "tags": [
+            "manufacturing"
+          ],
+          "sortOrder": 120
+        }
+      ]
+    },
+    {
+      "templateCode": "plugins-retail-ecommerce",
+      "industryCode": "retail-ecommerce",
+      "industryName": "零售电商",
+      "industryNameEn": "Retail & E-commerce",
+      "name": "零售电商插件行业数据模板",
+      "nameEn": "Retail & E-commerce Plugin Data Template",
+      "description": "按行业和已配置分类一键初始化零售电商的插件模板数据；初始化前需先完成对应行业分类初始化。",
+      "descriptionEn": "Initialize Retail & E-commerce plugin data template data for the configured categories in one step; initialize the matching industry categories first.",
+      "version": "1.0.0",
+      "sortOrder": 30,
+      "quickStart": false,
+      "requiredCategoryCodes": [
+        "plugin-retail-ecommerce-ecommerce-platform",
+        "plugin-retail-ecommerce-ecommerce-platform-store-orders",
+        "plugin-retail-ecommerce-ecommerce-platform-product-sync",
+        "plugin-retail-ecommerce-marketing-tools",
+        "plugin-retail-ecommerce-marketing-tools-ecommerce-ads",
+        "plugin-retail-ecommerce-marketing-tools-member-marketing",
+        "plugin-retail-ecommerce-customer-service",
+        "plugin-retail-ecommerce-customer-service-live-chat",
+        "plugin-retail-ecommerce-customer-service-return-tickets",
+        "plugin-retail-ecommerce-fulfillment",
+        "plugin-retail-ecommerce-fulfillment-inventory-sync",
+        "plugin-retail-ecommerce-fulfillment-logistics-tracking"
+      ],
+      "itemCount": 12,
+      "items": [
+        {
+          "itemCode": "plugin-retail-ecommerce-ecommerce-platform-starter",
+          "categoryCode": "plugin-retail-ecommerce-ecommerce-platform",
+          "name": "电商平台连接插件",
+          "nameEn": "E-commerce Platforms Connector Plugin",
+          "description": "连接零售电商常用业务系统的电商平台插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for E-commerce Platforms workflows in Retail & E-commerce, with configurable invocation and result callbacks.",
+          "tags": [
+            "retail-ecommerce"
+          ],
+          "sortOrder": 10
+        },
+        {
+          "itemCode": "plugin-retail-ecommerce-ecommerce-platform-store-orders-starter",
+          "categoryCode": "plugin-retail-ecommerce-ecommerce-platform-store-orders",
+          "name": "店铺订单连接插件",
+          "nameEn": "Store Orders Connector Plugin",
+          "description": "连接零售电商常用业务系统的店铺订单插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Store Orders workflows in Retail & E-commerce, with configurable invocation and result callbacks.",
+          "tags": [
+            "retail-ecommerce"
+          ],
+          "sortOrder": 20
+        },
+        {
+          "itemCode": "plugin-retail-ecommerce-ecommerce-platform-product-sync-starter",
+          "categoryCode": "plugin-retail-ecommerce-ecommerce-platform-product-sync",
+          "name": "商品同步连接插件",
+          "nameEn": "Product Sync Connector Plugin",
+          "description": "连接零售电商常用业务系统的商品同步插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Product Sync workflows in Retail & E-commerce, with configurable invocation and result callbacks.",
+          "tags": [
+            "retail-ecommerce"
+          ],
+          "sortOrder": 30
+        },
+        {
+          "itemCode": "plugin-retail-ecommerce-marketing-tools-starter",
+          "categoryCode": "plugin-retail-ecommerce-marketing-tools",
+          "name": "营销工具连接插件",
+          "nameEn": "Marketing Tools Connector Plugin",
+          "description": "连接零售电商常用业务系统的营销工具插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Marketing Tools workflows in Retail & E-commerce, with configurable invocation and result callbacks.",
+          "tags": [
+            "retail-ecommerce"
+          ],
+          "sortOrder": 40
+        },
+        {
+          "itemCode": "plugin-retail-ecommerce-marketing-tools-ecommerce-ads-starter",
+          "categoryCode": "plugin-retail-ecommerce-marketing-tools-ecommerce-ads",
+          "name": "电商广告连接插件",
+          "nameEn": "Commerce Ads Connector Plugin",
+          "description": "连接零售电商常用业务系统的电商广告插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Commerce Ads workflows in Retail & E-commerce, with configurable invocation and result callbacks.",
+          "tags": [
+            "retail-ecommerce"
+          ],
+          "sortOrder": 50
+        },
+        {
+          "itemCode": "plugin-retail-ecommerce-marketing-tools-member-marketing-starter",
+          "categoryCode": "plugin-retail-ecommerce-marketing-tools-member-marketing",
+          "name": "会员营销连接插件",
+          "nameEn": "Member Marketing Connector Plugin",
+          "description": "连接零售电商常用业务系统的会员营销插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Member Marketing workflows in Retail & E-commerce, with configurable invocation and result callbacks.",
+          "tags": [
+            "retail-ecommerce"
+          ],
+          "sortOrder": 60
+        },
+        {
+          "itemCode": "plugin-retail-ecommerce-customer-service-starter",
+          "categoryCode": "plugin-retail-ecommerce-customer-service",
+          "name": "客服售后连接插件",
+          "nameEn": "Customer Service Connector Plugin",
+          "description": "连接零售电商常用业务系统的客服售后插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Customer Service workflows in Retail & E-commerce, with configurable invocation and result callbacks.",
+          "tags": [
+            "retail-ecommerce"
+          ],
+          "sortOrder": 70
+        },
+        {
+          "itemCode": "plugin-retail-ecommerce-customer-service-live-chat-starter",
+          "categoryCode": "plugin-retail-ecommerce-customer-service-live-chat",
+          "name": "在线客服连接插件",
+          "nameEn": "Live Chat Connector Plugin",
+          "description": "连接零售电商常用业务系统的在线客服插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Live Chat workflows in Retail & E-commerce, with configurable invocation and result callbacks.",
+          "tags": [
+            "retail-ecommerce"
+          ],
+          "sortOrder": 80
+        },
+        {
+          "itemCode": "plugin-retail-ecommerce-customer-service-return-tickets-starter",
+          "categoryCode": "plugin-retail-ecommerce-customer-service-return-tickets",
+          "name": "退换工单连接插件",
+          "nameEn": "Return Tickets Connector Plugin",
+          "description": "连接零售电商常用业务系统的退换工单插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Return Tickets workflows in Retail & E-commerce, with configurable invocation and result callbacks.",
+          "tags": [
+            "retail-ecommerce"
+          ],
+          "sortOrder": 90
+        },
+        {
+          "itemCode": "plugin-retail-ecommerce-fulfillment-starter",
+          "categoryCode": "plugin-retail-ecommerce-fulfillment",
+          "name": "履约供应链连接插件",
+          "nameEn": "Fulfillment & Supply Connector Plugin",
+          "description": "连接零售电商常用业务系统的履约供应链插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Fulfillment & Supply workflows in Retail & E-commerce, with configurable invocation and result callbacks.",
+          "tags": [
+            "retail-ecommerce"
+          ],
+          "sortOrder": 100
+        },
+        {
+          "itemCode": "plugin-retail-ecommerce-fulfillment-inventory-sync-starter",
+          "categoryCode": "plugin-retail-ecommerce-fulfillment-inventory-sync",
+          "name": "库存同步连接插件",
+          "nameEn": "Inventory Sync Connector Plugin",
+          "description": "连接零售电商常用业务系统的库存同步插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Inventory Sync workflows in Retail & E-commerce, with configurable invocation and result callbacks.",
+          "tags": [
+            "retail-ecommerce"
+          ],
+          "sortOrder": 110
+        },
+        {
+          "itemCode": "plugin-retail-ecommerce-fulfillment-logistics-tracking-starter",
+          "categoryCode": "plugin-retail-ecommerce-fulfillment-logistics-tracking",
+          "name": "物流轨迹连接插件",
+          "nameEn": "Logistics Tracking Connector Plugin",
+          "description": "连接零售电商常用业务系统的物流轨迹插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Logistics Tracking workflows in Retail & E-commerce, with configurable invocation and result callbacks.",
+          "tags": [
+            "retail-ecommerce"
+          ],
+          "sortOrder": 120
+        }
+      ]
+    },
+    {
+      "templateCode": "plugins-healthcare",
+      "industryCode": "healthcare",
+      "industryName": "医疗健康",
+      "industryNameEn": "Healthcare",
+      "name": "医疗健康插件行业数据模板",
+      "nameEn": "Healthcare Plugin Data Template",
+      "description": "按行业和已配置分类一键初始化医疗健康的插件模板数据；初始化前需先完成对应行业分类初始化。",
+      "descriptionEn": "Initialize Healthcare plugin data template data for the configured categories in one step; initialize the matching industry categories first.",
+      "version": "1.0.0",
+      "sortOrder": 40,
+      "quickStart": false,
+      "requiredCategoryCodes": [
+        "plugin-healthcare-hospital-info",
+        "plugin-healthcare-hospital-info-his",
+        "plugin-healthcare-hospital-info-emr",
+        "plugin-healthcare-imaging-lab",
+        "plugin-healthcare-imaging-lab-pacs",
+        "plugin-healthcare-imaging-lab-lis",
+        "plugin-healthcare-pharmacy",
+        "plugin-healthcare-pharmacy-medication-safety",
+        "plugin-healthcare-pharmacy-prescription-review",
+        "plugin-healthcare-health-service",
+        "plugin-healthcare-health-service-follow-up",
+        "plugin-healthcare-health-service-health-records"
+      ],
+      "itemCount": 12,
+      "items": [
+        {
+          "itemCode": "plugin-healthcare-hospital-info-starter",
+          "categoryCode": "plugin-healthcare-hospital-info",
+          "name": "医院信息系统连接插件",
+          "nameEn": "Hospital Information Systems Connector Plugin",
+          "description": "连接医疗健康常用业务系统的医院信息系统插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Hospital Information Systems workflows in Healthcare, with configurable invocation and result callbacks.",
+          "tags": [
+            "healthcare"
+          ],
+          "sortOrder": 10
+        },
+        {
+          "itemCode": "plugin-healthcare-hospital-info-his-starter",
+          "categoryCode": "plugin-healthcare-hospital-info-his",
+          "name": "HIS 集成连接插件",
+          "nameEn": "HIS Integration Connector Plugin",
+          "description": "连接医疗健康常用业务系统的HIS 集成插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for HIS Integration workflows in Healthcare, with configurable invocation and result callbacks.",
+          "tags": [
+            "healthcare"
+          ],
+          "sortOrder": 20
+        },
+        {
+          "itemCode": "plugin-healthcare-hospital-info-emr-starter",
+          "categoryCode": "plugin-healthcare-hospital-info-emr",
+          "name": "电子病历连接插件",
+          "nameEn": "Electronic Medical Records Connector Plugin",
+          "description": "连接医疗健康常用业务系统的电子病历插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Electronic Medical Records workflows in Healthcare, with configurable invocation and result callbacks.",
+          "tags": [
+            "healthcare"
+          ],
+          "sortOrder": 30
+        },
+        {
+          "itemCode": "plugin-healthcare-imaging-lab-starter",
+          "categoryCode": "plugin-healthcare-imaging-lab",
+          "name": "影像检验连接插件",
+          "nameEn": "Imaging & Laboratory Connector Plugin",
+          "description": "连接医疗健康常用业务系统的影像检验插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Imaging & Laboratory workflows in Healthcare, with configurable invocation and result callbacks.",
+          "tags": [
+            "healthcare"
+          ],
+          "sortOrder": 40
+        },
+        {
+          "itemCode": "plugin-healthcare-imaging-lab-pacs-starter",
+          "categoryCode": "plugin-healthcare-imaging-lab-pacs",
+          "name": "PACS 影像连接插件",
+          "nameEn": "PACS Imaging Connector Plugin",
+          "description": "连接医疗健康常用业务系统的PACS 影像插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for PACS Imaging workflows in Healthcare, with configurable invocation and result callbacks.",
+          "tags": [
+            "healthcare"
+          ],
+          "sortOrder": 50
+        },
+        {
+          "itemCode": "plugin-healthcare-imaging-lab-lis-starter",
+          "categoryCode": "plugin-healthcare-imaging-lab-lis",
+          "name": "LIS 检验连接插件",
+          "nameEn": "LIS Laboratory Connector Plugin",
+          "description": "连接医疗健康常用业务系统的LIS 检验插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for LIS Laboratory workflows in Healthcare, with configurable invocation and result callbacks.",
+          "tags": [
+            "healthcare"
+          ],
+          "sortOrder": 60
+        },
+        {
+          "itemCode": "plugin-healthcare-pharmacy-starter",
+          "categoryCode": "plugin-healthcare-pharmacy",
+          "name": "药事管理连接插件",
+          "nameEn": "Pharmacy Management Connector Plugin",
+          "description": "连接医疗健康常用业务系统的药事管理插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Pharmacy Management workflows in Healthcare, with configurable invocation and result callbacks.",
+          "tags": [
+            "healthcare"
+          ],
+          "sortOrder": 70
+        },
+        {
+          "itemCode": "plugin-healthcare-pharmacy-medication-safety-starter",
+          "categoryCode": "plugin-healthcare-pharmacy-medication-safety",
+          "name": "合理用药连接插件",
+          "nameEn": "Medication Safety Connector Plugin",
+          "description": "连接医疗健康常用业务系统的合理用药插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Medication Safety workflows in Healthcare, with configurable invocation and result callbacks.",
+          "tags": [
+            "healthcare"
+          ],
+          "sortOrder": 80
+        },
+        {
+          "itemCode": "plugin-healthcare-pharmacy-prescription-review-starter",
+          "categoryCode": "plugin-healthcare-pharmacy-prescription-review",
+          "name": "处方审核连接插件",
+          "nameEn": "Prescription Review Connector Plugin",
+          "description": "连接医疗健康常用业务系统的处方审核插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Prescription Review workflows in Healthcare, with configurable invocation and result callbacks.",
+          "tags": [
+            "healthcare"
+          ],
+          "sortOrder": 90
+        },
+        {
+          "itemCode": "plugin-healthcare-health-service-starter",
+          "categoryCode": "plugin-healthcare-health-service",
+          "name": "健康服务连接插件",
+          "nameEn": "Health Services Connector Plugin",
+          "description": "连接医疗健康常用业务系统的健康服务插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Health Services workflows in Healthcare, with configurable invocation and result callbacks.",
+          "tags": [
+            "healthcare"
+          ],
+          "sortOrder": 100
+        },
+        {
+          "itemCode": "plugin-healthcare-health-service-follow-up-starter",
+          "categoryCode": "plugin-healthcare-health-service-follow-up",
+          "name": "随访管理连接插件",
+          "nameEn": "Follow-up Management Connector Plugin",
+          "description": "连接医疗健康常用业务系统的随访管理插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Follow-up Management workflows in Healthcare, with configurable invocation and result callbacks.",
+          "tags": [
+            "healthcare"
+          ],
+          "sortOrder": 110
+        },
+        {
+          "itemCode": "plugin-healthcare-health-service-health-records-starter",
+          "categoryCode": "plugin-healthcare-health-service-health-records",
+          "name": "健康档案连接插件",
+          "nameEn": "Health Records Connector Plugin",
+          "description": "连接医疗健康常用业务系统的健康档案插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Health Records workflows in Healthcare, with configurable invocation and result callbacks.",
+          "tags": [
+            "healthcare"
+          ],
+          "sortOrder": 120
+        }
+      ]
+    },
+    {
+      "templateCode": "plugins-professional-services",
+      "industryCode": "professional-services",
+      "industryName": "专业服务",
+      "industryNameEn": "Professional Services",
+      "name": "专业服务插件行业数据模板",
+      "nameEn": "Professional Services Plugin Data Template",
+      "description": "按行业和已配置分类一键初始化专业服务的插件模板数据；初始化前需先完成对应行业分类初始化。",
+      "descriptionEn": "Initialize Professional Services plugin data template data for the configured categories in one step; initialize the matching industry categories first.",
+      "version": "1.0.0",
+      "sortOrder": 50,
+      "quickStart": false,
+      "requiredCategoryCodes": [
+        "plugin-professional-services-consulting-collab",
+        "plugin-professional-services-consulting-collab-knowledge-base",
+        "plugin-professional-services-consulting-collab-project-delivery",
+        "plugin-professional-services-legal-compliance",
+        "plugin-professional-services-legal-compliance-contracts",
+        "plugin-professional-services-legal-compliance-regulations",
+        "plugin-professional-services-finance-tax",
+        "plugin-professional-services-finance-tax-accounting",
+        "plugin-professional-services-finance-tax-e-invoice",
+        "plugin-professional-services-crm",
+        "plugin-professional-services-crm-crm",
+        "plugin-professional-services-crm-client-portal"
+      ],
+      "itemCount": 12,
+      "items": [
+        {
+          "itemCode": "plugin-professional-services-consulting-collab-starter",
+          "categoryCode": "plugin-professional-services-consulting-collab",
+          "name": "咨询协作连接插件",
+          "nameEn": "Consulting Collaboration Connector Plugin",
+          "description": "连接专业服务常用业务系统的咨询协作插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Consulting Collaboration workflows in Professional Services, with configurable invocation and result callbacks.",
+          "tags": [
+            "professional-services"
+          ],
+          "sortOrder": 10
+        },
+        {
+          "itemCode": "plugin-professional-services-consulting-collab-knowledge-base-starter",
+          "categoryCode": "plugin-professional-services-consulting-collab-knowledge-base",
+          "name": "知识库连接插件",
+          "nameEn": "Knowledge Base Connector Plugin",
+          "description": "连接专业服务常用业务系统的知识库插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Knowledge Base workflows in Professional Services, with configurable invocation and result callbacks.",
+          "tags": [
+            "professional-services"
+          ],
+          "sortOrder": 20
+        },
+        {
+          "itemCode": "plugin-professional-services-consulting-collab-project-delivery-starter",
+          "categoryCode": "plugin-professional-services-consulting-collab-project-delivery",
+          "name": "项目交付连接插件",
+          "nameEn": "Project Delivery Connector Plugin",
+          "description": "连接专业服务常用业务系统的项目交付插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Project Delivery workflows in Professional Services, with configurable invocation and result callbacks.",
+          "tags": [
+            "professional-services"
+          ],
+          "sortOrder": 30
+        },
+        {
+          "itemCode": "plugin-professional-services-legal-compliance-starter",
+          "categoryCode": "plugin-professional-services-legal-compliance",
+          "name": "法务合规连接插件",
+          "nameEn": "Legal & Compliance Connector Plugin",
+          "description": "连接专业服务常用业务系统的法务合规插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Legal & Compliance workflows in Professional Services, with configurable invocation and result callbacks.",
+          "tags": [
+            "professional-services"
+          ],
+          "sortOrder": 40
+        },
+        {
+          "itemCode": "plugin-professional-services-legal-compliance-contracts-starter",
+          "categoryCode": "plugin-professional-services-legal-compliance-contracts",
+          "name": "合同管理连接插件",
+          "nameEn": "Contract Management Connector Plugin",
+          "description": "连接专业服务常用业务系统的合同管理插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Contract Management workflows in Professional Services, with configurable invocation and result callbacks.",
+          "tags": [
+            "professional-services"
+          ],
+          "sortOrder": 50
+        },
+        {
+          "itemCode": "plugin-professional-services-legal-compliance-regulations-starter",
+          "categoryCode": "plugin-professional-services-legal-compliance-regulations",
+          "name": "法规库连接插件",
+          "nameEn": "Regulation Library Connector Plugin",
+          "description": "连接专业服务常用业务系统的法规库插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Regulation Library workflows in Professional Services, with configurable invocation and result callbacks.",
+          "tags": [
+            "professional-services"
+          ],
+          "sortOrder": 60
+        },
+        {
+          "itemCode": "plugin-professional-services-finance-tax-starter",
+          "categoryCode": "plugin-professional-services-finance-tax",
+          "name": "财税工具连接插件",
+          "nameEn": "Finance & Tax Tools Connector Plugin",
+          "description": "连接专业服务常用业务系统的财税工具插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Finance & Tax Tools workflows in Professional Services, with configurable invocation and result callbacks.",
+          "tags": [
+            "professional-services"
+          ],
+          "sortOrder": 70
+        },
+        {
+          "itemCode": "plugin-professional-services-finance-tax-accounting-starter",
+          "categoryCode": "plugin-professional-services-finance-tax-accounting",
+          "name": "财务软件连接插件",
+          "nameEn": "Accounting Software Connector Plugin",
+          "description": "连接专业服务常用业务系统的财务软件插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Accounting Software workflows in Professional Services, with configurable invocation and result callbacks.",
+          "tags": [
+            "professional-services"
+          ],
+          "sortOrder": 80
+        },
+        {
+          "itemCode": "plugin-professional-services-finance-tax-e-invoice-starter",
+          "categoryCode": "plugin-professional-services-finance-tax-e-invoice",
+          "name": "电子发票连接插件",
+          "nameEn": "E-invoicing Connector Plugin",
+          "description": "连接专业服务常用业务系统的电子发票插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for E-invoicing workflows in Professional Services, with configurable invocation and result callbacks.",
+          "tags": [
+            "professional-services"
+          ],
+          "sortOrder": 90
+        },
+        {
+          "itemCode": "plugin-professional-services-crm-starter",
+          "categoryCode": "plugin-professional-services-crm",
+          "name": "客户关系连接插件",
+          "nameEn": "Customer Relationship Connector Plugin",
+          "description": "连接专业服务常用业务系统的客户关系插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Customer Relationship workflows in Professional Services, with configurable invocation and result callbacks.",
+          "tags": [
+            "professional-services"
+          ],
+          "sortOrder": 100
+        },
+        {
+          "itemCode": "plugin-professional-services-crm-crm-starter",
+          "categoryCode": "plugin-professional-services-crm-crm",
+          "name": "CRM连接插件",
+          "nameEn": "CRM Connector Plugin",
+          "description": "连接专业服务常用业务系统的CRM插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for CRM workflows in Professional Services, with configurable invocation and result callbacks.",
+          "tags": [
+            "professional-services"
+          ],
+          "sortOrder": 110
+        },
+        {
+          "itemCode": "plugin-professional-services-crm-client-portal-starter",
+          "categoryCode": "plugin-professional-services-crm-client-portal",
+          "name": "客户门户连接插件",
+          "nameEn": "Client Portal Connector Plugin",
+          "description": "连接专业服务常用业务系统的客户门户插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Client Portal workflows in Professional Services, with configurable invocation and result callbacks.",
+          "tags": [
+            "professional-services"
+          ],
+          "sortOrder": 120
+        }
+      ]
+    },
+    {
+      "templateCode": "plugins-finance",
+      "industryCode": "finance",
+      "industryName": "金融",
+      "industryNameEn": "Finance",
+      "name": "金融插件行业数据模板",
+      "nameEn": "Finance Plugin Data Template",
+      "description": "按行业和已配置分类一键初始化金融的插件模板数据；初始化前需先完成对应行业分类初始化。",
+      "descriptionEn": "Initialize Finance plugin data template data for the configured categories in one step; initialize the matching industry categories first.",
+      "version": "1.0.0",
+      "sortOrder": 60,
+      "quickStart": false,
+      "requiredCategoryCodes": [
+        "plugin-finance-core-banking",
+        "plugin-finance-core-banking-core-system",
+        "plugin-finance-core-banking-payments",
+        "plugin-finance-risk-compliance",
+        "plugin-finance-risk-compliance-anti-fraud",
+        "plugin-finance-risk-compliance-regulatory-report",
+        "plugin-finance-data-research",
+        "plugin-finance-data-research-market-data",
+        "plugin-finance-data-research-research-platform",
+        "plugin-finance-client-service",
+        "plugin-finance-client-service-wealth-management",
+        "plugin-finance-client-service-service-platform"
+      ],
+      "itemCount": 12,
+      "items": [
+        {
+          "itemCode": "plugin-finance-core-banking-starter",
+          "categoryCode": "plugin-finance-core-banking",
+          "name": "核心金融连接插件",
+          "nameEn": "Core Financial Systems Connector Plugin",
+          "description": "连接金融常用业务系统的核心金融插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Core Financial Systems workflows in Finance, with configurable invocation and result callbacks.",
+          "tags": [
+            "finance"
+          ],
+          "sortOrder": 10
+        },
+        {
+          "itemCode": "plugin-finance-core-banking-core-system-starter",
+          "categoryCode": "plugin-finance-core-banking-core-system",
+          "name": "核心系统连接插件",
+          "nameEn": "Core Banking Connector Plugin",
+          "description": "连接金融常用业务系统的核心系统插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Core Banking workflows in Finance, with configurable invocation and result callbacks.",
+          "tags": [
+            "finance"
+          ],
+          "sortOrder": 20
+        },
+        {
+          "itemCode": "plugin-finance-core-banking-payments-starter",
+          "categoryCode": "plugin-finance-core-banking-payments",
+          "name": "支付清算连接插件",
+          "nameEn": "Payments & Clearing Connector Plugin",
+          "description": "连接金融常用业务系统的支付清算插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Payments & Clearing workflows in Finance, with configurable invocation and result callbacks.",
+          "tags": [
+            "finance"
+          ],
+          "sortOrder": 30
+        },
+        {
+          "itemCode": "plugin-finance-risk-compliance-starter",
+          "categoryCode": "plugin-finance-risk-compliance",
+          "name": "风控合规连接插件",
+          "nameEn": "Risk & Compliance Connector Plugin",
+          "description": "连接金融常用业务系统的风控合规插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Risk & Compliance workflows in Finance, with configurable invocation and result callbacks.",
+          "tags": [
+            "finance"
+          ],
+          "sortOrder": 40
+        },
+        {
+          "itemCode": "plugin-finance-risk-compliance-anti-fraud-starter",
+          "categoryCode": "plugin-finance-risk-compliance-anti-fraud",
+          "name": "反欺诈连接插件",
+          "nameEn": "Anti-fraud Connector Plugin",
+          "description": "连接金融常用业务系统的反欺诈插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Anti-fraud workflows in Finance, with configurable invocation and result callbacks.",
+          "tags": [
+            "finance"
+          ],
+          "sortOrder": 50
+        },
+        {
+          "itemCode": "plugin-finance-risk-compliance-regulatory-report-starter",
+          "categoryCode": "plugin-finance-risk-compliance-regulatory-report",
+          "name": "合规报送连接插件",
+          "nameEn": "Regulatory Reporting Connector Plugin",
+          "description": "连接金融常用业务系统的合规报送插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Regulatory Reporting workflows in Finance, with configurable invocation and result callbacks.",
+          "tags": [
+            "finance"
+          ],
+          "sortOrder": 60
+        },
+        {
+          "itemCode": "plugin-finance-data-research-starter",
+          "categoryCode": "plugin-finance-data-research",
+          "name": "数据研究连接插件",
+          "nameEn": "Data & Research Connector Plugin",
+          "description": "连接金融常用业务系统的数据研究插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Data & Research workflows in Finance, with configurable invocation and result callbacks.",
+          "tags": [
+            "finance"
+          ],
+          "sortOrder": 70
+        },
+        {
+          "itemCode": "plugin-finance-data-research-market-data-starter",
+          "categoryCode": "plugin-finance-data-research-market-data",
+          "name": "行情数据连接插件",
+          "nameEn": "Market Data Connector Plugin",
+          "description": "连接金融常用业务系统的行情数据插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Market Data workflows in Finance, with configurable invocation and result callbacks.",
+          "tags": [
+            "finance"
+          ],
+          "sortOrder": 80
+        },
+        {
+          "itemCode": "plugin-finance-data-research-research-platform-starter",
+          "categoryCode": "plugin-finance-data-research-research-platform",
+          "name": "研报平台连接插件",
+          "nameEn": "Research Platforms Connector Plugin",
+          "description": "连接金融常用业务系统的研报平台插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Research Platforms workflows in Finance, with configurable invocation and result callbacks.",
+          "tags": [
+            "finance"
+          ],
+          "sortOrder": 90
+        },
+        {
+          "itemCode": "plugin-finance-client-service-starter",
+          "categoryCode": "plugin-finance-client-service",
+          "name": "客户服务连接插件",
+          "nameEn": "Client Services Connector Plugin",
+          "description": "连接金融常用业务系统的客户服务插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Client Services workflows in Finance, with configurable invocation and result callbacks.",
+          "tags": [
+            "finance"
+          ],
+          "sortOrder": 100
+        },
+        {
+          "itemCode": "plugin-finance-client-service-wealth-management-starter",
+          "categoryCode": "plugin-finance-client-service-wealth-management",
+          "name": "财富管理连接插件",
+          "nameEn": "Wealth Management Connector Plugin",
+          "description": "连接金融常用业务系统的财富管理插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Wealth Management workflows in Finance, with configurable invocation and result callbacks.",
+          "tags": [
+            "finance"
+          ],
+          "sortOrder": 110
+        },
+        {
+          "itemCode": "plugin-finance-client-service-service-platform-starter",
+          "categoryCode": "plugin-finance-client-service-service-platform",
+          "name": "客服平台连接插件",
+          "nameEn": "Service Platforms Connector Plugin",
+          "description": "连接金融常用业务系统的客服平台插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Service Platforms workflows in Finance, with configurable invocation and result callbacks.",
+          "tags": [
+            "finance"
+          ],
+          "sortOrder": 120
+        }
+      ]
+    },
+    {
+      "templateCode": "plugins-education",
+      "industryCode": "education",
+      "industryName": "教育",
+      "industryNameEn": "Education",
+      "name": "教育插件行业数据模板",
+      "nameEn": "Education Plugin Data Template",
+      "description": "按行业和已配置分类一键初始化教育的插件模板数据；初始化前需先完成对应行业分类初始化。",
+      "descriptionEn": "Initialize Education plugin data template data for the configured categories in one step; initialize the matching industry categories first.",
+      "version": "1.0.0",
+      "sortOrder": 70,
+      "quickStart": false,
+      "requiredCategoryCodes": [
+        "plugin-education-teaching-platform",
+        "plugin-education-teaching-platform-lms",
+        "plugin-education-teaching-platform-live-classroom",
+        "plugin-education-teaching-resources",
+        "plugin-education-teaching-resources-question-bank",
+        "plugin-education-teaching-resources-courseware-tools",
+        "plugin-education-student-services",
+        "plugin-education-student-services-homework-assessment",
+        "plugin-education-student-services-learning-analytics",
+        "plugin-education-campus-ops",
+        "plugin-education-campus-ops-scheduling",
+        "plugin-education-campus-ops-school-home"
+      ],
+      "itemCount": 12,
+      "items": [
+        {
+          "itemCode": "plugin-education-teaching-platform-starter",
+          "categoryCode": "plugin-education-teaching-platform",
+          "name": "教学平台连接插件",
+          "nameEn": "Teaching Platforms Connector Plugin",
+          "description": "连接教育常用业务系统的教学平台插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Teaching Platforms workflows in Education, with configurable invocation and result callbacks.",
+          "tags": [
+            "education"
+          ],
+          "sortOrder": 10
+        },
+        {
+          "itemCode": "plugin-education-teaching-platform-lms-starter",
+          "categoryCode": "plugin-education-teaching-platform-lms",
+          "name": "LMS 集成连接插件",
+          "nameEn": "LMS Integration Connector Plugin",
+          "description": "连接教育常用业务系统的LMS 集成插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for LMS Integration workflows in Education, with configurable invocation and result callbacks.",
+          "tags": [
+            "education"
+          ],
+          "sortOrder": 20
+        },
+        {
+          "itemCode": "plugin-education-teaching-platform-live-classroom-starter",
+          "categoryCode": "plugin-education-teaching-platform-live-classroom",
+          "name": "直播课堂连接插件",
+          "nameEn": "Live Classroom Connector Plugin",
+          "description": "连接教育常用业务系统的直播课堂插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Live Classroom workflows in Education, with configurable invocation and result callbacks.",
+          "tags": [
+            "education"
+          ],
+          "sortOrder": 30
+        },
+        {
+          "itemCode": "plugin-education-teaching-resources-starter",
+          "categoryCode": "plugin-education-teaching-resources",
+          "name": "教研资源连接插件",
+          "nameEn": "Teaching Resources Connector Plugin",
+          "description": "连接教育常用业务系统的教研资源插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Teaching Resources workflows in Education, with configurable invocation and result callbacks.",
+          "tags": [
+            "education"
+          ],
+          "sortOrder": 40
+        },
+        {
+          "itemCode": "plugin-education-teaching-resources-question-bank-starter",
+          "categoryCode": "plugin-education-teaching-resources-question-bank",
+          "name": "题库资源连接插件",
+          "nameEn": "Question Banks Connector Plugin",
+          "description": "连接教育常用业务系统的题库资源插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Question Banks workflows in Education, with configurable invocation and result callbacks.",
+          "tags": [
+            "education"
+          ],
+          "sortOrder": 50
+        },
+        {
+          "itemCode": "plugin-education-teaching-resources-courseware-tools-starter",
+          "categoryCode": "plugin-education-teaching-resources-courseware-tools",
+          "name": "课件工具连接插件",
+          "nameEn": "Courseware Tools Connector Plugin",
+          "description": "连接教育常用业务系统的课件工具插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Courseware Tools workflows in Education, with configurable invocation and result callbacks.",
+          "tags": [
+            "education"
+          ],
+          "sortOrder": 60
+        },
+        {
+          "itemCode": "plugin-education-student-services-starter",
+          "categoryCode": "plugin-education-student-services",
+          "name": "学生服务连接插件",
+          "nameEn": "Student Services Connector Plugin",
+          "description": "连接教育常用业务系统的学生服务插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Student Services workflows in Education, with configurable invocation and result callbacks.",
+          "tags": [
+            "education"
+          ],
+          "sortOrder": 70
+        },
+        {
+          "itemCode": "plugin-education-student-services-homework-assessment-starter",
+          "categoryCode": "plugin-education-student-services-homework-assessment",
+          "name": "作业测评连接插件",
+          "nameEn": "Homework & Assessment Connector Plugin",
+          "description": "连接教育常用业务系统的作业测评插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Homework & Assessment workflows in Education, with configurable invocation and result callbacks.",
+          "tags": [
+            "education"
+          ],
+          "sortOrder": 80
+        },
+        {
+          "itemCode": "plugin-education-student-services-learning-analytics-starter",
+          "categoryCode": "plugin-education-student-services-learning-analytics",
+          "name": "学情分析连接插件",
+          "nameEn": "Learning Analytics Connector Plugin",
+          "description": "连接教育常用业务系统的学情分析插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Learning Analytics workflows in Education, with configurable invocation and result callbacks.",
+          "tags": [
+            "education"
+          ],
+          "sortOrder": 90
+        },
+        {
+          "itemCode": "plugin-education-campus-ops-starter",
+          "categoryCode": "plugin-education-campus-ops",
+          "name": "校园管理连接插件",
+          "nameEn": "Campus Operations Connector Plugin",
+          "description": "连接教育常用业务系统的校园管理插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Campus Operations workflows in Education, with configurable invocation and result callbacks.",
+          "tags": [
+            "education"
+          ],
+          "sortOrder": 100
+        },
+        {
+          "itemCode": "plugin-education-campus-ops-scheduling-starter",
+          "categoryCode": "plugin-education-campus-ops-scheduling",
+          "name": "教务排课连接插件",
+          "nameEn": "Academic Scheduling Connector Plugin",
+          "description": "连接教育常用业务系统的教务排课插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Academic Scheduling workflows in Education, with configurable invocation and result callbacks.",
+          "tags": [
+            "education"
+          ],
+          "sortOrder": 110
+        },
+        {
+          "itemCode": "plugin-education-campus-ops-school-home-starter",
+          "categoryCode": "plugin-education-campus-ops-school-home",
+          "name": "家校沟通连接插件",
+          "nameEn": "School-home Communication Connector Plugin",
+          "description": "连接教育常用业务系统的家校沟通插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for School-home Communication workflows in Education, with configurable invocation and result callbacks.",
+          "tags": [
+            "education"
+          ],
+          "sortOrder": 120
+        }
+      ]
+    },
+    {
+      "templateCode": "plugins-construction-real-estate",
+      "industryCode": "construction-real-estate",
+      "industryName": "建筑地产",
+      "industryNameEn": "Construction & Real Estate",
+      "name": "建筑地产插件行业数据模板",
+      "nameEn": "Construction & Real Estate Plugin Data Template",
+      "description": "按行业和已配置分类一键初始化建筑地产的插件模板数据；初始化前需先完成对应行业分类初始化。",
+      "descriptionEn": "Initialize Construction & Real Estate plugin data template data for the configured categories in one step; initialize the matching industry categories first.",
+      "version": "1.0.0",
+      "sortOrder": 80,
+      "quickStart": false,
+      "requiredCategoryCodes": [
+        "plugin-construction-real-estate-design-collab",
+        "plugin-construction-real-estate-design-collab-bim",
+        "plugin-construction-real-estate-design-collab-drawing-management",
+        "plugin-construction-real-estate-site-management",
+        "plugin-construction-real-estate-site-management-progress",
+        "plugin-construction-real-estate-site-management-quality-safety",
+        "plugin-construction-real-estate-cost-procurement",
+        "plugin-construction-real-estate-cost-procurement-cost-tools",
+        "plugin-construction-real-estate-cost-procurement-tendering",
+        "plugin-construction-real-estate-asset-ops",
+        "plugin-construction-real-estate-asset-ops-property-system",
+        "plugin-construction-real-estate-asset-ops-leasing"
+      ],
+      "itemCount": 12,
+      "items": [
+        {
+          "itemCode": "plugin-construction-real-estate-design-collab-starter",
+          "categoryCode": "plugin-construction-real-estate-design-collab",
+          "name": "设计协同连接插件",
+          "nameEn": "Design Collaboration Connector Plugin",
+          "description": "连接建筑地产常用业务系统的设计协同插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Design Collaboration workflows in Construction & Real Estate, with configurable invocation and result callbacks.",
+          "tags": [
+            "construction-real-estate"
+          ],
+          "sortOrder": 10
+        },
+        {
+          "itemCode": "plugin-construction-real-estate-design-collab-bim-starter",
+          "categoryCode": "plugin-construction-real-estate-design-collab-bim",
+          "name": "BIM 集成连接插件",
+          "nameEn": "BIM Integration Connector Plugin",
+          "description": "连接建筑地产常用业务系统的BIM 集成插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for BIM Integration workflows in Construction & Real Estate, with configurable invocation and result callbacks.",
+          "tags": [
+            "construction-real-estate"
+          ],
+          "sortOrder": 20
+        },
+        {
+          "itemCode": "plugin-construction-real-estate-design-collab-drawing-management-starter",
+          "categoryCode": "plugin-construction-real-estate-design-collab-drawing-management",
+          "name": "图纸管理连接插件",
+          "nameEn": "Drawing Management Connector Plugin",
+          "description": "连接建筑地产常用业务系统的图纸管理插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Drawing Management workflows in Construction & Real Estate, with configurable invocation and result callbacks.",
+          "tags": [
+            "construction-real-estate"
+          ],
+          "sortOrder": 30
+        },
+        {
+          "itemCode": "plugin-construction-real-estate-site-management-starter",
+          "categoryCode": "plugin-construction-real-estate-site-management",
+          "name": "工程现场连接插件",
+          "nameEn": "Construction Site Connector Plugin",
+          "description": "连接建筑地产常用业务系统的工程现场插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Construction Site workflows in Construction & Real Estate, with configurable invocation and result callbacks.",
+          "tags": [
+            "construction-real-estate"
+          ],
+          "sortOrder": 40
+        },
+        {
+          "itemCode": "plugin-construction-real-estate-site-management-progress-starter",
+          "categoryCode": "plugin-construction-real-estate-site-management-progress",
+          "name": "进度管理连接插件",
+          "nameEn": "Progress Management Connector Plugin",
+          "description": "连接建筑地产常用业务系统的进度管理插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Progress Management workflows in Construction & Real Estate, with configurable invocation and result callbacks.",
+          "tags": [
+            "construction-real-estate"
+          ],
+          "sortOrder": 50
+        },
+        {
+          "itemCode": "plugin-construction-real-estate-site-management-quality-safety-starter",
+          "categoryCode": "plugin-construction-real-estate-site-management-quality-safety",
+          "name": "质量安全连接插件",
+          "nameEn": "Quality & Safety Connector Plugin",
+          "description": "连接建筑地产常用业务系统的质量安全插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Quality & Safety workflows in Construction & Real Estate, with configurable invocation and result callbacks.",
+          "tags": [
+            "construction-real-estate"
+          ],
+          "sortOrder": 60
+        },
+        {
+          "itemCode": "plugin-construction-real-estate-cost-procurement-starter",
+          "categoryCode": "plugin-construction-real-estate-cost-procurement",
+          "name": "成本采购连接插件",
+          "nameEn": "Cost & Procurement Connector Plugin",
+          "description": "连接建筑地产常用业务系统的成本采购插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Cost & Procurement workflows in Construction & Real Estate, with configurable invocation and result callbacks.",
+          "tags": [
+            "construction-real-estate"
+          ],
+          "sortOrder": 70
+        },
+        {
+          "itemCode": "plugin-construction-real-estate-cost-procurement-cost-tools-starter",
+          "categoryCode": "plugin-construction-real-estate-cost-procurement-cost-tools",
+          "name": "造价工具连接插件",
+          "nameEn": "Cost Estimation Tools Connector Plugin",
+          "description": "连接建筑地产常用业务系统的造价工具插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Cost Estimation Tools workflows in Construction & Real Estate, with configurable invocation and result callbacks.",
+          "tags": [
+            "construction-real-estate"
+          ],
+          "sortOrder": 80
+        },
+        {
+          "itemCode": "plugin-construction-real-estate-cost-procurement-tendering-starter",
+          "categoryCode": "plugin-construction-real-estate-cost-procurement-tendering",
+          "name": "招采平台连接插件",
+          "nameEn": "Tendering Platforms Connector Plugin",
+          "description": "连接建筑地产常用业务系统的招采平台插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Tendering Platforms workflows in Construction & Real Estate, with configurable invocation and result callbacks.",
+          "tags": [
+            "construction-real-estate"
+          ],
+          "sortOrder": 90
+        },
+        {
+          "itemCode": "plugin-construction-real-estate-asset-ops-starter",
+          "categoryCode": "plugin-construction-real-estate-asset-ops",
+          "name": "资产运营连接插件",
+          "nameEn": "Asset Operations Connector Plugin",
+          "description": "连接建筑地产常用业务系统的资产运营插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Asset Operations workflows in Construction & Real Estate, with configurable invocation and result callbacks.",
+          "tags": [
+            "construction-real-estate"
+          ],
+          "sortOrder": 100
+        },
+        {
+          "itemCode": "plugin-construction-real-estate-asset-ops-property-system-starter",
+          "categoryCode": "plugin-construction-real-estate-asset-ops-property-system",
+          "name": "物业系统连接插件",
+          "nameEn": "Property Systems Connector Plugin",
+          "description": "连接建筑地产常用业务系统的物业系统插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Property Systems workflows in Construction & Real Estate, with configurable invocation and result callbacks.",
+          "tags": [
+            "construction-real-estate"
+          ],
+          "sortOrder": 110
+        },
+        {
+          "itemCode": "plugin-construction-real-estate-asset-ops-leasing-starter",
+          "categoryCode": "plugin-construction-real-estate-asset-ops-leasing",
+          "name": "招商租赁连接插件",
+          "nameEn": "Leasing Platforms Connector Plugin",
+          "description": "连接建筑地产常用业务系统的招商租赁插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Leasing Platforms workflows in Construction & Real Estate, with configurable invocation and result callbacks.",
+          "tags": [
+            "construction-real-estate"
+          ],
+          "sortOrder": 120
+        }
+      ]
+    },
+    {
+      "templateCode": "plugins-logistics",
+      "industryCode": "logistics",
+      "industryName": "物流运输",
+      "industryNameEn": "Logistics & Transportation",
+      "name": "物流运输插件行业数据模板",
+      "nameEn": "Logistics & Transportation Plugin Data Template",
+      "description": "按行业和已配置分类一键初始化物流运输的插件模板数据；初始化前需先完成对应行业分类初始化。",
+      "descriptionEn": "Initialize Logistics & Transportation plugin data template data for the configured categories in one step; initialize the matching industry categories first.",
+      "version": "1.0.0",
+      "sortOrder": 90,
+      "quickStart": false,
+      "requiredCategoryCodes": [
+        "plugin-logistics-tms",
+        "plugin-logistics-tms-tms",
+        "plugin-logistics-tms-vehicle-tracking",
+        "plugin-logistics-wms",
+        "plugin-logistics-wms-wms",
+        "plugin-logistics-wms-barcode-stocktake",
+        "plugin-logistics-customs",
+        "plugin-logistics-customs-declaration",
+        "plugin-logistics-customs-document-ocr",
+        "plugin-logistics-customer-collab",
+        "plugin-logistics-customer-collab-tracking",
+        "plugin-logistics-customer-collab-exception-tickets"
+      ],
+      "itemCount": 12,
+      "items": [
+        {
+          "itemCode": "plugin-logistics-tms-starter",
+          "categoryCode": "plugin-logistics-tms",
+          "name": "运输管理连接插件",
+          "nameEn": "Transportation Management Connector Plugin",
+          "description": "连接物流运输常用业务系统的运输管理插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Transportation Management workflows in Logistics & Transportation, with configurable invocation and result callbacks.",
+          "tags": [
+            "logistics"
+          ],
+          "sortOrder": 10
+        },
+        {
+          "itemCode": "plugin-logistics-tms-tms-starter",
+          "categoryCode": "plugin-logistics-tms-tms",
+          "name": "TMS 集成连接插件",
+          "nameEn": "TMS Integration Connector Plugin",
+          "description": "连接物流运输常用业务系统的TMS 集成插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for TMS Integration workflows in Logistics & Transportation, with configurable invocation and result callbacks.",
+          "tags": [
+            "logistics"
+          ],
+          "sortOrder": 20
+        },
+        {
+          "itemCode": "plugin-logistics-tms-vehicle-tracking-starter",
+          "categoryCode": "plugin-logistics-tms-vehicle-tracking",
+          "name": "车辆定位连接插件",
+          "nameEn": "Vehicle Tracking Connector Plugin",
+          "description": "连接物流运输常用业务系统的车辆定位插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Vehicle Tracking workflows in Logistics & Transportation, with configurable invocation and result callbacks.",
+          "tags": [
+            "logistics"
+          ],
+          "sortOrder": 30
+        },
+        {
+          "itemCode": "plugin-logistics-wms-starter",
+          "categoryCode": "plugin-logistics-wms",
+          "name": "仓储系统连接插件",
+          "nameEn": "Warehouse Systems Connector Plugin",
+          "description": "连接物流运输常用业务系统的仓储系统插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Warehouse Systems workflows in Logistics & Transportation, with configurable invocation and result callbacks.",
+          "tags": [
+            "logistics"
+          ],
+          "sortOrder": 40
+        },
+        {
+          "itemCode": "plugin-logistics-wms-wms-starter",
+          "categoryCode": "plugin-logistics-wms-wms",
+          "name": "WMS 集成连接插件",
+          "nameEn": "WMS Integration Connector Plugin",
+          "description": "连接物流运输常用业务系统的WMS 集成插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for WMS Integration workflows in Logistics & Transportation, with configurable invocation and result callbacks.",
+          "tags": [
+            "logistics"
+          ],
+          "sortOrder": 50
+        },
+        {
+          "itemCode": "plugin-logistics-wms-barcode-stocktake-starter",
+          "categoryCode": "plugin-logistics-wms-barcode-stocktake",
+          "name": "条码盘点连接插件",
+          "nameEn": "Barcode Counting Connector Plugin",
+          "description": "连接物流运输常用业务系统的条码盘点插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Barcode Counting workflows in Logistics & Transportation, with configurable invocation and result callbacks.",
+          "tags": [
+            "logistics"
+          ],
+          "sortOrder": 60
+        },
+        {
+          "itemCode": "plugin-logistics-customs-starter",
+          "categoryCode": "plugin-logistics-customs",
+          "name": "跨境关务连接插件",
+          "nameEn": "Cross-border Customs Connector Plugin",
+          "description": "连接物流运输常用业务系统的跨境关务插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Cross-border Customs workflows in Logistics & Transportation, with configurable invocation and result callbacks.",
+          "tags": [
+            "logistics"
+          ],
+          "sortOrder": 70
+        },
+        {
+          "itemCode": "plugin-logistics-customs-declaration-starter",
+          "categoryCode": "plugin-logistics-customs-declaration",
+          "name": "报关平台连接插件",
+          "nameEn": "Customs Platforms Connector Plugin",
+          "description": "连接物流运输常用业务系统的报关平台插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Customs Platforms workflows in Logistics & Transportation, with configurable invocation and result callbacks.",
+          "tags": [
+            "logistics"
+          ],
+          "sortOrder": 80
+        },
+        {
+          "itemCode": "plugin-logistics-customs-document-ocr-starter",
+          "categoryCode": "plugin-logistics-customs-document-ocr",
+          "name": "单证识别连接插件",
+          "nameEn": "Document OCR Connector Plugin",
+          "description": "连接物流运输常用业务系统的单证识别插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Document OCR workflows in Logistics & Transportation, with configurable invocation and result callbacks.",
+          "tags": [
+            "logistics"
+          ],
+          "sortOrder": 90
+        },
+        {
+          "itemCode": "plugin-logistics-customer-collab-starter",
+          "categoryCode": "plugin-logistics-customer-collab",
+          "name": "客服协同连接插件",
+          "nameEn": "Customer Collaboration Connector Plugin",
+          "description": "连接物流运输常用业务系统的客服协同插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Customer Collaboration workflows in Logistics & Transportation, with configurable invocation and result callbacks.",
+          "tags": [
+            "logistics"
+          ],
+          "sortOrder": 100
+        },
+        {
+          "itemCode": "plugin-logistics-customer-collab-tracking-starter",
+          "categoryCode": "plugin-logistics-customer-collab-tracking",
+          "name": "物流查询连接插件",
+          "nameEn": "Shipment Tracking Connector Plugin",
+          "description": "连接物流运输常用业务系统的物流查询插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Shipment Tracking workflows in Logistics & Transportation, with configurable invocation and result callbacks.",
+          "tags": [
+            "logistics"
+          ],
+          "sortOrder": 110
+        },
+        {
+          "itemCode": "plugin-logistics-customer-collab-exception-tickets-starter",
+          "categoryCode": "plugin-logistics-customer-collab-exception-tickets",
+          "name": "异常工单连接插件",
+          "nameEn": "Exception Tickets Connector Plugin",
+          "description": "连接物流运输常用业务系统的异常工单插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Exception Tickets workflows in Logistics & Transportation, with configurable invocation and result callbacks.",
+          "tags": [
+            "logistics"
+          ],
+          "sortOrder": 120
+        }
+      ]
+    },
+    {
+      "templateCode": "plugins-hospitality-tourism",
+      "industryCode": "hospitality-tourism",
+      "industryName": "住宿餐饮与文旅",
+      "industryNameEn": "Hospitality & Tourism",
+      "name": "住宿餐饮与文旅插件行业数据模板",
+      "nameEn": "Hospitality & Tourism Plugin Data Template",
+      "description": "按行业和已配置分类一键初始化住宿餐饮与文旅的插件模板数据；初始化前需先完成对应行业分类初始化。",
+      "descriptionEn": "Initialize Hospitality & Tourism plugin data template data for the configured categories in one step; initialize the matching industry categories first.",
+      "version": "1.0.0",
+      "sortOrder": 100,
+      "quickStart": false,
+      "requiredCategoryCodes": [
+        "plugin-hospitality-tourism-hotel-pms",
+        "plugin-hospitality-tourism-hotel-pms-pms",
+        "plugin-hospitality-tourism-hotel-pms-guest-services",
+        "plugin-hospitality-tourism-dining-systems",
+        "plugin-hospitality-tourism-dining-systems-ordering-pos",
+        "plugin-hospitality-tourism-dining-systems-kitchen-supply",
+        "plugin-hospitality-tourism-travel-platform",
+        "plugin-hospitality-tourism-travel-platform-ota",
+        "plugin-hospitality-tourism-travel-platform-itinerary",
+        "plugin-hospitality-tourism-member-marketing",
+        "plugin-hospitality-tourism-member-marketing-membership",
+        "plugin-hospitality-tourism-member-marketing-reviews"
+      ],
+      "itemCount": 12,
+      "items": [
+        {
+          "itemCode": "plugin-hospitality-tourism-hotel-pms-starter",
+          "categoryCode": "plugin-hospitality-tourism-hotel-pms",
+          "name": "酒店管理连接插件",
+          "nameEn": "Hotel Management Connector Plugin",
+          "description": "连接住宿餐饮与文旅常用业务系统的酒店管理插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Hotel Management workflows in Hospitality & Tourism, with configurable invocation and result callbacks.",
+          "tags": [
+            "hospitality-tourism"
+          ],
+          "sortOrder": 10
+        },
+        {
+          "itemCode": "plugin-hospitality-tourism-hotel-pms-pms-starter",
+          "categoryCode": "plugin-hospitality-tourism-hotel-pms-pms",
+          "name": "PMS 集成连接插件",
+          "nameEn": "PMS Integration Connector Plugin",
+          "description": "连接住宿餐饮与文旅常用业务系统的PMS 集成插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for PMS Integration workflows in Hospitality & Tourism, with configurable invocation and result callbacks.",
+          "tags": [
+            "hospitality-tourism"
+          ],
+          "sortOrder": 20
+        },
+        {
+          "itemCode": "plugin-hospitality-tourism-hotel-pms-guest-services-starter",
+          "categoryCode": "plugin-hospitality-tourism-hotel-pms-guest-services",
+          "name": "客房服务连接插件",
+          "nameEn": "Guest Services Connector Plugin",
+          "description": "连接住宿餐饮与文旅常用业务系统的客房服务插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Guest Services workflows in Hospitality & Tourism, with configurable invocation and result callbacks.",
+          "tags": [
+            "hospitality-tourism"
+          ],
+          "sortOrder": 30
+        },
+        {
+          "itemCode": "plugin-hospitality-tourism-dining-systems-starter",
+          "categoryCode": "plugin-hospitality-tourism-dining-systems",
+          "name": "餐饮系统连接插件",
+          "nameEn": "Dining Systems Connector Plugin",
+          "description": "连接住宿餐饮与文旅常用业务系统的餐饮系统插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Dining Systems workflows in Hospitality & Tourism, with configurable invocation and result callbacks.",
+          "tags": [
+            "hospitality-tourism"
+          ],
+          "sortOrder": 40
+        },
+        {
+          "itemCode": "plugin-hospitality-tourism-dining-systems-ordering-pos-starter",
+          "categoryCode": "plugin-hospitality-tourism-dining-systems-ordering-pos",
+          "name": "点餐收银连接插件",
+          "nameEn": "Ordering & POS Connector Plugin",
+          "description": "连接住宿餐饮与文旅常用业务系统的点餐收银插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Ordering & POS workflows in Hospitality & Tourism, with configurable invocation and result callbacks.",
+          "tags": [
+            "hospitality-tourism"
+          ],
+          "sortOrder": 50
+        },
+        {
+          "itemCode": "plugin-hospitality-tourism-dining-systems-kitchen-supply-starter",
+          "categoryCode": "plugin-hospitality-tourism-dining-systems-kitchen-supply",
+          "name": "餐饮供应链连接插件",
+          "nameEn": "Kitchen Supply Chain Connector Plugin",
+          "description": "连接住宿餐饮与文旅常用业务系统的餐饮供应链插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Kitchen Supply Chain workflows in Hospitality & Tourism, with configurable invocation and result callbacks.",
+          "tags": [
+            "hospitality-tourism"
+          ],
+          "sortOrder": 60
+        },
+        {
+          "itemCode": "plugin-hospitality-tourism-travel-platform-starter",
+          "categoryCode": "plugin-hospitality-tourism-travel-platform",
+          "name": "旅游平台连接插件",
+          "nameEn": "Travel Platforms Connector Plugin",
+          "description": "连接住宿餐饮与文旅常用业务系统的旅游平台插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Travel Platforms workflows in Hospitality & Tourism, with configurable invocation and result callbacks.",
+          "tags": [
+            "hospitality-tourism"
+          ],
+          "sortOrder": 70
+        },
+        {
+          "itemCode": "plugin-hospitality-tourism-travel-platform-ota-starter",
+          "categoryCode": "plugin-hospitality-tourism-travel-platform-ota",
+          "name": "OTA 对接连接插件",
+          "nameEn": "OTA Integration Connector Plugin",
+          "description": "连接住宿餐饮与文旅常用业务系统的OTA 对接插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for OTA Integration workflows in Hospitality & Tourism, with configurable invocation and result callbacks.",
+          "tags": [
+            "hospitality-tourism"
+          ],
+          "sortOrder": 80
+        },
+        {
+          "itemCode": "plugin-hospitality-tourism-travel-platform-itinerary-starter",
+          "categoryCode": "plugin-hospitality-tourism-travel-platform-itinerary",
+          "name": "行程管理连接插件",
+          "nameEn": "Itinerary Management Connector Plugin",
+          "description": "连接住宿餐饮与文旅常用业务系统的行程管理插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Itinerary Management workflows in Hospitality & Tourism, with configurable invocation and result callbacks.",
+          "tags": [
+            "hospitality-tourism"
+          ],
+          "sortOrder": 90
+        },
+        {
+          "itemCode": "plugin-hospitality-tourism-member-marketing-starter",
+          "categoryCode": "plugin-hospitality-tourism-member-marketing",
+          "name": "会员营销连接插件",
+          "nameEn": "Membership Marketing Connector Plugin",
+          "description": "连接住宿餐饮与文旅常用业务系统的会员营销插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Membership Marketing workflows in Hospitality & Tourism, with configurable invocation and result callbacks.",
+          "tags": [
+            "hospitality-tourism"
+          ],
+          "sortOrder": 100
+        },
+        {
+          "itemCode": "plugin-hospitality-tourism-member-marketing-membership-starter",
+          "categoryCode": "plugin-hospitality-tourism-member-marketing-membership",
+          "name": "会员系统连接插件",
+          "nameEn": "Membership Systems Connector Plugin",
+          "description": "连接住宿餐饮与文旅常用业务系统的会员系统插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Membership Systems workflows in Hospitality & Tourism, with configurable invocation and result callbacks.",
+          "tags": [
+            "hospitality-tourism"
+          ],
+          "sortOrder": 110
+        },
+        {
+          "itemCode": "plugin-hospitality-tourism-member-marketing-reviews-starter",
+          "categoryCode": "plugin-hospitality-tourism-member-marketing-reviews",
+          "name": "评价管理连接插件",
+          "nameEn": "Review Management Connector Plugin",
+          "description": "连接住宿餐饮与文旅常用业务系统的评价管理插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Review Management workflows in Hospitality & Tourism, with configurable invocation and result callbacks.",
+          "tags": [
+            "hospitality-tourism"
+          ],
+          "sortOrder": 120
+        }
+      ]
+    },
+    {
+      "templateCode": "plugins-media-culture",
+      "industryCode": "media-culture",
+      "industryName": "文化传媒",
+      "industryNameEn": "Media & Culture",
+      "name": "文化传媒插件行业数据模板",
+      "nameEn": "Media & Culture Plugin Data Template",
+      "description": "按行业和已配置分类一键初始化文化传媒的插件模板数据；初始化前需先完成对应行业分类初始化。",
+      "descriptionEn": "Initialize Media & Culture plugin data template data for the configured categories in one step; initialize the matching industry categories first.",
+      "version": "1.0.0",
+      "sortOrder": 110,
+      "quickStart": false,
+      "requiredCategoryCodes": [
+        "plugin-media-culture-content-production",
+        "plugin-media-culture-content-production-cms",
+        "plugin-media-culture-content-production-asset-library",
+        "plugin-media-culture-visual-design",
+        "plugin-media-culture-visual-design-design-tools",
+        "plugin-media-culture-visual-design-stock-copyright",
+        "plugin-media-culture-video-live",
+        "plugin-media-culture-video-live-video-editing",
+        "plugin-media-culture-video-live-live-streaming",
+        "plugin-media-culture-distribution",
+        "plugin-media-culture-distribution-multi-platform",
+        "plugin-media-culture-distribution-sentiment"
+      ],
+      "itemCount": 12,
+      "items": [
+        {
+          "itemCode": "plugin-media-culture-content-production-starter",
+          "categoryCode": "plugin-media-culture-content-production",
+          "name": "内容生产连接插件",
+          "nameEn": "Content Production Connector Plugin",
+          "description": "连接文化传媒常用业务系统的内容生产插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Content Production workflows in Media & Culture, with configurable invocation and result callbacks.",
+          "tags": [
+            "media-culture"
+          ],
+          "sortOrder": 10
+        },
+        {
+          "itemCode": "plugin-media-culture-content-production-cms-starter",
+          "categoryCode": "plugin-media-culture-content-production-cms",
+          "name": "采编系统连接插件",
+          "nameEn": "Editorial Systems Connector Plugin",
+          "description": "连接文化传媒常用业务系统的采编系统插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Editorial Systems workflows in Media & Culture, with configurable invocation and result callbacks.",
+          "tags": [
+            "media-culture"
+          ],
+          "sortOrder": 20
+        },
+        {
+          "itemCode": "plugin-media-culture-content-production-asset-library-starter",
+          "categoryCode": "plugin-media-culture-content-production-asset-library",
+          "name": "素材库连接插件",
+          "nameEn": "Asset Libraries Connector Plugin",
+          "description": "连接文化传媒常用业务系统的素材库插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Asset Libraries workflows in Media & Culture, with configurable invocation and result callbacks.",
+          "tags": [
+            "media-culture"
+          ],
+          "sortOrder": 30
+        },
+        {
+          "itemCode": "plugin-media-culture-visual-design-starter",
+          "categoryCode": "plugin-media-culture-visual-design",
+          "name": "视觉设计连接插件",
+          "nameEn": "Visual Design Connector Plugin",
+          "description": "连接文化传媒常用业务系统的视觉设计插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Visual Design workflows in Media & Culture, with configurable invocation and result callbacks.",
+          "tags": [
+            "media-culture"
+          ],
+          "sortOrder": 40
+        },
+        {
+          "itemCode": "plugin-media-culture-visual-design-design-tools-starter",
+          "categoryCode": "plugin-media-culture-visual-design-design-tools",
+          "name": "设计工具连接插件",
+          "nameEn": "Design Tools Connector Plugin",
+          "description": "连接文化传媒常用业务系统的设计工具插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Design Tools workflows in Media & Culture, with configurable invocation and result callbacks.",
+          "tags": [
+            "media-culture"
+          ],
+          "sortOrder": 50
+        },
+        {
+          "itemCode": "plugin-media-culture-visual-design-stock-copyright-starter",
+          "categoryCode": "plugin-media-culture-visual-design-stock-copyright",
+          "name": "图库版权连接插件",
+          "nameEn": "Stock & Rights Connector Plugin",
+          "description": "连接文化传媒常用业务系统的图库版权插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Stock & Rights workflows in Media & Culture, with configurable invocation and result callbacks.",
+          "tags": [
+            "media-culture"
+          ],
+          "sortOrder": 60
+        },
+        {
+          "itemCode": "plugin-media-culture-video-live-starter",
+          "categoryCode": "plugin-media-culture-video-live",
+          "name": "视频直播连接插件",
+          "nameEn": "Video & Live Connector Plugin",
+          "description": "连接文化传媒常用业务系统的视频直播插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Video & Live workflows in Media & Culture, with configurable invocation and result callbacks.",
+          "tags": [
+            "media-culture"
+          ],
+          "sortOrder": 70
+        },
+        {
+          "itemCode": "plugin-media-culture-video-live-video-editing-starter",
+          "categoryCode": "plugin-media-culture-video-live-video-editing",
+          "name": "剪辑工具连接插件",
+          "nameEn": "Editing Tools Connector Plugin",
+          "description": "连接文化传媒常用业务系统的剪辑工具插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Editing Tools workflows in Media & Culture, with configurable invocation and result callbacks.",
+          "tags": [
+            "media-culture"
+          ],
+          "sortOrder": 80
+        },
+        {
+          "itemCode": "plugin-media-culture-video-live-live-streaming-starter",
+          "categoryCode": "plugin-media-culture-video-live-live-streaming",
+          "name": "直播推流连接插件",
+          "nameEn": "Live Streaming Connector Plugin",
+          "description": "连接文化传媒常用业务系统的直播推流插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Live Streaming workflows in Media & Culture, with configurable invocation and result callbacks.",
+          "tags": [
+            "media-culture"
+          ],
+          "sortOrder": 90
+        },
+        {
+          "itemCode": "plugin-media-culture-distribution-starter",
+          "categoryCode": "plugin-media-culture-distribution",
+          "name": "分发运营连接插件",
+          "nameEn": "Distribution & Ops Connector Plugin",
+          "description": "连接文化传媒常用业务系统的分发运营插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Distribution & Ops workflows in Media & Culture, with configurable invocation and result callbacks.",
+          "tags": [
+            "media-culture"
+          ],
+          "sortOrder": 100
+        },
+        {
+          "itemCode": "plugin-media-culture-distribution-multi-platform-starter",
+          "categoryCode": "plugin-media-culture-distribution-multi-platform",
+          "name": "多平台分发连接插件",
+          "nameEn": "Multi-platform Publishing Connector Plugin",
+          "description": "连接文化传媒常用业务系统的多平台分发插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Multi-platform Publishing workflows in Media & Culture, with configurable invocation and result callbacks.",
+          "tags": [
+            "media-culture"
+          ],
+          "sortOrder": 110
+        },
+        {
+          "itemCode": "plugin-media-culture-distribution-sentiment-starter",
+          "categoryCode": "plugin-media-culture-distribution-sentiment",
+          "name": "舆情监测连接插件",
+          "nameEn": "Sentiment Monitoring Connector Plugin",
+          "description": "连接文化传媒常用业务系统的舆情监测插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Sentiment Monitoring workflows in Media & Culture, with configurable invocation and result callbacks.",
+          "tags": [
+            "media-culture"
+          ],
+          "sortOrder": 120
+        }
+      ]
+    },
+    {
+      "templateCode": "plugins-energy-environment",
+      "industryCode": "energy-environment",
+      "industryName": "能源环保",
+      "industryNameEn": "Energy & Environment",
+      "name": "能源环保插件行业数据模板",
+      "nameEn": "Energy & Environment Plugin Data Template",
+      "description": "按行业和已配置分类一键初始化能源环保的插件模板数据；初始化前需先完成对应行业分类初始化。",
+      "descriptionEn": "Initialize Energy & Environment plugin data template data for the configured categories in one step; initialize the matching industry categories first.",
+      "version": "1.0.0",
+      "sortOrder": 120,
+      "quickStart": false,
+      "requiredCategoryCodes": [
+        "plugin-energy-environment-energy-monitoring",
+        "plugin-energy-environment-energy-monitoring-energy-data",
+        "plugin-energy-environment-energy-monitoring-energy-mgmt",
+        "plugin-energy-environment-env-monitoring",
+        "plugin-energy-environment-env-monitoring-online-monitoring",
+        "plugin-energy-environment-env-monitoring-env-ledger",
+        "plugin-energy-environment-carbon-mgmt",
+        "plugin-energy-environment-carbon-mgmt-carbon-accounting",
+        "plugin-energy-environment-carbon-mgmt-carbon-trading",
+        "plugin-energy-environment-safety",
+        "plugin-energy-environment-safety-risk-control",
+        "plugin-energy-environment-safety-emergency-command"
+      ],
+      "itemCount": 12,
+      "items": [
+        {
+          "itemCode": "plugin-energy-environment-energy-monitoring-starter",
+          "categoryCode": "plugin-energy-environment-energy-monitoring",
+          "name": "能源监控连接插件",
+          "nameEn": "Energy Monitoring Connector Plugin",
+          "description": "连接能源环保常用业务系统的能源监控插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Energy Monitoring workflows in Energy & Environment, with configurable invocation and result callbacks.",
+          "tags": [
+            "energy-environment"
+          ],
+          "sortOrder": 10
+        },
+        {
+          "itemCode": "plugin-energy-environment-energy-monitoring-energy-data-starter",
+          "categoryCode": "plugin-energy-environment-energy-monitoring-energy-data",
+          "name": "能耗采集连接插件",
+          "nameEn": "Energy Data Collection Connector Plugin",
+          "description": "连接能源环保常用业务系统的能耗采集插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Energy Data Collection workflows in Energy & Environment, with configurable invocation and result callbacks.",
+          "tags": [
+            "energy-environment"
+          ],
+          "sortOrder": 20
+        },
+        {
+          "itemCode": "plugin-energy-environment-energy-monitoring-energy-mgmt-starter",
+          "categoryCode": "plugin-energy-environment-energy-monitoring-energy-mgmt",
+          "name": "能源管理连接插件",
+          "nameEn": "Energy Management Connector Plugin",
+          "description": "连接能源环保常用业务系统的能源管理插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Energy Management workflows in Energy & Environment, with configurable invocation and result callbacks.",
+          "tags": [
+            "energy-environment"
+          ],
+          "sortOrder": 30
+        },
+        {
+          "itemCode": "plugin-energy-environment-env-monitoring-starter",
+          "categoryCode": "plugin-energy-environment-env-monitoring",
+          "name": "环保监测连接插件",
+          "nameEn": "Environmental Monitoring Connector Plugin",
+          "description": "连接能源环保常用业务系统的环保监测插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Environmental Monitoring workflows in Energy & Environment, with configurable invocation and result callbacks.",
+          "tags": [
+            "energy-environment"
+          ],
+          "sortOrder": 40
+        },
+        {
+          "itemCode": "plugin-energy-environment-env-monitoring-online-monitoring-starter",
+          "categoryCode": "plugin-energy-environment-env-monitoring-online-monitoring",
+          "name": "在线监测连接插件",
+          "nameEn": "Online Monitoring Connector Plugin",
+          "description": "连接能源环保常用业务系统的在线监测插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Online Monitoring workflows in Energy & Environment, with configurable invocation and result callbacks.",
+          "tags": [
+            "energy-environment"
+          ],
+          "sortOrder": 50
+        },
+        {
+          "itemCode": "plugin-energy-environment-env-monitoring-env-ledger-starter",
+          "categoryCode": "plugin-energy-environment-env-monitoring-env-ledger",
+          "name": "环保台账连接插件",
+          "nameEn": "Environmental Ledgers Connector Plugin",
+          "description": "连接能源环保常用业务系统的环保台账插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Environmental Ledgers workflows in Energy & Environment, with configurable invocation and result callbacks.",
+          "tags": [
+            "energy-environment"
+          ],
+          "sortOrder": 60
+        },
+        {
+          "itemCode": "plugin-energy-environment-carbon-mgmt-starter",
+          "categoryCode": "plugin-energy-environment-carbon-mgmt",
+          "name": "碳管理连接插件",
+          "nameEn": "Carbon Management Connector Plugin",
+          "description": "连接能源环保常用业务系统的碳管理插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Carbon Management workflows in Energy & Environment, with configurable invocation and result callbacks.",
+          "tags": [
+            "energy-environment"
+          ],
+          "sortOrder": 70
+        },
+        {
+          "itemCode": "plugin-energy-environment-carbon-mgmt-carbon-accounting-starter",
+          "categoryCode": "plugin-energy-environment-carbon-mgmt-carbon-accounting",
+          "name": "碳核算连接插件",
+          "nameEn": "Carbon Accounting Connector Plugin",
+          "description": "连接能源环保常用业务系统的碳核算插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Carbon Accounting workflows in Energy & Environment, with configurable invocation and result callbacks.",
+          "tags": [
+            "energy-environment"
+          ],
+          "sortOrder": 80
+        },
+        {
+          "itemCode": "plugin-energy-environment-carbon-mgmt-carbon-trading-starter",
+          "categoryCode": "plugin-energy-environment-carbon-mgmt-carbon-trading",
+          "name": "碳交易连接插件",
+          "nameEn": "Carbon Trading Connector Plugin",
+          "description": "连接能源环保常用业务系统的碳交易插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Carbon Trading workflows in Energy & Environment, with configurable invocation and result callbacks.",
+          "tags": [
+            "energy-environment"
+          ],
+          "sortOrder": 90
+        },
+        {
+          "itemCode": "plugin-energy-environment-safety-starter",
+          "categoryCode": "plugin-energy-environment-safety",
+          "name": "安全生产连接插件",
+          "nameEn": "Workplace Safety Connector Plugin",
+          "description": "连接能源环保常用业务系统的安全生产插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Workplace Safety workflows in Energy & Environment, with configurable invocation and result callbacks.",
+          "tags": [
+            "energy-environment"
+          ],
+          "sortOrder": 100
+        },
+        {
+          "itemCode": "plugin-energy-environment-safety-risk-control-starter",
+          "categoryCode": "plugin-energy-environment-safety-risk-control",
+          "name": "风险管控连接插件",
+          "nameEn": "Risk Control Connector Plugin",
+          "description": "连接能源环保常用业务系统的风险管控插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Risk Control workflows in Energy & Environment, with configurable invocation and result callbacks.",
+          "tags": [
+            "energy-environment"
+          ],
+          "sortOrder": 110
+        },
+        {
+          "itemCode": "plugin-energy-environment-safety-emergency-command-starter",
+          "categoryCode": "plugin-energy-environment-safety-emergency-command",
+          "name": "应急指挥连接插件",
+          "nameEn": "Emergency Command Connector Plugin",
+          "description": "连接能源环保常用业务系统的应急指挥插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Emergency Command workflows in Energy & Environment, with configurable invocation and result callbacks.",
+          "tags": [
+            "energy-environment"
+          ],
+          "sortOrder": 120
+        }
+      ]
+    },
+    {
+      "templateCode": "plugins-agriculture-forestry-fishery",
+      "industryCode": "agriculture-forestry-fishery",
+      "industryName": "农林牧渔",
+      "industryNameEn": "Agriculture, Forestry & Fishery",
+      "name": "农林牧渔插件行业数据模板",
+      "nameEn": "Agriculture, Forestry & Fishery Plugin Data Template",
+      "description": "按行业和已配置分类一键初始化农林牧渔的插件模板数据；初始化前需先完成对应行业分类初始化。",
+      "descriptionEn": "Initialize Agriculture, Forestry & Fishery plugin data template data for the configured categories in one step; initialize the matching industry categories first.",
+      "version": "1.0.0",
+      "sortOrder": 130,
+      "quickStart": false,
+      "requiredCategoryCodes": [
+        "plugin-agriculture-forestry-fishery-agri-production",
+        "plugin-agriculture-forestry-fishery-agri-production-agri-iot",
+        "plugin-agriculture-forestry-fishery-agri-production-farming-mgmt",
+        "plugin-agriculture-forestry-fishery-breeding",
+        "plugin-agriculture-forestry-fishery-breeding-environment-monitor",
+        "plugin-agriculture-forestry-fishery-breeding-breeding-records",
+        "plugin-agriculture-forestry-fishery-agri-commerce",
+        "plugin-agriculture-forestry-fishery-agri-commerce-traceability",
+        "plugin-agriculture-forestry-fishery-agri-commerce-ecommerce",
+        "plugin-agriculture-forestry-fishery-forestry",
+        "plugin-agriculture-forestry-fishery-forestry-forest-monitor",
+        "plugin-agriculture-forestry-fishery-forestry-patrol-system"
+      ],
+      "itemCount": 12,
+      "items": [
+        {
+          "itemCode": "plugin-agriculture-forestry-fishery-agri-production-starter",
+          "categoryCode": "plugin-agriculture-forestry-fishery-agri-production",
+          "name": "农业生产连接插件",
+          "nameEn": "Agricultural Production Connector Plugin",
+          "description": "连接农林牧渔常用业务系统的农业生产插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Agricultural Production workflows in Agriculture, Forestry & Fishery, with configurable invocation and result callbacks.",
+          "tags": [
+            "agriculture-forestry-fishery"
+          ],
+          "sortOrder": 10
+        },
+        {
+          "itemCode": "plugin-agriculture-forestry-fishery-agri-production-agri-iot-starter",
+          "categoryCode": "plugin-agriculture-forestry-fishery-agri-production-agri-iot",
+          "name": "农机物联网连接插件",
+          "nameEn": "Agricultural IoT Connector Plugin",
+          "description": "连接农林牧渔常用业务系统的农机物联网插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Agricultural IoT workflows in Agriculture, Forestry & Fishery, with configurable invocation and result callbacks.",
+          "tags": [
+            "agriculture-forestry-fishery"
+          ],
+          "sortOrder": 20
+        },
+        {
+          "itemCode": "plugin-agriculture-forestry-fishery-agri-production-farming-mgmt-starter",
+          "categoryCode": "plugin-agriculture-forestry-fishery-agri-production-farming-mgmt",
+          "name": "农事管理连接插件",
+          "nameEn": "Farm Management Connector Plugin",
+          "description": "连接农林牧渔常用业务系统的农事管理插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Farm Management workflows in Agriculture, Forestry & Fishery, with configurable invocation and result callbacks.",
+          "tags": [
+            "agriculture-forestry-fishery"
+          ],
+          "sortOrder": 30
+        },
+        {
+          "itemCode": "plugin-agriculture-forestry-fishery-breeding-starter",
+          "categoryCode": "plugin-agriculture-forestry-fishery-breeding",
+          "name": "养殖管理连接插件",
+          "nameEn": "Breeding Management Connector Plugin",
+          "description": "连接农林牧渔常用业务系统的养殖管理插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Breeding Management workflows in Agriculture, Forestry & Fishery, with configurable invocation and result callbacks.",
+          "tags": [
+            "agriculture-forestry-fishery"
+          ],
+          "sortOrder": 40
+        },
+        {
+          "itemCode": "plugin-agriculture-forestry-fishery-breeding-environment-monitor-starter",
+          "categoryCode": "plugin-agriculture-forestry-fishery-breeding-environment-monitor",
+          "name": "环境监控连接插件",
+          "nameEn": "Environment Monitoring Connector Plugin",
+          "description": "连接农林牧渔常用业务系统的环境监控插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Environment Monitoring workflows in Agriculture, Forestry & Fishery, with configurable invocation and result callbacks.",
+          "tags": [
+            "agriculture-forestry-fishery"
+          ],
+          "sortOrder": 50
+        },
+        {
+          "itemCode": "plugin-agriculture-forestry-fishery-breeding-breeding-records-starter",
+          "categoryCode": "plugin-agriculture-forestry-fishery-breeding-breeding-records",
+          "name": "养殖档案连接插件",
+          "nameEn": "Breeding Records Connector Plugin",
+          "description": "连接农林牧渔常用业务系统的养殖档案插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Breeding Records workflows in Agriculture, Forestry & Fishery, with configurable invocation and result callbacks.",
+          "tags": [
+            "agriculture-forestry-fishery"
+          ],
+          "sortOrder": 60
+        },
+        {
+          "itemCode": "plugin-agriculture-forestry-fishery-agri-commerce-starter",
+          "categoryCode": "plugin-agriculture-forestry-fishery-agri-commerce",
+          "name": "农品流通连接插件",
+          "nameEn": "Agri-product Distribution Connector Plugin",
+          "description": "连接农林牧渔常用业务系统的农品流通插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Agri-product Distribution workflows in Agriculture, Forestry & Fishery, with configurable invocation and result callbacks.",
+          "tags": [
+            "agriculture-forestry-fishery"
+          ],
+          "sortOrder": 70
+        },
+        {
+          "itemCode": "plugin-agriculture-forestry-fishery-agri-commerce-traceability-starter",
+          "categoryCode": "plugin-agriculture-forestry-fishery-agri-commerce-traceability",
+          "name": "溯源系统连接插件",
+          "nameEn": "Traceability Systems Connector Plugin",
+          "description": "连接农林牧渔常用业务系统的溯源系统插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Traceability Systems workflows in Agriculture, Forestry & Fishery, with configurable invocation and result callbacks.",
+          "tags": [
+            "agriculture-forestry-fishery"
+          ],
+          "sortOrder": 80
+        },
+        {
+          "itemCode": "plugin-agriculture-forestry-fishery-agri-commerce-ecommerce-starter",
+          "categoryCode": "plugin-agriculture-forestry-fishery-agri-commerce-ecommerce",
+          "name": "电商平台连接插件",
+          "nameEn": "E-commerce Platforms Connector Plugin",
+          "description": "连接农林牧渔常用业务系统的电商平台插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for E-commerce Platforms workflows in Agriculture, Forestry & Fishery, with configurable invocation and result callbacks.",
+          "tags": [
+            "agriculture-forestry-fishery"
+          ],
+          "sortOrder": 90
+        },
+        {
+          "itemCode": "plugin-agriculture-forestry-fishery-forestry-starter",
+          "categoryCode": "plugin-agriculture-forestry-fishery-forestry",
+          "name": "林业生态连接插件",
+          "nameEn": "Forestry & Ecology Connector Plugin",
+          "description": "连接农林牧渔常用业务系统的林业生态插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Forestry & Ecology workflows in Agriculture, Forestry & Fishery, with configurable invocation and result callbacks.",
+          "tags": [
+            "agriculture-forestry-fishery"
+          ],
+          "sortOrder": 100
+        },
+        {
+          "itemCode": "plugin-agriculture-forestry-fishery-forestry-forest-monitor-starter",
+          "categoryCode": "plugin-agriculture-forestry-fishery-forestry-forest-monitor",
+          "name": "林草监测连接插件",
+          "nameEn": "Forest Monitoring Connector Plugin",
+          "description": "连接农林牧渔常用业务系统的林草监测插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Forest Monitoring workflows in Agriculture, Forestry & Fishery, with configurable invocation and result callbacks.",
+          "tags": [
+            "agriculture-forestry-fishery"
+          ],
+          "sortOrder": 110
+        },
+        {
+          "itemCode": "plugin-agriculture-forestry-fishery-forestry-patrol-system-starter",
+          "categoryCode": "plugin-agriculture-forestry-fishery-forestry-patrol-system",
+          "name": "巡护系统连接插件",
+          "nameEn": "Patrol Systems Connector Plugin",
+          "description": "连接农林牧渔常用业务系统的巡护系统插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Patrol Systems workflows in Agriculture, Forestry & Fishery, with configurable invocation and result callbacks.",
+          "tags": [
+            "agriculture-forestry-fishery"
+          ],
+          "sortOrder": 120
+        }
+      ]
+    },
+    {
+      "templateCode": "plugins-scientific-research",
+      "industryCode": "scientific-research",
+      "industryName": "科学研究",
+      "industryNameEn": "Scientific Research",
+      "name": "科学研究插件行业数据模板",
+      "nameEn": "Scientific Research Plugin Data Template",
+      "description": "按行业和已配置分类一键初始化科学研究的插件模板数据；初始化前需先完成对应行业分类初始化。",
+      "descriptionEn": "Initialize Scientific Research plugin data template data for the configured categories in one step; initialize the matching industry categories first.",
+      "version": "1.0.0",
+      "sortOrder": 140,
+      "quickStart": false,
+      "requiredCategoryCodes": [
+        "plugin-scientific-research-research-tools",
+        "plugin-scientific-research-research-tools-reference-mgmt",
+        "plugin-scientific-research-research-tools-elab-notebook",
+        "plugin-scientific-research-data-analysis",
+        "plugin-scientific-research-data-analysis-statistics",
+        "plugin-scientific-research-data-analysis-compute-platform",
+        "plugin-scientific-research-academic-services",
+        "plugin-scientific-research-academic-services-plagiarism-check",
+        "plugin-scientific-research-academic-services-submission-system",
+        "plugin-scientific-research-project-mgmt",
+        "plugin-scientific-research-project-mgmt-research-projects",
+        "plugin-scientific-research-project-mgmt-funding-mgmt"
+      ],
+      "itemCount": 12,
+      "items": [
+        {
+          "itemCode": "plugin-scientific-research-research-tools-starter",
+          "categoryCode": "plugin-scientific-research-research-tools",
+          "name": "科研工具连接插件",
+          "nameEn": "Research Tools Connector Plugin",
+          "description": "连接科学研究常用业务系统的科研工具插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Research Tools workflows in Scientific Research, with configurable invocation and result callbacks.",
+          "tags": [
+            "scientific-research"
+          ],
+          "sortOrder": 10
+        },
+        {
+          "itemCode": "plugin-scientific-research-research-tools-reference-mgmt-starter",
+          "categoryCode": "plugin-scientific-research-research-tools-reference-mgmt",
+          "name": "文献管理连接插件",
+          "nameEn": "Reference Management Connector Plugin",
+          "description": "连接科学研究常用业务系统的文献管理插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Reference Management workflows in Scientific Research, with configurable invocation and result callbacks.",
+          "tags": [
+            "scientific-research"
+          ],
+          "sortOrder": 20
+        },
+        {
+          "itemCode": "plugin-scientific-research-research-tools-elab-notebook-starter",
+          "categoryCode": "plugin-scientific-research-research-tools-elab-notebook",
+          "name": "实验记录连接插件",
+          "nameEn": "Electronic Lab Notebooks Connector Plugin",
+          "description": "连接科学研究常用业务系统的实验记录插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Electronic Lab Notebooks workflows in Scientific Research, with configurable invocation and result callbacks.",
+          "tags": [
+            "scientific-research"
+          ],
+          "sortOrder": 30
+        },
+        {
+          "itemCode": "plugin-scientific-research-data-analysis-starter",
+          "categoryCode": "plugin-scientific-research-data-analysis",
+          "name": "数据分析连接插件",
+          "nameEn": "Data Analysis Connector Plugin",
+          "description": "连接科学研究常用业务系统的数据分析插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Data Analysis workflows in Scientific Research, with configurable invocation and result callbacks.",
+          "tags": [
+            "scientific-research"
+          ],
+          "sortOrder": 40
+        },
+        {
+          "itemCode": "plugin-scientific-research-data-analysis-statistics-starter",
+          "categoryCode": "plugin-scientific-research-data-analysis-statistics",
+          "name": "统计软件连接插件",
+          "nameEn": "Statistics Software Connector Plugin",
+          "description": "连接科学研究常用业务系统的统计软件插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Statistics Software workflows in Scientific Research, with configurable invocation and result callbacks.",
+          "tags": [
+            "scientific-research"
+          ],
+          "sortOrder": 50
+        },
+        {
+          "itemCode": "plugin-scientific-research-data-analysis-compute-platform-starter",
+          "categoryCode": "plugin-scientific-research-data-analysis-compute-platform",
+          "name": "计算平台连接插件",
+          "nameEn": "Compute Platforms Connector Plugin",
+          "description": "连接科学研究常用业务系统的计算平台插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Compute Platforms workflows in Scientific Research, with configurable invocation and result callbacks.",
+          "tags": [
+            "scientific-research"
+          ],
+          "sortOrder": 60
+        },
+        {
+          "itemCode": "plugin-scientific-research-academic-services-starter",
+          "categoryCode": "plugin-scientific-research-academic-services",
+          "name": "学术服务连接插件",
+          "nameEn": "Academic Services Connector Plugin",
+          "description": "连接科学研究常用业务系统的学术服务插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Academic Services workflows in Scientific Research, with configurable invocation and result callbacks.",
+          "tags": [
+            "scientific-research"
+          ],
+          "sortOrder": 70
+        },
+        {
+          "itemCode": "plugin-scientific-research-academic-services-plagiarism-check-starter",
+          "categoryCode": "plugin-scientific-research-academic-services-plagiarism-check",
+          "name": "论文查重连接插件",
+          "nameEn": "Plagiarism Checking Connector Plugin",
+          "description": "连接科学研究常用业务系统的论文查重插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Plagiarism Checking workflows in Scientific Research, with configurable invocation and result callbacks.",
+          "tags": [
+            "scientific-research"
+          ],
+          "sortOrder": 80
+        },
+        {
+          "itemCode": "plugin-scientific-research-academic-services-submission-system-starter",
+          "categoryCode": "plugin-scientific-research-academic-services-submission-system",
+          "name": "投稿系统连接插件",
+          "nameEn": "Submission Systems Connector Plugin",
+          "description": "连接科学研究常用业务系统的投稿系统插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Submission Systems workflows in Scientific Research, with configurable invocation and result callbacks.",
+          "tags": [
+            "scientific-research"
+          ],
+          "sortOrder": 90
+        },
+        {
+          "itemCode": "plugin-scientific-research-project-mgmt-starter",
+          "categoryCode": "plugin-scientific-research-project-mgmt",
+          "name": "项目管理连接插件",
+          "nameEn": "Project Management Connector Plugin",
+          "description": "连接科学研究常用业务系统的项目管理插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Project Management workflows in Scientific Research, with configurable invocation and result callbacks.",
+          "tags": [
+            "scientific-research"
+          ],
+          "sortOrder": 100
+        },
+        {
+          "itemCode": "plugin-scientific-research-project-mgmt-research-projects-starter",
+          "categoryCode": "plugin-scientific-research-project-mgmt-research-projects",
+          "name": "科研项目连接插件",
+          "nameEn": "Research Projects Connector Plugin",
+          "description": "连接科学研究常用业务系统的科研项目插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Research Projects workflows in Scientific Research, with configurable invocation and result callbacks.",
+          "tags": [
+            "scientific-research"
+          ],
+          "sortOrder": 110
+        },
+        {
+          "itemCode": "plugin-scientific-research-project-mgmt-funding-mgmt-starter",
+          "categoryCode": "plugin-scientific-research-project-mgmt-funding-mgmt",
+          "name": "经费管理连接插件",
+          "nameEn": "Funding Management Connector Plugin",
+          "description": "连接科学研究常用业务系统的经费管理插件，支持配置化调用与结果回传。",
+          "descriptionEn": "Connector plugin for Funding Management workflows in Scientific Research, with configurable invocation and result callbacks.",
+          "tags": [
+            "scientific-research"
+          ],
+          "sortOrder": 120
+        }
+      ]
+    }
+  ]
+}

@@ -64,7 +64,7 @@
     },
     {
       "path": "src/api/plugins-admin.ts",
-      "sha256": "c1850dc72d84907f2bb22f72d7b8f80dc83d8c026c31e7298a4a77f1783a1220"
+      "sha256": "5977d75ad3a18db500aa46856599d78f063621b13be0305f9ddce261dac0c608"
     },
     {
       "path": "src/auth/index.ts",
@@ -85,6 +85,30 @@
     {
       "path": "src/sdk.ts",
       "sha256": "b32a0549bfc13ebaafcd99e3447af48f652c1187c99591ad6d4c89d72425ad31"
+    },
+    {
+      "path": "src/types/apply-category-template-command.ts",
+      "sha256": "10d37d8f94b347e4305116826a8cd9864d9e92949fa59346cb3fcf3633afa34a"
+    },
+    {
+      "path": "src/types/category-template-apply-result.ts",
+      "sha256": "dbdb4558225dbf6e1a7781b9655129dfce3de5472e4adc126d2ea1589da19198"
+    },
+    {
+      "path": "src/types/category-template-catalog.ts",
+      "sha256": "4d3afc3628b0146d8ce6779b52a1a12e69361bc76dd1b214f1afd4eb9cbd7119"
+    },
+    {
+      "path": "src/types/category-template-industry-record.ts",
+      "sha256": "97e60d14b38bd4f9f79bca66a68fe21405a8cac06343019eab97b6d7e94094f5"
+    },
+    {
+      "path": "src/types/category-template-node-record.ts",
+      "sha256": "cd481969ca2b961dffbd5d0fd1e6cced4836206994ae85bacddbf50f682dbbdf"
+    },
+    {
+      "path": "src/types/category-template-record.ts",
+      "sha256": "b4b9fe287624865c80fe0c0997818f94a0d6f1f1652e2d44629f7f1f60132c0b"
     },
     {
       "path": "src/types/common.ts",
@@ -116,7 +140,7 @@
     },
     {
       "path": "src/types/index.ts",
-      "sha256": "8c0a76b7f075da993f0052dc2af4421d963da64fc8478a304c51a88ac9df156d"
+      "sha256": "a42234e2b022c47d0a2865d40ccf2c2bb61f3ab31e105ea6530fda4ac1a8f782"
     },
     {
       "path": "src/types/move-plugin-category-command.ts",
@@ -181,6 +205,14 @@
     {
       "path": "src/types/plugin-summary.ts",
       "sha256": "92bef570a3a9d3460effca081a445e3363ec1c0af7e8aebc8c2300e1eedf54ec"
+    },
+    {
+      "path": "src/types/plugins-admin-category-templates-apply-response.ts",
+      "sha256": "b840a928e414d87cc7bd4d5d0fa13db0a0a49dc3aa3860946f918127f19af1fa"
+    },
+    {
+      "path": "src/types/plugins-admin-category-templates-retrieve-response.ts",
+      "sha256": "24619389688ddc87013672b1a2d9e0a8dfb67f8887d51bdab2e9763f9dced43e"
     },
     {
       "path": "src/types/plugins-admin-create-category-response201.ts",
