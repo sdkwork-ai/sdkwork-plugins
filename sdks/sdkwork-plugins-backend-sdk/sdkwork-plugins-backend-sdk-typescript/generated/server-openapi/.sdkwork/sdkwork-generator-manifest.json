@@ -64,7 +64,7 @@
     },
     {
       "path": "src/api/plugins-admin.ts",
-      "sha256": "5977d75ad3a18db500aa46856599d78f063621b13be0305f9ddce261dac0c608"
+      "sha256": "65c0bca40eef91076b422b81e0206e30242f98b78134d85f263547ba899d9b36"
     },
     {
       "path": "src/auth/index.ts",
@@ -89,6 +89,10 @@
     {
       "path": "src/types/apply-category-template-command.ts",
       "sha256": "10d37d8f94b347e4305116826a8cd9864d9e92949fa59346cb3fcf3633afa34a"
+    },
+    {
+      "path": "src/types/apply-data-template-command.ts",
+      "sha256": "a8f082a984309422e2086d393f12369b4491fed28afa6a6f5ede961a2db57f7b"
     },
     {
       "path": "src/types/category-template-apply-result.ts",
@@ -123,6 +127,22 @@
       "sha256": "900f8a4d41e4e5ab9d2a62d6e3ce46601879019fc70ddc14200c91efdd7fcd92"
     },
     {
+      "path": "src/types/data-template-apply-result.ts",
+      "sha256": "68275a6f6c6ff277ca405c4cfeef38195df50a99b8b11dd2b25c8b5ddb70d781"
+    },
+    {
+      "path": "src/types/data-template-catalog.ts",
+      "sha256": "73cbc0e0e00299a7dda096e6e1aed907f4e570dad7cfe3f0eb599600051ea36e"
+    },
+    {
+      "path": "src/types/data-template-item-record.ts",
+      "sha256": "9e1bce90f862837d008a869a35c3a4a79a7436fdb52de4630fe348d3fb1086ce"
+    },
+    {
+      "path": "src/types/data-template-record.ts",
+      "sha256": "f10cbd43dae46ea27c2e6b50dfe17ec00aeac2d37e916898f78abd6e9268fd09"
+    },
+    {
       "path": "src/types/featured-shelf-item-record.ts",
       "sha256": "aeb09da0b5e9c5fc4f35c733f0174766b5c71cbab8171b659caf7cc9e777cd14"
     },
@@ -140,7 +160,7 @@
     },
     {
       "path": "src/types/index.ts",
-      "sha256": "a42234e2b022c47d0a2865d40ccf2c2bb61f3ab31e105ea6530fda4ac1a8f782"
+      "sha256": "db2db3e546c783b6edbd156ea9505ef44a49d1f71b0ef2cf1afc109d66a9d09f"
     },
     {
       "path": "src/types/move-plugin-category-command.ts",
@@ -221,6 +241,14 @@
     {
       "path": "src/types/plugins-admin-create-response201.ts",
       "sha256": "86d79ba174cc11fcd54e56851d1794b6a48d672e78c8db373968e23205574f2c"
+    },
+    {
+      "path": "src/types/plugins-admin-data-templates-apply-response.ts",
+      "sha256": "23cf4558e2584d2d2ed66c78aa2e4204dd94de9518a832f3449e36310ad83bd2"
+    },
+    {
+      "path": "src/types/plugins-admin-data-templates-retrieve-response.ts",
+      "sha256": "c09eb2a7c70225c6d66fe1d2181430cecada82051e3a567114b5c59c70fe1768"
     },
     {
       "path": "src/types/plugins-admin-featured-shelves-import-public-response.ts",

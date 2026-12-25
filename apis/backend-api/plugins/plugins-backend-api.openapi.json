@@ -3506,6 +3506,251 @@
           }
         }
       }
+    },
+    "/backend/v3/api/plugin_templates": {
+      "get": {
+        "tags": [
+          "pluginsAdmin"
+        ],
+        "summary": "Plugins pluginsAdmin.dataTemplates.retrieve",
+        "operationId": "pluginsAdmin.dataTemplates.retrieve",
+        "description": "Returns the backend-maintained, versioned industry plugin data template catalog. Each template names its required category codes, its items map to those configured categories, and initialization is only allowed after the matching category template exists.",
+        "security": [
+          {
+            "AuthToken": [],
+            "AccessToken": []
+          }
+        ],
+        "x-sdkwork-owner": "sdkwork-plugins",
+        "x-sdkwork-api-authority": "sdkwork-plugins.backend",
+        "x-sdkwork-domain": "intelligence",
+        "x-sdkwork-resource": "pluginsAdmin",
+        "x-sdkwork-public": false,
+        "x-sdkwork-api-surface": "backend-api",
+        "x-sdkwork-request-context": "WebRequestContext",
+        "x-sdkwork-permission": "plugins.admin.plugin.read",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SdkWorkApiResponse"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "data"
+                      ],
+                      "properties": {
+                        "data": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "item"
+                          ],
+                          "properties": {
+                            "item": {
+                              "$ref": "#/components/schemas/DataTemplateCatalog"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Problem detail",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Problem detail",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Problem detail",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Problem detail",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Problem detail",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/backend/v3/api/plugin_templates/{templateCode}/apply": {
+      "post": {
+        "tags": [
+          "pluginsAdmin"
+        ],
+        "summary": "Plugins pluginsAdmin.dataTemplates.apply",
+        "operationId": "pluginsAdmin.dataTemplates.apply",
+        "description": "Initializes one backend-maintained industry plugin data template into the caller exact login scope. The matching industry category template MUST already be initialized; missing prerequisite category codes fail before any plugin is written. Existing plugin keys are reused untouched so re-applying is idempotent.",
+        "security": [
+          {
+            "AuthToken": [],
+            "AccessToken": []
+          }
+        ],
+        "x-sdkwork-owner": "sdkwork-plugins",
+        "x-sdkwork-api-authority": "sdkwork-plugins.backend",
+        "x-sdkwork-domain": "intelligence",
+        "x-sdkwork-resource": "pluginsAdmin",
+        "x-sdkwork-public": false,
+        "x-sdkwork-api-surface": "backend-api",
+        "x-sdkwork-request-context": "WebRequestContext",
+        "x-sdkwork-permission": "plugins.admin.plugin.manage",
+        "parameters": [
+          {
+            "name": "templateCode",
+            "in": "path",
+            "required": true,
+            "description": "Stable data template code from the plugin data template catalog.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9_-]{0,127}$",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplyDataTemplateCommand"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SdkWorkApiResponse"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "data"
+                      ],
+                      "properties": {
+                        "data": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "item"
+                          ],
+                          "properties": {
+                            "item": {
+                              "$ref": "#/components/schemas/DataTemplateApplyResult"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Problem detail",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Problem detail",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Problem detail",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Problem detail",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Problem detail",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -6077,6 +6322,244 @@
             "items": {
               "$ref": "#/components/schemas/PluginCategoryRecord"
             }
+          }
+        }
+      },
+      "DataTemplateItemRecord": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "itemCode",
+          "categoryCode",
+          "name",
+          "nameEn",
+          "description",
+          "descriptionEn",
+          "tags",
+          "sortOrder"
+        ],
+        "properties": {
+          "itemCode": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "categoryCode": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "nameEn": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "descriptionEn": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "default": []
+          },
+          "sortOrder": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "DataTemplateRecord": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "templateCode",
+          "industryCode",
+          "industryName",
+          "industryNameEn",
+          "name",
+          "nameEn",
+          "description",
+          "descriptionEn",
+          "version",
+          "sortOrder",
+          "quickStart",
+          "requiredCategoryCodes",
+          "itemCount",
+          "items"
+        ],
+        "properties": {
+          "templateCode": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "industryCode": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "industryName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "industryNameEn": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "nameEn": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1
+          },
+          "descriptionEn": {
+            "type": "string",
+            "minLength": 1
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "sortOrder": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "quickStart": {
+            "type": "boolean"
+          },
+          "requiredCategoryCodes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "itemCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DataTemplateItemRecord"
+            }
+          }
+        }
+      },
+      "DataTemplateCatalog": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "catalogVersion",
+          "updatedAt",
+          "industries",
+          "templates"
+        ],
+        "properties": {
+          "catalogVersion": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "industries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CategoryTemplateIndustryRecord"
+            }
+          },
+          "templates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DataTemplateRecord"
+            }
+          }
+        }
+      },
+      "ApplyDataTemplateCommand": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [],
+        "properties": {
+          "locale": {
+            "type": "string",
+            "enum": [
+              "zh-CN",
+              "en-US"
+            ],
+            "description": "Language of the created data records; defaults to zh-CN."
+          }
+        }
+      },
+      "DataTemplateApplyResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "templateCode",
+          "templateVersion",
+          "industryCode",
+          "createdCount",
+          "reusedCount",
+          "totalCount"
+        ],
+        "properties": {
+          "templateCode": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "templateVersion": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "industryCode": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "createdCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "reusedCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "totalCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
           }
         }
       }

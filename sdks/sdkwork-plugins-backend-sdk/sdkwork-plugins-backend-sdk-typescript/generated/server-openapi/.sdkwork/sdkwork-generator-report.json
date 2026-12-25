@@ -12,7 +12,7 @@
   "mode": "apply",
   "hasChanges": true,
   "hasDestructiveChanges": false,
-  "changeFingerprint": "c2bf9cd93314484484b1c2389c19924688fbfe6c432e81119230ddfa333cfb26",
+  "changeFingerprint": "9b5f8e23f41773e6878ebef3ffb66dfefe5a094a82bd88b1b5c26762b3dd4b0f",
   "changeImpact": {
     "schemaVersion": 1,
     "areas": [
@@ -29,15 +29,14 @@
       {
         "area": "models",
         "paths": [
-          "src/types/apply-category-template-command.ts",
-          "src/types/category-template-apply-result.ts",
-          "src/types/category-template-catalog.ts",
-          "src/types/category-template-industry-record.ts",
-          "src/types/category-template-node-record.ts",
-          "src/types/category-template-record.ts",
+          "src/types/apply-data-template-command.ts",
+          "src/types/data-template-apply-result.ts",
+          "src/types/data-template-catalog.ts",
+          "src/types/data-template-item-record.ts",
+          "src/types/data-template-record.ts",
           "src/types/index.ts",
-          "src/types/plugins-admin-category-templates-apply-response.ts",
-          "src/types/plugins-admin-category-templates-retrieve-response.ts"
+          "src/types/plugins-admin-data-templates-apply-response.ts",
+          "src/types/plugins-admin-data-templates-retrieve-response.ts"
         ]
       }
     ],
@@ -154,31 +153,30 @@
     "localVersions": []
   },
   "stats": {
-    "totalFiles": 92,
-    "models": 68,
+    "totalFiles": 99,
+    "models": 75,
     "apis": 1,
-    "types": 70
+    "types": 77
   },
   "warnings": [],
   "syncSummary": {
     "dryRun": false,
     "controlPlaneEnabled": true,
-    "writtenFiles": 10,
+    "writtenFiles": 9,
     "skippedScaffoldFiles": 2,
-    "skippedUnchangedGeneratedFiles": 80,
+    "skippedUnchangedGeneratedFiles": 88,
     "deletedGeneratedFiles": 0,
     "changeSummaryPath": ".sdkwork/sdkwork-generator-changes.json",
-    "changeFingerprint": "c2bf9cd93314484484b1c2389c19924688fbfe6c432e81119230ddfa333cfb26",
+    "changeFingerprint": "9b5f8e23f41773e6878ebef3ffb66dfefe5a094a82bd88b1b5c26762b3dd4b0f",
     "changes": {
       "createdGeneratedFiles": [
-        "src/types/apply-category-template-command.ts",
-        "src/types/category-template-apply-result.ts",
-        "src/types/category-template-catalog.ts",
-        "src/types/category-template-industry-record.ts",
-        "src/types/category-template-node-record.ts",
-        "src/types/category-template-record.ts",
-        "src/types/plugins-admin-category-templates-apply-response.ts",
-        "src/types/plugins-admin-category-templates-retrieve-response.ts"
+        "src/types/apply-data-template-command.ts",
+        "src/types/data-template-apply-result.ts",
+        "src/types/data-template-catalog.ts",
+        "src/types/data-template-item-record.ts",
+        "src/types/data-template-record.ts",
+        "src/types/plugins-admin-data-templates-apply-response.ts",
+        "src/types/plugins-admin-data-templates-retrieve-response.ts"
       ],
       "updatedGeneratedFiles": [
         "src/api/plugins-admin.ts",
@@ -203,6 +201,12 @@
         "src/http/index.ts",
         "src/index.ts",
         "src/sdk.ts",
+        "src/types/apply-category-template-command.ts",
+        "src/types/category-template-apply-result.ts",
+        "src/types/category-template-catalog.ts",
+        "src/types/category-template-industry-record.ts",
+        "src/types/category-template-node-record.ts",
+        "src/types/category-template-record.ts",
         "src/types/common.ts",
         "src/types/create-plugin-category-command.ts",
         "src/types/create-plugin-command.ts",
@@ -226,6 +230,8 @@
         "src/types/plugin-media.ts",
         "src/types/plugin-record.ts",
         "src/types/plugin-summary.ts",
+        "src/types/plugins-admin-category-templates-apply-response.ts",
+        "src/types/plugins-admin-category-templates-retrieve-response.ts",
         "src/types/plugins-admin-create-category-response201.ts",
         "src/types/plugins-admin-create-response201.ts",
         "src/types/plugins-admin-featured-shelves-import-public-response.ts",
@@ -290,15 +296,14 @@
         {
           "area": "models",
           "paths": [
-            "src/types/apply-category-template-command.ts",
-            "src/types/category-template-apply-result.ts",
-            "src/types/category-template-catalog.ts",
-            "src/types/category-template-industry-record.ts",
-            "src/types/category-template-node-record.ts",
-            "src/types/category-template-record.ts",
+            "src/types/apply-data-template-command.ts",
+            "src/types/data-template-apply-result.ts",
+            "src/types/data-template-catalog.ts",
+            "src/types/data-template-item-record.ts",
+            "src/types/data-template-record.ts",
             "src/types/index.ts",
-            "src/types/plugins-admin-category-templates-apply-response.ts",
-            "src/types/plugins-admin-category-templates-retrieve-response.ts"
+            "src/types/plugins-admin-data-templates-apply-response.ts",
+            "src/types/plugins-admin-data-templates-retrieve-response.ts"
           ]
         }
       ],

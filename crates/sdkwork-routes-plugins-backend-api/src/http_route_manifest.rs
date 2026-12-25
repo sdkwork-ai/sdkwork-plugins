@@ -82,6 +82,18 @@ const HTTP_ROUTES: &[HttpRoute] = &[
     ),
     admin_route(
         HttpMethod::Get,
+        "/backend/v3/api/plugin_templates",
+        "pluginsAdmin.dataTemplates.retrieve",
+        PERM_ADMIN_PLUGIN_READ,
+    ),
+    admin_route(
+        HttpMethod::Post,
+        "/backend/v3/api/plugin_templates/{templateCode}/apply",
+        "pluginsAdmin.dataTemplates.apply",
+        PERM_ADMIN_PLUGIN_MANAGE,
+    ),
+    admin_route(
+        HttpMethod::Get,
         "/backend/v3/api/plugins/featured_shelves/public",
         "pluginsAdmin.featuredShelves.listPublic",
         PERM_ADMIN_FEATURED_MANAGE,
@@ -291,6 +303,18 @@ mod tests {
                 "/backend/v3/api/plugin_categories/templates/{templateCode}/apply",
                 "pluginsAdmin.categoryTemplates.apply",
                 PERM_ADMIN_CATEGORY_MANAGE,
+            ),
+            (
+                "GET",
+                "/backend/v3/api/plugin_templates",
+                "pluginsAdmin.dataTemplates.retrieve",
+                PERM_ADMIN_PLUGIN_READ,
+            ),
+            (
+                "POST",
+                "/backend/v3/api/plugin_templates/{templateCode}/apply",
+                "pluginsAdmin.dataTemplates.apply",
+                PERM_ADMIN_PLUGIN_MANAGE,
             ),
         ] {
             let route = manifest

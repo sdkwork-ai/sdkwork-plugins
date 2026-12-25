@@ -41,6 +41,11 @@ export type { CategoryTemplateRecord } from './category-template-record';
 export type { CategoryTemplateCatalog } from './category-template-catalog';
 export type { ApplyCategoryTemplateCommand } from './apply-category-template-command';
 export type { CategoryTemplateApplyResult } from './category-template-apply-result';
+export type { DataTemplateItemRecord } from './data-template-item-record';
+export type { DataTemplateRecord } from './data-template-record';
+export type { DataTemplateCatalog } from './data-template-catalog';
+export type { ApplyDataTemplateCommand } from './apply-data-template-command';
+export type { DataTemplateApplyResult } from './data-template-apply-result';
 export type { PluginsAdminListCategoriesResponse } from './plugins-admin-list-categories-response';
 export type { PluginsAdminCreateCategoryResponse201 } from './plugins-admin-create-category-response201';
 export type { PluginsAdminUpdateCategoryResponse } from './plugins-admin-update-category-response';
@@ -67,3 +72,5 @@ export type { PluginsAdminUnpublishPublicResponse } from './plugins-admin-unpubl
 export type { PluginsAdminListPublicPublicationsResponse } from './plugins-admin-list-public-publications-response';
 export type { PluginsAdminCategoryTemplatesRetrieveResponse } from './plugins-admin-category-templates-retrieve-response';
 export type { PluginsAdminCategoryTemplatesApplyResponse } from './plugins-admin-category-templates-apply-response';
+export type { PluginsAdminDataTemplatesRetrieveResponse } from './plugins-admin-data-templates-retrieve-response';
+export type { PluginsAdminDataTemplatesApplyResponse } from './plugins-admin-data-templates-apply-response';

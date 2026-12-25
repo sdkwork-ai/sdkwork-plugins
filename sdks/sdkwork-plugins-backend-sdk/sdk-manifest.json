@@ -33,7 +33,7 @@
   "baseUrl": "http://127.0.0.1:18101",
   "standardProfile": "sdkwork-v3",
   "fixedSdkVersion": "0.1.0",
-  "ownerOnlyOperationCount": 29,
+  "ownerOnlyOperationCount": 31,
   "operations": [
     {
       "method": "POST",
@@ -54,6 +54,16 @@
       "method": "POST",
       "operationId": "pluginsAdmin.createPlugin",
       "path": "/backend/v3/api/plugins"
+    },
+    {
+      "method": "POST",
+      "operationId": "pluginsAdmin.dataTemplates.apply",
+      "path": "/backend/v3/api/plugin_templates/{templateCode}/apply"
+    },
+    {
+      "method": "GET",
+      "operationId": "pluginsAdmin.dataTemplates.retrieve",
+      "path": "/backend/v3/api/plugin_templates"
     },
     {
       "method": "DELETE",

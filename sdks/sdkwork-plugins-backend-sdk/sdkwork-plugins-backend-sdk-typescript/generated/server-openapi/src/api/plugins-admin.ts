@@ -1,8 +1,27 @@
 import { backendApiPath } from './paths';
 import type { ApiRequestOptions, HttpClient } from '../http/client';
 
-import type { ApplyCategoryTemplateCommand, CategoryTemplateApplyResult, CategoryTemplateCatalog, CreatePluginCategoryCommand, CreatePluginCommand, FeaturedShelfRecord, MovePluginCategoryCommand, PageInfo, PluginBulkSetStatusResult, PluginCategoryRecord, PluginRecord, PluginSummary, PublicMarketPublicationRecord, SdkWorkCommandData, SetPluginCategoriesStatusCommand, SetPluginsStatusCommand, UpdatePluginCategoryCommand, UpdatePluginCommand, UpdateVisibilityPolicyCommand, UploadedPluginArchive, UploadPluginArchiveCommand, UpsertFeaturedShelfCommand, VisibilityPolicyRecord } from '../types';
+import type { ApplyCategoryTemplateCommand, ApplyDataTemplateCommand, CategoryTemplateApplyResult, CategoryTemplateCatalog, CreatePluginCategoryCommand, CreatePluginCommand, DataTemplateApplyResult, DataTemplateCatalog, FeaturedShelfRecord, MovePluginCategoryCommand, PageInfo, PluginBulkSetStatusResult, PluginCategoryRecord, PluginRecord, PluginSummary, PublicMarketPublicationRecord, SdkWorkCommandData, SetPluginCategoriesStatusCommand, SetPluginsStatusCommand, UpdatePluginCategoryCommand, UpdatePluginCommand, UpdateVisibilityPolicyCommand, UploadedPluginArchive, UploadPluginArchiveCommand, UpsertFeaturedShelfCommand, VisibilityPolicyRecord } from '../types';
 
+
+export class PluginsAdminDataTemplatesApi {
+  private client: HttpClient;
+
+  constructor(client: HttpClient) {
+    this.client = client;
+  }
+
+
+/** Plugins pluginsAdmin.dataTemplates.retrieve */
+  async retrieve(requestOptions?: ApiRequestOptions): Promise<DataTemplateCatalog> {
+    return this.client.request<DataTemplateCatalog>(backendApiPath(`/plugin_templates`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'GET' as any, sdkworkUnwrapKind: 'item' });
+  }
+
+/** Plugins pluginsAdmin.dataTemplates.apply */
+  async apply(templateCode: string, body: ApplyDataTemplateCommand, requestOptions?: ApiRequestOptions): Promise<DataTemplateApplyResult> {
+    return this.client.request<DataTemplateApplyResult>(backendApiPath(`/plugin_templates/${serializePathParameter(templateCode, { name: 'templateCode', style: 'simple', explode: false })}/apply`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'POST' as any, body, contentType: 'application/json', sdkworkUnwrapKind: 'item' });
+  }
+}
 
 export class PluginsAdminCategoryTemplatesApi {
   private client: HttpClient;
@@ -125,11 +144,13 @@ export class PluginsAdminApi {
   private client: HttpClient;
   public readonly featuredShelves: PluginsAdminFeaturedShelvesApi;
   public readonly categoryTemplates: PluginsAdminCategoryTemplatesApi;
+  public readonly dataTemplates: PluginsAdminDataTemplatesApi;
 
   constructor(client: HttpClient) {
     this.client = client;
     this.featuredShelves = new PluginsAdminFeaturedShelvesApi(client);
     this.categoryTemplates = new PluginsAdminCategoryTemplatesApi(client);
+    this.dataTemplates = new PluginsAdminDataTemplatesApi(client);
   }
 
 

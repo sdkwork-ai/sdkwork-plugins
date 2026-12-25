@@ -31,9 +31,10 @@ pub use in_memory::InMemoryPluginRepository;
 use sdkwork_plugins_contract::{
     category_template_catalog, data_template_catalog, find_category_template, find_data_template,
     CategoryTemplateApplyResult, CategoryTemplateCatalog, DataTemplateApplyResult,
-    DataTemplateCatalog, PluginCategoryRecord, PluginInstallationRecord,
-    PluginInstallationSyncCommand, PluginLifecycleStatus, PluginRecord, PluginSummary,
-    PluginVisibility, PublicMarketPublicationRecord, VisibilityPolicyRecord,
+    DataTemplateCatalog, PluginCategoryRecord, PluginImplementationType,
+    PluginInstallationRecord, PluginInstallationSyncCommand, PluginLifecycleStatus,
+    PluginRecord, PluginSummary, PluginVisibility, PublicMarketPublicationRecord,
+    VisibilityPolicyRecord,
 };
 use std::collections::{BTreeMap, HashMap, HashSet};
 use sdkwork_utils_rust::data_visibility::{
@@ -1035,6 +1036,125 @@ impl<R: PluginsRepository> PluginsService<R> {
     /// Backend-maintained industry category template catalog.
     pub fn list_category_templates(&self) -> CategoryTemplateCatalog {
         category_template_catalog()
+    }
+
+    /// Backend-maintained industry data template catalog for one-step plugin
+    /// initialization under already configured categories.
+    pub fn list_data_templates(&self) -> DataTemplateCatalog {
+        data_template_catalog()
+    }
+
+    /// Initializes one industry data template in the caller's exact login
+    /// scope. The matching industry category template must already be
+    /// initialized; missing prerequisite category codes fail before any plugin
+    /// is written. Existing plugin keys are reused untouched, making repeated
+    /// applies idempotent.
+    pub async fn apply_data_template(
+        &self,
+        tenant_id: u64,
+        organization_id: u64,
+        operator_id: u64,
+        template_code: &str,
+        locale: Option<&str>,
+    ) -> PluginsResult<DataTemplateApplyResult> {
+        let english = parse_category_template_locale(locale)?;
+        let template_code = template_code.trim();
+        let template = find_data_template(template_code).ok_or_else(|| {
+            PluginsServiceError::NotFound(format!("plugin data template {template_code}"))
+        })?;
+        let categories: HashSet<String> = self
+            .repository
+            .list_categories(tenant_id, organization_id)
+            .await?
+            .into_iter()
+            .filter(|record| record.organization_id == organization_id)
+            .map(|record| record.category_code)
+            .collect();
+        let missing: Vec<&str> = template
+            .required_category_codes
+            .iter()
+            .map(String::as_str)
+            .filter(|code| !categories.contains(*code))
+            .collect();
+        if !missing.is_empty() {
+            return Err(PluginsServiceError::InvalidArgument(format!(
+                "initialize the matching industry category template first; missing category codes: {}",
+                missing.join(", ")
+            )));
+        }
+        let mut created_count = 0_u32;
+        let mut reused_count = 0_u32;
+        for item in &template.items {
+            match self
+                .repository
+                .get_plugin(tenant_id, organization_id, &item.item_code)
+                .await
+            {
+                Ok(_) => {
+                    reused_count = reused_count.saturating_add(1);
+                    continue;
+                }
+                Err(PluginsServiceError::NotFound(_)) => {}
+                Err(error) => return Err(error),
+            }
+            let name = if english {
+                item.name_en.trim()
+            } else {
+                item.name.trim()
+            };
+            let description = if english {
+                item.description_en.trim()
+            } else {
+                item.description.trim()
+            };
+            let command = CreatePluginCommand {
+                plugin_key: item.item_code.clone(),
+                name: name.to_string(),
+                description: Some(description.to_string()),
+                name_locales: serde_json::json!({
+                    "zh-CN": item.name,
+                    "en-US": item.name_en,
+                }),
+                description_locales: serde_json::json!({
+                    "zh-CN": item.description,
+                    "en-US": item.description_en,
+                }),
+                icon_url: None,
+                featured: false,
+                featured_order: 0,
+                featured_title_locales: serde_json::json!({}),
+                featured_description_locales: serde_json::json!({}),
+                featured_image_url: None,
+                category_id: None,
+                category_code: Some(item.category_code.clone()),
+                version_label: Some("1.0.0".to_string()),
+                provider: Some("sdkwork".to_string()),
+                implementation_type: PluginImplementationType::SdkworkNative,
+                visibility: Some(PluginVisibility::Organization),
+                manifest: Some(serde_json::json!({
+                    "sdkwork": {
+                        "dataTemplate": template.template_code,
+                        "industryCode": template.industry_code,
+                        "categoryCode": item.category_code,
+                    }
+                })),
+                source: None,
+                marketplace_metadata: None,
+                tags: item.tags.clone(),
+                allowed_role_codes: Vec::new(),
+            };
+            self.create_plugin(tenant_id, organization_id, operator_id, command)
+                .await?;
+            created_count = created_count.saturating_add(1);
+        }
+        Ok(DataTemplateApplyResult {
+            template_code: template.template_code,
+            template_version: template.version,
+            industry_code: template.industry_code,
+            created_count,
+            reused_count,
+            total_count: u32::try_from(template.items.len()).unwrap_or(u32::MAX),
+        })
     }
 
     /// Initializes one industry category template in the caller's exact login

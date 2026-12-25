@@ -7,9 +7,9 @@ use sdkwork_intelligence_plugins_service::{
     UpdatePluginCategoryCommand,
 };
 use sdkwork_plugins_contract::{
-    ApplyCategoryTemplateCommand, CategoryTemplateApplyResult, CategoryTemplateCatalog,
-    PluginCategoryRecord, PluginLifecycleStatus, PluginRecord, PluginSummary,
-    PublicMarketPublicationRecord,
+    ApplyCategoryTemplateCommand, ApplyDataTemplateCommand, CategoryTemplateApplyResult,
+    CategoryTemplateCatalog, DataTemplateApplyResult, DataTemplateCatalog, PluginCategoryRecord,
+    PluginLifecycleStatus, PluginRecord, PluginSummary, PublicMarketPublicationRecord,
 };
 use sdkwork_utils_rust::{SdkWorkCommandData, SdkWorkPageData, SdkWorkResourceData};
 
@@ -188,6 +188,35 @@ pub async fn apply_category_template<R: sdkwork_intelligence_plugins_service::Pl
 ) -> ApiResult<SdkWorkResourceData<CategoryTemplateApplyResult>> {
     let result = service
         .apply_category_template(
+            tenant_id,
+            organization_id,
+            operator_id,
+            template_code,
+            command.locale.as_deref(),
+        )
+        .await?;
+    Ok(item_data(result))
+}
+
+/// Backend-maintained industry data template catalog.
+pub async fn retrieve_data_templates<R: sdkwork_intelligence_plugins_service::PluginsRepository>(
+    service: &PluginsService<R>,
+) -> ApiResult<SdkWorkResourceData<DataTemplateCatalog>> {
+    Ok(item_data(service.list_data_templates()))
+}
+
+/// Initializes one backend-maintained industry data template into the
+/// caller's exact login scope after the required categories exist.
+pub async fn apply_data_template<R: sdkwork_intelligence_plugins_service::PluginsRepository>(
+    service: &PluginsService<R>,
+    tenant_id: u64,
+    organization_id: u64,
+    operator_id: u64,
+    template_code: &str,
+    command: ApplyDataTemplateCommand,
+) -> ApiResult<SdkWorkResourceData<DataTemplateApplyResult>> {
+    let result = service
+        .apply_data_template(
             tenant_id,
             organization_id,
             operator_id,
