@@ -51,3 +51,8 @@ apps/sdkwork-plugins-pc/packages/sdkwork-plugins-pc-marketplace/src/**/*.d.ts.ma
 
 # Local debugging probes reference absolute machine paths and must stay untracked
 **/.probe-entry.*
+
+# IDE and package-manager local state
+.idea/
+.vscode/
+.pnpm-store/
