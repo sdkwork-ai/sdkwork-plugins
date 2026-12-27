@@ -245,7 +245,7 @@ VALUES
         '["legal","contract","audit"]'::jsonb,
         TRUE
     )
-ON CONFLICT (tenant_id, plugin_key) DO NOTHING;
+ON CONFLICT (tenant_id, organization_id, plugin_key) DO NOTHING;
 
 -- Role scope used to live in `ai_plugin.allowed_role_codes_json`; migration
 -- `0009_role_visibility_policy` normalized it into `plugin_visibility_grant`
@@ -264,12 +264,14 @@ FROM (VALUES
 ) AS grant_row(plugin_key, role_code)
 JOIN ai_plugin AS plugin
   ON plugin.tenant_id = 100001
+ AND plugin.organization_id = 0
  AND plugin.plugin_key = grant_row.plugin_key
 ON CONFLICT (tenant_id, resource_id, role_code) DO NOTHING;
 
 UPDATE ai_plugin AS plugin
 SET role_restricted = TRUE
 WHERE plugin.tenant_id = 100001
+  AND plugin.organization_id = 0
   AND plugin.plugin_key IN ('release-notes', 'contract-audit')
   AND plugin.role_restricted = FALSE;
 
@@ -291,6 +293,7 @@ FROM (VALUES
      '{"zh-CN":"安全连接 PostgreSQL、MySQL 与 SQLite，执行只读查询并导出结果集。","en-US":"Connect to PostgreSQL, MySQL and SQLite safely, run read-only queries and export result sets."}'::jsonb)
 ) AS value(plugin_key, featured_order, title_locales, description_locales)
 WHERE plugin.tenant_id = 100001
+  AND plugin.organization_id = 0
   AND plugin.plugin_key = value.plugin_key
   AND plugin.is_featured = FALSE
   AND plugin.featured_order = 0
