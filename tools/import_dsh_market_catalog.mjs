@@ -649,7 +649,7 @@ export function normalizeCatalog(document, updates = undefined) {
 
 function categorySql(catalog) {
   const rows = catalog.categories.map(category => `    (${category.id}, ${sqlText(category.uuid)}, ${ADMIN_TENANT_ID}, 0, ${sqlText(category.code)}, ${sqlText(category.code)}, NULL, '{}'::jsonb, '{}'::jsonb, ${category.sortOrder}, 1, ${sqlText(category.taxonomySource)})`);
-  return `INSERT INTO ai_plugin_category (id, uuid, tenant_id, organization_id, category_code, name, description, name_locales_json, description_locales_json, sort_order, lifecycle_status, taxonomy_source)\nVALUES\n${rows.join(',\n')}\nON CONFLICT (tenant_id, category_code) DO UPDATE SET\n    taxonomy_source = EXCLUDED.taxonomy_source,\n    sort_order = EXCLUDED.sort_order,\n    updated_at = CURRENT_TIMESTAMP;`;
+  return `INSERT INTO ai_plugin_category (id, uuid, tenant_id, organization_id, category_code, name, description, name_locales_json, description_locales_json, sort_order, lifecycle_status, taxonomy_source)\nVALUES\n${rows.join(',\n')}\nON CONFLICT (tenant_id, organization_id, category_code) DO UPDATE SET\n    taxonomy_source = EXCLUDED.taxonomy_source,\n    sort_order = EXCLUDED.sort_order,\n    updated_at = CURRENT_TIMESTAMP;`;
 }
 
 /** One catalog row as the jsonb item the single INSERT reads. */
@@ -898,7 +898,7 @@ WITH catalog AS (
     CROSS JOIN LATERAL jsonb_array_elements(catalog.item->'media') AS entry
 ), unique_media AS (
     -- A catalog revision may repeat a media URL whose identifier derives from
-    -- the kind and URL. Keep the first position so `UNIQUE (uuid)` holds even
+    -- the kind and URL. Keep the first position so UNIQUE (uuid) holds even
     -- when the payload was generated before the importer deduplicated.
     SELECT DISTINCT ON (item->>'uuid') plugin_id, item
     FROM media

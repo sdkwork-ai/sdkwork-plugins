@@ -263,6 +263,7 @@ test('renders a transactional seed with one payload and no executable catalog co
 
 test('renders idempotent URL-based reconciliation with default replacement and stale-child cleanup', () => {
   const sql = renderSeedSql(normalizeCatalog(document([DEMO])));
+  assert.match(sql, /ON CONFLICT \(tenant_id, organization_id, category_code\)/);
   assert.match(sql, /ON CONFLICT \(tenant_id, catalog_provider, catalog_url\)/);
   assert.match(sql, /WHERE catalog_url IS NOT NULL AND deleted_at IS NULL/);
   assert.doesNotMatch(sql, /ON CONFLICT \(tenant_id, plugin_key\)/);

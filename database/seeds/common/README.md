@@ -19,11 +19,12 @@ Locale-specific display copy lives under `seeds/locales/{locale}/`.
   `migrations/postgres/0008_featured_curation`, which any catalog can read by
   scope — the shelf model is not plugin-specific.
 - `003_dsh_market_catalog.sql` is a generated, idempotent projection of the
-  dsh-market `plugins.json` catalog plus the `updates.json` changelog: 12,961
-  entries across 23 categories, their machine facts, the full registry
-  projection, and the child rows for install targets (21,806 rows, one default
-  per entry), media (11,570), capability disclosures (39,906), and the latest
-  release/commit history for 12,959 repositories. Regenerate it with
+  dsh-market `plugins.json` catalog plus the `updates.json` changelog: 13,464
+  entries across 24 categories, their machine facts, the full registry
+  projection, and the child rows for install targets (22,704 rows; 13,461
+  entries carry one default target and three publish no installable target),
+  media (12,092), capability disclosures (41,266), and the latest
+  release/commit history recorded in the snapshot. Regenerate it with
   `pnpm db:import:dsh-market -- --input <plugins.json> --updates <updates.json>`
   after reviewing a catalog update. `node tools/verify_dsh_market_catalog.mjs
   --input <plugins.json> --updates <updates.json>` fails when any registry field

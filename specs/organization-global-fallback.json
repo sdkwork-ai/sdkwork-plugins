@@ -25,6 +25,27 @@
         "crates/sdkwork-intelligence-plugins-repository-sqlx/src/postgres.rs"
       ],
       "fallbackRule": "Read-only public-market catalog fallback for pluginsAdmin.listPublicPlugins, pluginsAdmin.listPublicCategories, pluginsAdmin.featuredShelves.listPublic and the source reads of pluginsAdmin.importPublicPlugin, pluginsAdmin.importPublicCategory and pluginsAdmin.featuredShelves.importPublic. The public market is the verified tenant's tenant-global bucket (tenant_id bound to the verified tenant, organization_id = 0): active non-private plugins, categories, and active featured shelves of that bucket. The caller's own organization rows are never part of these reads. Import writes bind the caller's resolved organization exactly: the clones are new organization-owned plugin rows (with copied child targets/media/capability disclosures and role grants), categories (with their public ancestor chain), and featured shelves (with copied member references); no import statement updates or deletes a tenant-global row. Public-market publication operations bind the caller's resolved organization exactly: pluginsAdmin.publishPublicPlugin clones the authorized source plugin into an explicitly tracked derived tenant-global (organization_id = 0) row carrying public_market_source_organization_id and public_market_source_plugin_id, pluginsAdmin.unpublishPublicPlugin hard-deletes only that provenance-matched derived clone and its child rows, and pluginsAdmin.listPublicPluginPublications reads the caller's exact organization source scope. Publication writes never widen a read through this fallback, and publication operations reject a TENANT login with 40304. These operations reject a TENANT login with 40304."
+    },
+    {
+      "domain": "base-data",
+      "readOnly": true,
+      "operations": [
+        "plugins.list",
+        "plugins.retrieve",
+        "plugins.listCategories",
+        "plugins.listFeaturedShelves",
+        "plugins.syncInstallation"
+      ],
+      "resources": [
+        "ai_plugin",
+        "ai_plugin_category",
+        "ai_featured_shelf",
+        "ai_featured_shelf_item"
+      ],
+      "sources": [
+        "crates/sdkwork-intelligence-plugins-repository-sqlx/src/postgres.rs"
+      ],
+      "fallbackRule": "Read-only app marketplace catalog fallback for the verified tenant's tenant-global catalog bucket (tenant_id bound to the verified tenant, organization_id = 0) combined with the caller's own organization rows. A TENANT login (scope 0) reads only the tenant-global bucket. An ORGANIZATION login reads its own organization rows plus the verified tenant's tenant-global rows: active catalog-visible plugins with their active category gate and role policy, active categories, and active public/tenant featured shelves with their members. An active live organization-owned row shadows the tenant-global row with the same plugin key, category code, or shelf code, so the list returns one primary tier per key/code while every record keeps its organizationId. No read widens to another organization or another tenant. Installation synchronization reads the visible catalog record through this fallback but writes its installation record bound to the caller's resolved organization exactly. All admin lists, category/plugin/shelf writes, public-market import reads, and public-market publication operations bind the resolved scope exactly and never use this fallback."
     }
   ]
 }

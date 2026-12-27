@@ -1541,7 +1541,7 @@ mod tests {
         );
         org_only.category_code = Some("code-development".to_string());
         seed(&repository, 7, org_only).await;
-        let mut mine = scoped_plugin("mine", PluginVisibility::Private, 0, 42);
+        let mut mine = scoped_plugin("mine", PluginVisibility::Private, 7, 42);
         mine.category_code = Some("code-development".to_string());
         seed(&repository, 7, mine).await;
         let service = PluginsService::new(repository);

@@ -6,6 +6,8 @@ mod in_memory;
 mod validation;
 
 #[cfg(test)]
+mod catalog_scope_tests;
+#[cfg(test)]
 mod category_tests;
 #[cfg(test)]
 mod featured_shelf_tests;
@@ -31,15 +33,14 @@ pub use in_memory::InMemoryPluginRepository;
 use sdkwork_plugins_contract::{
     category_template_catalog, data_template_catalog, find_category_template, find_data_template,
     CategoryTemplateApplyResult, CategoryTemplateCatalog, DataTemplateApplyResult,
-    DataTemplateCatalog, PluginCategoryRecord, PluginImplementationType,
-    PluginInstallationRecord, PluginInstallationSyncCommand, PluginLifecycleStatus,
-    PluginRecord, PluginSummary, PluginVisibility, PublicMarketPublicationRecord,
-    VisibilityPolicyRecord,
+    DataTemplateCatalog, PluginCategoryRecord, PluginImplementationType, PluginInstallationRecord,
+    PluginInstallationSyncCommand, PluginLifecycleStatus, PluginRecord, PluginSummary,
+    PluginVisibility, PublicMarketPublicationRecord, VisibilityPolicyRecord,
 };
-use std::collections::{BTreeMap, HashMap, HashSet};
 use sdkwork_utils_rust::data_visibility::{
     grants_restrict_visibility, VisibilityFilter, VisibilityPolicy, VisibilityViewer,
 };
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 /// A curated shelf together with the governance columns that decide whether a
 /// consuming catalog audience may see the shelf itself.
@@ -154,7 +155,10 @@ pub trait PluginsRepository: Send + Sync {
     /// Catalog-visible categories: only `active` rows, in registry order.
     ///
     /// The marketplace surface lists the taxonomy a visitor can actually file
-    /// against; draft, disabled and archived categories stay admin-only.
+    /// against; draft, disabled and archived categories stay admin-only. The
+    /// caller's organization categories are combined with the verified
+    /// tenant's tenant-global taxonomy through the declared base-data fallback,
+    /// with an organization-owned code shadowing the same global code.
     async fn list_catalog_categories(
         &self,
         tenant_id: u64,
@@ -335,8 +339,11 @@ pub trait PluginsRepository: Send + Sync {
     /// visibility scope.
     ///
     /// The marketplace lists what a visitor can install; draft, disabled and
-    /// archived plugins stay admin-only, and `organization`/`private` rows are
-    /// filtered to the caller's organization and user id.
+    /// archived plugins stay admin-only. The caller's organization rows are
+    /// combined with the verified tenant's tenant-global rows through the
+    /// declared base-data fallback; `organization` rows bind the caller's
+    /// organization, `private` rows bind both that organization and the user,
+    /// and an active organization row shadows the same tenant-global key.
     async fn list_catalog_plugins(
         &self,
         tenant_id: u64,
@@ -476,8 +483,12 @@ pub trait PluginsRepository: Send + Sync {
     ) -> PluginsResult<Vec<FeaturedShelfRecord>>;
 
     /// Curated shelves of one scope plus their own audience and role-grant
-    /// columns. The App surface filters with this projection; the admin surface
-    /// keeps [`Self::list_featured_shelves`] and its full curation.
+    /// columns. The App surface filters with this projection and reads the
+    /// caller's organization shelves together with the verified tenant's
+    /// tenant-global public/tenant shelves through the declared base-data
+    /// fallback (an organization shelf code shadows the global shelf); the
+    /// admin surface keeps [`Self::list_featured_shelves`] bound to the
+    /// resolved organization exactly.
     async fn list_featured_shelves_with_access(
         &self,
         tenant_id: u64,
@@ -1790,7 +1801,11 @@ impl<R: PluginsRepository> PluginsService<R> {
             version: command
                 .version
                 .or_else(|| existing.as_ref().and_then(|record| record.version.clone()))
-                .or_else(|| snapshot.registry_version.clone()),
+                .or_else(|| snapshot.registry_version.clone())
+                .or_else(|| {
+                    let label = snapshot.version_label.trim();
+                    (!label.is_empty()).then(|| label.to_string())
+                }),
             install_spec: command
                 .install_spec
                 .or_else(|| {

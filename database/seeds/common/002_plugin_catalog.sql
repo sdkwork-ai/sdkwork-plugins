@@ -255,8 +255,8 @@ ON CONFLICT (tenant_id, organization_id, plugin_key) DO NOTHING;
 -- seeded before this split converges on re-seed. The tenant switch in
 -- `plugin_visibility_policy` stays off, so a fresh deployment shows the whole
 -- catalog while the admin role scope remains observable.
-INSERT INTO plugin_visibility_grant (tenant_id, resource_id, role_code)
-SELECT plugin.tenant_id, plugin.id, grant_row.role_code
+INSERT INTO plugin_visibility_grant (tenant_id, organization_id, resource_id, role_code)
+SELECT plugin.tenant_id, plugin.organization_id, plugin.id, grant_row.role_code
 FROM (VALUES
     ('release-notes', 'org_operations'),
     ('contract-audit', 'org_admin'),
@@ -266,7 +266,7 @@ JOIN ai_plugin AS plugin
   ON plugin.tenant_id = 100001
  AND plugin.organization_id = 0
  AND plugin.plugin_key = grant_row.plugin_key
-ON CONFLICT (tenant_id, resource_id, role_code) DO NOTHING;
+ON CONFLICT (tenant_id, organization_id, resource_id, role_code) DO NOTHING;
 
 UPDATE ai_plugin AS plugin
 SET role_restricted = TRUE

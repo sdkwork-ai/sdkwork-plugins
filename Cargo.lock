@@ -2087,6 +2087,7 @@ version = "0.1.0"
 dependencies = [
  "axum",
  "sdkwork-api-plugins-assembly",
+ "sdkwork-database-sqlx",
  "sdkwork-iam-web-adapter",
  "sdkwork-web-bootstrap",
  "tokio",

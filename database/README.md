@@ -1,7 +1,8 @@
 # plugins database module
 
-Authoritative PostgreSQL module for the Plugins capability (`ai_plugin_*`
-tables). Layout follows DATABASE_FRAMEWORK_SPEC.md:
+Authoritative PostgreSQL module for the Plugins capability (`ai_plugin*`,
+`ai_featured_*` and `plugin_*` tables). Layout follows
+DATABASE_FRAMEWORK_SPEC.md:
 
 - `contract/` — schema.yaml, table-registry.json, prefix-registry.json.
 - `ddl/baseline/postgres/` — versioned baseline DDL (0001_plugins_baseline.sql).
@@ -12,7 +13,16 @@ tables). Layout follows DATABASE_FRAMEWORK_SPEC.md:
   `0003_plugin_marketplace_metadata`, `0004_plugin_marketplace_registry`,
   `0005_plugin_catalog_completeness`, `0006_plugin_installation_sync`,
   `0007_plugin_category_taxonomy`, `0008_featured_curation`,
-  `0009_role_visibility_policy`, `0010_plugin_catalog_read_indexes`.
+  `0009_role_visibility_policy`, `0010_plugin_catalog_read_indexes`,
+  `0011_plugin_admin_status_index`,
+  `0012_plugin_visibility_policy_organization_scope`,
+  `0013_plugin_featured_shelf_organization_scope`,
+  `0014_plugin_category_organization_scope`,
+  `0015_plugin_upload_artifact_source`,
+  `0016_plugin_organization_scope_plugin_key`,
+  `0017_plugin_public_market_publication`,
+  `0018_plugin_child_owner_scope`. See `migrations/postgres/README.md` for the
+  ordered inventory.
 - `seeds/` — `seed.manifest.json` plus `common/` and per-locale sets.
 - `fixtures/` — test fixtures.
 - `drift/policy.yaml` — drift observation policy.
@@ -27,7 +37,11 @@ tables). Layout follows DATABASE_FRAMEWORK_SPEC.md:
 | `ai_plugin_media` | Icon and screenshot rows, ordered per kind. |
 | `ai_plugin_capability` | Capability and red-line disclosures with their check time. |
 | `ai_plugin_installation` | One confirmed Host mutation per tenant, organization, user, device (`host_id`) and plugin: the action resolved to `installed` or `removed`, the package/version/spec the Host reported, and the complete catalog snapshot used at synchronization. `PUT /app/v3/api/plugin_installations/{hostId}` writes it after the Host confirms the change, keeping rows and their snapshots identical to the catalog record the client sees. |
-| `plugin_catalog_state` | The maintained catalogue size and revision of one tenant. `item_count` answers the marketplace page total and `revision` bumps on every plugin write. It is derived data: a page for a tenant without a row counts the same predicates instead, so a database that has not written one yet still pages correctly. |
+| `ai_featured_shelf` | One curated shelf owned by an organization, or a tenant-global (`organization_id = 0`) public shelf. The natural key includes tenant, organization, scope and shelf code; organization logins read their own shelves plus the declared tenant-global public fallback, with an organization shelf shadowing the same code. |
+| `ai_featured_shelf_item` | The ordered members of one shelf. Rows carry the same `(tenant_id, organization_id)` owner as the parent shelf and are constrained by a composite ownership foreign key. |
+| `plugin_visibility_policy` | The per-tenant, per-organization role-restriction switch. The primary key is `(tenant_id, organization_id)`. |
+| `plugin_visibility_grant` | Role grants for one plugin row. Rows carry the parent plugin's `(tenant_id, organization_id)` owner and are constrained by a composite ownership foreign key. |
+| `plugin_catalog_state` | The maintained tenant-wide catalogue size and revision of one tenant (`tenant_global` scope). `item_count` answers the marketplace page total and `revision` bumps on every plugin write. It is derived data: a page for a tenant without a row counts the same predicates instead, so a database that has not written one yet still pages correctly. |
 
 `ai_plugin.source_json` stores the SDKWork-owned artifact source used by the
 admin forms (a Drive archive, an existing Drive directory, a Git repository
@@ -66,11 +80,12 @@ is kept for display only; the install target used by clients is the derived
 
 ## Initialization state
 
-This module is in **initialization state** for greenfield deployments:
+This module is in **initialization state** for greenfield deployments with `baselineStrategy` set to `baseline-plus-migrations`:
 
-1. **Baseline** — `database/ddl/baseline/{engine}/0001_plugins_baseline.sql` contains the full DDL snapshot.
-2. **Migrations** — `database/migrations/{engine}/` is reserved for post-GA incremental schema changes only. It is intentionally empty at initialization.
-3. **Drift** — run `pnpm db:drift:check` before release.
+1. **Baseline** — the canonical `database/ddl/baseline/postgres/0001_plugins_baseline.sql` expresses the end state of the ordered migration chain and is the fresh-install bootstrap anchor.
+2. **Migrations** — `database/migrations/postgres/` keeps the immutable upgrade history from `0002_plugin_artifact_sources` through `0018_plugin_child_owner_scope`; post-baseline changes append new ordered migrations.
+3. **Contract** — `contract/schema.yaml`, `contract/table-registry.json`, `contract/prefix-registry.json` and `database.manifest.json#readiness.requiredTables` register all eleven owned tables with their scope classes; `pnpm run db:materialize:contract` refreshes them from the committed DDL.
+4. **Drift** — run `pnpm db:drift:check` before release.
 
 ## Commands
 

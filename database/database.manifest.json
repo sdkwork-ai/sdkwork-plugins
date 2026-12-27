@@ -10,8 +10,12 @@
     "postgres"
   ],
   "defaultEngine": "postgres",
-  "tablePrefix": "ai_plugin",
-  "contractVersion": "1.2.0",
+  "tablePrefixes": [
+    "ai_plugin",
+    "ai_featured",
+    "plugin_"
+  ],
+  "contractVersion": "1.3.0",
   "baselineStrategy": "baseline-plus-migrations",
   "baselineAnchorTable": "ai_plugin",
   "modules": [],
@@ -36,7 +40,12 @@
       "ai_plugin_install_target",
       "ai_plugin_media",
       "ai_plugin_capability",
-      "ai_plugin_installation"
+      "ai_plugin_installation",
+      "ai_featured_shelf",
+      "ai_featured_shelf_item",
+      "plugin_visibility_policy",
+      "plugin_visibility_grant",
+      "plugin_catalog_state"
     ]
   },
   "paths": {

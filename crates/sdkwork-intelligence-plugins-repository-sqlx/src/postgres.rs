@@ -77,7 +77,9 @@ macro_rules! plugin_columns {
          COALESCE((\
              SELECT jsonb_agg(vg.role_code ORDER BY vg.role_code) \
              FROM plugin_visibility_grant vg \
-             WHERE vg.tenant_id = ai_plugin.tenant_id AND vg.resource_id = ai_plugin.id\
+             WHERE vg.tenant_id = ai_plugin.tenant_id \
+               AND vg.organization_id = ai_plugin.organization_id \
+               AND vg.resource_id = ai_plugin.id\
          ), '[]') AS allowed_role_codes_json, \
          version, created_at, updated_at, created_by, updated_by, \
          deleted_at, \
@@ -154,6 +156,31 @@ macro_rules! category_code_predicate {
     };
 }
 
+/// Catalog category scope: the caller's own organization rows plus the
+/// verified tenant's tenant-global (`organization_id = 0`) taxonomy through
+/// the declared base-data fallback. A live category owned by the caller's
+/// organization shadows the tenant-global category with the same code. A
+/// TENANT login (`0`) reads only the tenant-global bucket.
+macro_rules! catalog_category_scope_predicate {
+    ($organization:literal) => {
+        concat!(
+            "(organization_id = ",
+            $organization,
+            "::bigint \
+             OR (organization_id = 0 AND ",
+            $organization,
+            "::bigint <> 0 AND NOT EXISTS (\
+                 SELECT 1 FROM ai_plugin_category own_category \
+                 WHERE own_category.tenant_id = ai_plugin_category.tenant_id \
+                   AND own_category.organization_id = ",
+            $organization,
+            "::bigint \
+                   AND LOWER(own_category.category_code) = LOWER(ai_plugin_category.category_code) \
+                   AND own_category.deleted_at IS NULL)))"
+        )
+    };
+}
+
 /// Role half of the catalog view: the placeholder holds the caller's role
 /// codes.
 ///
@@ -167,6 +194,7 @@ macro_rules! plugin_role_predicate {
             "::text[]) = 0 OR role_restricted = FALSE \
              OR EXISTS (SELECT 1 FROM plugin_visibility_grant preview_grant \
                         WHERE preview_grant.tenant_id = ai_plugin.tenant_id \
+                          AND preview_grant.organization_id = ai_plugin.organization_id \
                           AND preview_grant.resource_id = ai_plugin.id \
                           AND preview_grant.role_code = ANY(",
             $roles,
@@ -185,6 +213,7 @@ macro_rules! plugin_policy_predicate {
             "::boolean = FALSE OR role_restricted = FALSE \
              OR EXISTS (SELECT 1 FROM plugin_visibility_grant visibility_grant \
                         WHERE visibility_grant.tenant_id = ai_plugin.tenant_id \
+                          AND visibility_grant.organization_id = ai_plugin.organization_id \
                           AND visibility_grant.resource_id = ai_plugin.id \
                           AND visibility_grant.role_code = ANY(",
             $roles,
@@ -193,24 +222,69 @@ macro_rules! plugin_policy_predicate {
     };
 }
 
+/// Audience predicate for one aliased plugin row: the caller's organization
+/// scope (`0` for a TENANT login) and user id are the second and third
+/// placeholders. A `private` row is bound to both its owner and the resolved
+/// organization so a user cannot carry a private row across organizations.
+macro_rules! plugin_visibility_predicate {
+    ($alias:literal, $organization:literal, $user:literal) => {
+        concat!(
+            "(",
+            $alias,
+            ".visibility IN ('tenant', 'public') \
+             OR (",
+            $alias,
+            ".visibility = 'organization' AND ",
+            $alias,
+            ".organization_id = ",
+            $organization,
+            "::bigint) \
+             OR (",
+            $alias,
+            ".visibility = 'private' AND ",
+            $alias,
+            ".organization_id = ",
+            $organization,
+            "::bigint AND ",
+            $alias,
+            ".owner_user_id = ",
+            $user,
+            "::bigint))"
+        )
+    };
+}
+
 /// Catalog access scope: the first placeholder is the caller's organization
 /// scope and the second the caller's user id.
 ///
-/// `tenant`/`public` rows are visible to every caller of the tenant,
-/// `organization` rows only when their `organization_id` equals the caller's
-/// scope (`0` is the tenant-level sentinel, so a tenant filed at `0` matches
-/// the default no-organization caller), and `private` rows only to their
-/// owner. The admin inventory deliberately does not apply this predicate.
-macro_rules! plugin_scope_predicate {
+/// The app marketplace combines the caller's own organization catalog with the
+/// verified tenant's tenant-global catalog (`organization_id = 0`) through the
+/// declared base-data fallback in `specs/organization-global-fallback.json`.
+/// An active live row in the caller's organization shadows the tenant-global
+/// row with the same plugin key, so an organization-owned import replaces its
+/// public counterpart instead of duplicating it. A TENANT login (`0`) still
+/// reads only the tenant-global bucket; another organization's rows are never
+/// included. The admin inventory deliberately does not apply this predicate.
+macro_rules! plugin_catalog_scope_predicate {
     ($organization:literal, $user:literal) => {
         concat!(
-            "(visibility IN ('tenant', 'public') \
-             OR (visibility = 'organization' AND organization_id = ",
+            "((organization_id = ",
             $organization,
-            "::bigint) \
-             OR (visibility = 'private' AND owner_user_id = ",
-            $user,
-            "::bigint))"
+            "::bigint \
+             OR (organization_id = 0 AND ",
+            $organization,
+            "::bigint <> 0 AND NOT EXISTS (\
+                 SELECT 1 FROM ai_plugin own_plugin \
+                 WHERE own_plugin.tenant_id = ai_plugin.tenant_id \
+                   AND own_plugin.organization_id = ",
+            $organization,
+            "::bigint \
+                   AND own_plugin.plugin_key = ai_plugin.plugin_key \
+                   AND own_plugin.deleted_at IS NULL \
+                   AND own_plugin.lifecycle_status = 1))) \
+             AND ",
+            plugin_visibility_predicate!("ai_plugin", $organization, $user),
+            ")"
         )
     };
 }
@@ -302,7 +376,7 @@ macro_rules! catalog_page_where {
             " FROM ai_plugin WHERE tenant_id = $1 AND ",
             catalog_visible_filter!(),
             " AND ",
-            plugin_scope_predicate!("$2", "$3"),
+            plugin_catalog_scope_predicate!("$2", "$3"),
             " AND ",
             plugin_keyword_predicate!("$4"),
             " AND ",
@@ -416,12 +490,17 @@ const CATEGORY_PAGE_SQL_ADMIN: &str = concat!(
     " ORDER BY sort_order ASC, created_at DESC, id DESC LIMIT $4 OFFSET $5"
 );
 
-/// Catalog category page: only `active` rows are counted and returned.
+/// Catalog category page: only `active` rows are counted and returned. The
+/// caller's own categories and the tenant-global taxonomy are combined through
+/// the declared base-data fallback, with an organization-owned code shadowing
+/// the same tenant-global code.
 const CATEGORY_PAGE_SQL_CATALOG: &str = concat!(
     "SELECT ",
     category_columns!(),
     ", COUNT(*) OVER() AS __list_total FROM ai_plugin_category ",
-    "WHERE tenant_id = $1 AND organization_id = $6 AND ",
+    "WHERE tenant_id = $1 AND ",
+    catalog_category_scope_predicate!("$6"),
+    " AND ",
     catalog_visible_filter!(),
     " AND ",
     category_keyword_predicate!("$2"),
@@ -681,6 +760,7 @@ struct PluginChildren {
 async fn load_plugin_children(
     pool: &PgPool,
     tenant_id: u64,
+    organization_ids: &[i64],
     plugin_ids: &[i64],
 ) -> PluginsResult<PluginChildren> {
     let mut children = PluginChildren::default();
@@ -688,10 +768,11 @@ async fn load_plugin_children(
     let target_rows = sqlx::query(
         "SELECT plugin_id, target_kind, target_spec, package_name, package_version, is_default \
          FROM ai_plugin_install_target \
-         WHERE tenant_id = $1 AND plugin_id = ANY($2) AND deleted_at IS NULL \
+         WHERE tenant_id = $1 AND organization_id = ANY($2) AND plugin_id = ANY($3) AND deleted_at IS NULL \
          ORDER BY plugin_id ASC, source_priority ASC, target_kind ASC, target_spec ASC",
     )
     .bind(tenant_id as i64)
+    .bind(organization_ids)
     .bind(plugin_ids)
     .fetch_all(pool)
     .await
@@ -714,10 +795,11 @@ async fn load_plugin_children(
     let media_rows = sqlx::query(
         "SELECT plugin_id, media_kind, url, sort_order \
          FROM ai_plugin_media \
-         WHERE tenant_id = $1 AND plugin_id = ANY($2) AND deleted_at IS NULL \
+         WHERE tenant_id = $1 AND organization_id = ANY($2) AND plugin_id = ANY($3) AND deleted_at IS NULL \
          ORDER BY plugin_id ASC, media_kind ASC, sort_order ASC",
     )
     .bind(tenant_id as i64)
+    .bind(organization_ids)
     .bind(plugin_ids)
     .fetch_all(pool)
     .await
@@ -738,10 +820,11 @@ async fn load_plugin_children(
     let capability_rows = sqlx::query(
         "SELECT plugin_id, disclosure_kind, capability_code \
          FROM ai_plugin_capability \
-         WHERE tenant_id = $1 AND plugin_id = ANY($2) AND deleted_at IS NULL \
+         WHERE tenant_id = $1 AND organization_id = ANY($2) AND plugin_id = ANY($3) AND deleted_at IS NULL \
          ORDER BY plugin_id ASC, disclosure_kind ASC, sort_order ASC, capability_code ASC",
     )
     .bind(tenant_id as i64)
+    .bind(organization_ids)
     .bind(plugin_ids)
     .fetch_all(pool)
     .await
@@ -798,7 +881,13 @@ async fn hydrate_plugin_children(
         return Ok(());
     }
     let plugin_ids = records.iter().map(|record| record.id).collect::<Vec<_>>();
-    let children = load_plugin_children(pool, tenant_id, &plugin_ids).await?;
+    let mut organization_ids = records
+        .iter()
+        .map(|record| record.organization_id as i64)
+        .collect::<Vec<_>>();
+    organization_ids.sort_unstable();
+    organization_ids.dedup();
+    let children = load_plugin_children(pool, tenant_id, &organization_ids, &plugin_ids).await?;
     apply_plugin_children(records, children);
     Ok(())
 }
@@ -1000,9 +1089,12 @@ pub async fn list_catalog_categories(
         r#"
         SELECT {CATEGORY_SELECT}
         FROM ai_plugin_category
-        WHERE tenant_id = $1 AND organization_id = $2 AND {CATALOG_VISIBLE_FILTER}
+        WHERE tenant_id = $1
+          AND {scope}
+          AND {CATALOG_VISIBLE_FILTER}
         ORDER BY sort_order ASC, category_code ASC
-        "#
+        "#,
+        scope = catalog_category_scope_predicate!("$2")
     );
     let rows = sqlx::query(sqlx::AssertSqlSafe(query.as_str()))
         .bind(tenant_id as i64)
@@ -1139,10 +1231,13 @@ pub async fn upsert_featured_shelf(
     sqlx::query(
         r#"
         DELETE FROM ai_featured_shelf_item
-        WHERE featured_id = $1 AND item_key <> ALL($2::text[])
+        WHERE featured_id = $1 AND tenant_id = $2 AND organization_id = $3
+          AND item_key <> ALL($4::text[])
         "#,
     )
     .bind(shelf_id)
+    .bind(tenant_id as i64)
+    .bind(organization_id as i64)
     .bind(keys.as_slice())
     .execute(&mut *tx)
     .await
@@ -1152,11 +1247,11 @@ pub async fn upsert_featured_shelf(
         sqlx::query(
             r#"
             INSERT INTO ai_featured_shelf_item (
-                id, uuid, tenant_id, featured_id, item_key, display_name,
+                id, uuid, tenant_id, organization_id, featured_id, item_key, display_name,
                 display_description, sort_order, install_with_collection, version, updated_by
             )
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 1, $10)
-            ON CONFLICT (featured_id, item_key) DO UPDATE SET
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 1, $11)
+            ON CONFLICT (tenant_id, organization_id, featured_id, item_key) DO UPDATE SET
                 display_name = EXCLUDED.display_name,
                 display_description = EXCLUDED.display_description,
                 sort_order = EXCLUDED.sort_order,
@@ -1171,6 +1266,7 @@ pub async fn upsert_featured_shelf(
         .bind(new_plugins_snowflake_id(id_generator))
         .bind(new_plugins_uuid())
         .bind(tenant_id as i64)
+        .bind(organization_id as i64)
         .bind(shelf_id)
         .bind(member.item_key.as_str())
         .bind(member.display_name.as_deref())
@@ -1225,11 +1321,12 @@ pub async fn delete_featured_shelf(
     sqlx::query(
         r#"
         DELETE FROM ai_featured_shelf_item
-        WHERE featured_id IN (
+        WHERE tenant_id = $1 AND organization_id = $4
+          AND featured_id IN (
             SELECT id FROM ai_featured_shelf
             WHERE tenant_id = $1 AND scope = $2 AND shelf_code = $3
               AND organization_id = $4
-        )
+          )
         "#,
     )
     .bind(tenant_id as i64)
@@ -1260,31 +1357,64 @@ pub async fn delete_featured_shelf(
 /// keeps the shelf's own visibility, organization scope, creator (the owner of
 /// a `private` shelf) and role grants beside it. Admin reads use
 /// [`list_featured_shelves`] and keep every shelf and member for editing.
-pub async fn list_featured_shelves_with_access(
+async fn load_featured_shelves_with_access(
     pool: &PgPool,
     tenant_id: u64,
     organization_id: u64,
     scope: &str,
+    include_tenant_global: bool,
 ) -> PluginsResult<Vec<FeaturedShelfAccessRecord>> {
-    let shelf_rows = sqlx::query(
-        r#"
-        SELECT id, uuid, shelf_code, scope, kind, title, description,
-               title_locales_json::text AS title_locales_json,
-               description_locales_json::text AS description_locales_json,
-               artwork_url, sort_order, visibility, organization_id,
-               created_by, allowed_role_codes_json::text AS allowed_role_codes_json
-        FROM ai_featured_shelf
-        WHERE tenant_id = $1 AND scope = $2
-          AND organization_id = $3 AND lifecycle_status = 1
-        ORDER BY sort_order ASC, shelf_code ASC
-        "#,
-    )
-    .bind(tenant_id as i64)
-    .bind(scope)
-    .bind(organization_id as i64)
-    .fetch_all(pool)
-    .await
-    .map_err(map_sqlx)?;
+    let shelf_rows = if include_tenant_global {
+        sqlx::query(
+            r#"
+            SELECT id, uuid, shelf_code, scope, kind, title, description,
+                   title_locales_json::text AS title_locales_json,
+                   description_locales_json::text AS description_locales_json,
+                   artwork_url, sort_order, visibility, organization_id,
+                   created_by, allowed_role_codes_json::text AS allowed_role_codes_json
+            FROM ai_featured_shelf
+            WHERE tenant_id = $1 AND scope = $2
+              AND (organization_id = $3
+                   OR (organization_id = 0 AND $3::bigint <> 0
+                       AND visibility IN ('tenant', 'public')
+                       AND NOT EXISTS (
+                           SELECT 1 FROM ai_featured_shelf own_shelf
+                           WHERE own_shelf.tenant_id = ai_featured_shelf.tenant_id
+                             AND own_shelf.scope = ai_featured_shelf.scope
+                             AND own_shelf.organization_id = $3::bigint
+                             AND own_shelf.shelf_code = ai_featured_shelf.shelf_code
+                       )))
+              AND lifecycle_status = 1
+            ORDER BY sort_order ASC, shelf_code ASC
+            "#,
+        )
+        .bind(tenant_id as i64)
+        .bind(scope)
+        .bind(organization_id as i64)
+        .fetch_all(pool)
+        .await
+        .map_err(map_sqlx)?
+    } else {
+        sqlx::query(
+            r#"
+            SELECT id, uuid, shelf_code, scope, kind, title, description,
+                   title_locales_json::text AS title_locales_json,
+                   description_locales_json::text AS description_locales_json,
+                   artwork_url, sort_order, visibility, organization_id,
+                   created_by, allowed_role_codes_json::text AS allowed_role_codes_json
+            FROM ai_featured_shelf
+            WHERE tenant_id = $1 AND scope = $2
+              AND organization_id = $3 AND lifecycle_status = 1
+            ORDER BY sort_order ASC, shelf_code ASC
+            "#,
+        )
+        .bind(tenant_id as i64)
+        .bind(scope)
+        .bind(organization_id as i64)
+        .fetch_all(pool)
+        .await
+        .map_err(map_sqlx)?
+    };
 
     if shelf_rows.is_empty() {
         return Ok(Vec::new());
@@ -1293,24 +1423,60 @@ pub async fn list_featured_shelves_with_access(
     // Curation only: member visibility is a surface decision. The app handler
     // drops members whose plugin is no longer catalog-visible; the admin
     // listing keeps them so an editor round-trip never loses a placement.
-    let item_rows = sqlx::query(
-        r#"
-        SELECT item.featured_id, item.item_key, item.sort_order,
-               item.install_with_collection, item.display_name, item.display_description
-        FROM ai_featured_shelf_item AS item
-        JOIN ai_featured_shelf AS shelf ON shelf.id = item.featured_id
-        WHERE shelf.tenant_id = $1 AND shelf.scope = $2
-          AND shelf.organization_id = $3
-          AND shelf.lifecycle_status = 1 AND item.lifecycle_status = 1
-        ORDER BY item.sort_order ASC, item.item_key ASC
-        "#,
-    )
-    .bind(tenant_id as i64)
-    .bind(scope)
-    .bind(organization_id as i64)
-    .fetch_all(pool)
-    .await
-    .map_err(map_sqlx)?;
+    let item_rows = if include_tenant_global {
+        sqlx::query(
+            r#"
+            SELECT item.featured_id, item.item_key, item.sort_order,
+                   item.install_with_collection, item.display_name, item.display_description
+            FROM ai_featured_shelf_item AS item
+            JOIN ai_featured_shelf AS shelf
+              ON shelf.id = item.featured_id
+             AND shelf.tenant_id = item.tenant_id
+             AND shelf.organization_id = item.organization_id
+            WHERE shelf.tenant_id = $1 AND shelf.scope = $2
+              AND (shelf.organization_id = $3
+                   OR (shelf.organization_id = 0 AND $3::bigint <> 0
+                       AND shelf.visibility IN ('tenant', 'public')
+                       AND NOT EXISTS (
+                           SELECT 1 FROM ai_featured_shelf own_shelf
+                           WHERE own_shelf.tenant_id = shelf.tenant_id
+                             AND own_shelf.scope = shelf.scope
+                             AND own_shelf.organization_id = $3::bigint
+                             AND own_shelf.shelf_code = shelf.shelf_code
+                       )))
+              AND shelf.lifecycle_status = 1 AND item.lifecycle_status = 1
+            ORDER BY item.sort_order ASC, item.item_key ASC
+            "#,
+        )
+        .bind(tenant_id as i64)
+        .bind(scope)
+        .bind(organization_id as i64)
+        .fetch_all(pool)
+        .await
+        .map_err(map_sqlx)?
+    } else {
+        sqlx::query(
+            r#"
+            SELECT item.featured_id, item.item_key, item.sort_order,
+                   item.install_with_collection, item.display_name, item.display_description
+            FROM ai_featured_shelf_item AS item
+            JOIN ai_featured_shelf AS shelf
+              ON shelf.id = item.featured_id
+             AND shelf.tenant_id = item.tenant_id
+             AND shelf.organization_id = item.organization_id
+            WHERE shelf.tenant_id = $1 AND shelf.scope = $2
+              AND shelf.organization_id = $3
+              AND shelf.lifecycle_status = 1 AND item.lifecycle_status = 1
+            ORDER BY item.sort_order ASC, item.item_key ASC
+            "#,
+        )
+        .bind(tenant_id as i64)
+        .bind(scope)
+        .bind(organization_id as i64)
+        .fetch_all(pool)
+        .await
+        .map_err(map_sqlx)?
+    };
 
     let mut items_by_shelf: BTreeMap<i64, Vec<FeaturedShelfItemRecord>> = BTreeMap::new();
     for row in item_rows.iter() {
@@ -1370,12 +1536,29 @@ pub async fn list_featured_shelves_with_access(
     Ok(shelves)
 }
 
+/// App catalog featured shelves: the caller's organization shelves plus the
+/// verified tenant's tenant-global public shelves through the declared
+/// base-data fallback. An organization shelf with the same code shadows the
+/// tenant-global shelf. A TENANT login (`0`) reads only the tenant-global
+/// bucket.
+pub async fn list_featured_shelves_with_access(
+    pool: &PgPool,
+    tenant_id: u64,
+    organization_id: u64,
+    scope: &str,
+) -> PluginsResult<Vec<FeaturedShelfAccessRecord>> {
+    load_featured_shelves_with_access(pool, tenant_id, organization_id, scope, true).await
+}
+
 /// Curated shelves of one scope, each with its members in curation order.
 ///
 /// Curation is its own model: the shelf rows carry the copy and the presentation
 /// kind, the member rows carry the logical item keys. The store reads them in
 /// two queries and groups the members by shelf, so a catalog renders a
-/// collection without ever loading a record it did not ask for.
+/// collection without ever loading a record it did not ask for. This admin
+/// curation read binds the resolved organization exactly; the app catalog's
+/// declared tenant-global fallback lives in
+/// [`list_featured_shelves_with_access`].
 pub async fn list_featured_shelves(
     pool: &PgPool,
     tenant_id: u64,
@@ -1383,7 +1566,7 @@ pub async fn list_featured_shelves(
     scope: &str,
 ) -> PluginsResult<Vec<FeaturedShelfRecord>> {
     Ok(
-        list_featured_shelves_with_access(pool, tenant_id, organization_id, scope)
+        load_featured_shelves_with_access(pool, tenant_id, organization_id, scope, false)
             .await?
             .into_iter()
             .map(|record| record.shelf)
@@ -1984,12 +2167,13 @@ pub async fn import_public_plugin(
         return Err(PluginsServiceError::NotFound(plugin_key.to_string()));
     }
     sqlx::query(
-        "INSERT INTO plugin_visibility_grant (tenant_id, resource_id, role_code)
-         SELECT tenant_id, $1, role_code FROM plugin_visibility_grant
-         WHERE tenant_id = $2 AND resource_id = $3
-         ON CONFLICT (tenant_id, resource_id, role_code) DO NOTHING",
+        "INSERT INTO plugin_visibility_grant (tenant_id, organization_id, resource_id, role_code)
+         SELECT tenant_id, $2, $1, role_code FROM plugin_visibility_grant
+         WHERE tenant_id = $3 AND organization_id = 0 AND resource_id = $4
+         ON CONFLICT (tenant_id, organization_id, resource_id, role_code) DO NOTHING",
     )
     .bind(new_id)
+    .bind(organization_id as i64)
     .bind(tenant_id as i64)
     .bind(source_id)
     .execute(&mut *tx)
@@ -2240,13 +2424,14 @@ pub async fn publish_public_plugin(
         )));
     }
     sqlx::query(
-        "INSERT INTO plugin_visibility_grant (tenant_id, resource_id, role_code)
-         SELECT tenant_id, $1, role_code FROM plugin_visibility_grant
-         WHERE tenant_id = $2 AND resource_id = $3
-         ON CONFLICT (tenant_id, resource_id, role_code) DO NOTHING",
+        "INSERT INTO plugin_visibility_grant (tenant_id, organization_id, resource_id, role_code)
+         SELECT tenant_id, 0, $1, role_code FROM plugin_visibility_grant
+         WHERE tenant_id = $2 AND organization_id = $3 AND resource_id = $4
+         ON CONFLICT (tenant_id, organization_id, resource_id, role_code) DO NOTHING",
     )
     .bind(new_id)
     .bind(tenant_id as i64)
+    .bind(organization_id as i64)
     .bind(source_id)
     .execute(&mut *tx)
     .await
@@ -2394,12 +2579,10 @@ pub async fn publish_public_plugin(
     }
     tx.commit().await.map_err(map_sqlx)?;
     refresh_catalog_state(pool, tenant_id).await;
-    let source_id = u64::try_from(source_id).map_err(|_| {
-        PluginsServiceError::Repository("source plugin id is negative".to_string())
-    })?;
-    let public_id = u64::try_from(new_id).map_err(|_| {
-        PluginsServiceError::Repository("public plugin id is negative".to_string())
-    })?;
+    let source_id = u64::try_from(source_id)
+        .map_err(|_| PluginsServiceError::Repository("source plugin id is negative".to_string()))?;
+    let public_id = u64::try_from(new_id)
+        .map_err(|_| PluginsServiceError::Repository("public plugin id is negative".to_string()))?;
     Ok(PublicMarketPublicationRecord {
         source_id,
         source_key: plugin_key.to_string(),
@@ -2462,12 +2645,15 @@ pub async fn unpublish_public_plugin(
             "public market publication for plugin {plugin_key} was not found"
         )));
     }
-    sqlx::query("DELETE FROM plugin_visibility_grant WHERE tenant_id = $1 AND resource_id = $2")
-        .bind(tenant_id as i64)
-        .bind(public_id)
-        .execute(&mut *tx)
-        .await
-        .map_err(map_sqlx)?;
+    sqlx::query(
+        "DELETE FROM plugin_visibility_grant
+         WHERE tenant_id = $1 AND organization_id = 0 AND resource_id = $2",
+    )
+    .bind(tenant_id as i64)
+    .bind(public_id)
+    .execute(&mut *tx)
+    .await
+    .map_err(map_sqlx)?;
     sqlx::query(
         "DELETE FROM ai_plugin_install_target
          WHERE tenant_id = $1 AND plugin_id = $2 AND organization_id = 0",
@@ -2620,7 +2806,7 @@ pub async fn list_catalog_plugins(
     user_id: u64,
     visibility: &VisibilityFilter,
 ) -> PluginsResult<Vec<PluginRecord>> {
-    let scope = plugin_scope_predicate!("$2", "$3");
+    let scope = plugin_catalog_scope_predicate!("$2", "$3");
     let query = format!(
         r#"
         SELECT {PLUGIN_SELECT}
@@ -2765,7 +2951,7 @@ pub async fn get_catalog_plugin(
     plugin_key: &str,
     visibility: &VisibilityFilter,
 ) -> PluginsResult<Option<PluginRecord>> {
-    let scope = plugin_scope_predicate!("$3", "$4");
+    let scope = plugin_catalog_scope_predicate!("$3", "$4");
     let query = format!(
         r#"
         SELECT {PLUGIN_SELECT}
@@ -2774,6 +2960,7 @@ pub async fn get_catalog_plugin(
           AND {scope}
           AND {policy}
           AND {category_active}
+        ORDER BY (organization_id = $3::bigint) DESC, updated_at DESC, id DESC
         LIMIT 1
         "#,
         policy = plugin_policy_predicate!("$5", "$6"),
@@ -3020,7 +3207,14 @@ pub async fn create_plugin(
         .await
         .map_err(map_sqlx)?;
     let created = row_to_plugin(&row)?;
-    replace_visibility_grants(pool, tenant_id, created.id, &record.allowed_role_codes).await?;
+    replace_visibility_grants(
+        pool,
+        tenant_id,
+        created.organization_id,
+        created.id,
+        &record.allowed_role_codes,
+    )
+    .await?;
     refresh_catalog_state(pool, tenant_id).await;
     get_plugin(
         pool,
@@ -3182,7 +3376,14 @@ pub async fn update_plugin(
     let Some(updated) = row.as_ref().map(row_to_plugin).transpose()? else {
         return Err(PluginsServiceError::NotFound(plugin_key.to_string()));
     };
-    replace_visibility_grants(pool, tenant_id, updated.id, &record.allowed_role_codes).await?;
+    replace_visibility_grants(
+        pool,
+        tenant_id,
+        updated.organization_id,
+        updated.id,
+        &record.allowed_role_codes,
+    )
+    .await?;
     refresh_catalog_state(pool, tenant_id).await;
     get_plugin(pool, tenant_id, organization_id, plugin_key).await
 }
@@ -3246,38 +3447,49 @@ pub async fn set_categories_status(
 async fn replace_visibility_grants(
     pool: &PgPool,
     tenant_id: u64,
+    organization_id: u64,
     plugin_id: i64,
     role_codes: &[String],
 ) -> PluginsResult<()> {
     let mut tx = pool.begin().await.map_err(map_sqlx)?;
     let tenant = tenant_id as i64;
+    let organization = organization_id as i64;
     let resource = plugin_id;
     let grants = normalize_allowed_role_codes(role_codes);
-    sqlx::query("DELETE FROM plugin_visibility_grant WHERE tenant_id = $1 AND resource_id = $2")
-        .bind(tenant)
-        .bind(resource)
-        .execute(&mut *tx)
-        .await
-        .map_err(map_sqlx)?;
+    sqlx::query(
+        "DELETE FROM plugin_visibility_grant
+         WHERE tenant_id = $1 AND organization_id = $2 AND resource_id = $3",
+    )
+    .bind(tenant)
+    .bind(organization)
+    .bind(resource)
+    .execute(&mut *tx)
+    .await
+    .map_err(map_sqlx)?;
     if !grants.is_empty() {
         sqlx::query(
-            "INSERT INTO plugin_visibility_grant (tenant_id, resource_id, role_code)
-             SELECT $1, $2, UNNEST($3::text[])",
+            "INSERT INTO plugin_visibility_grant (tenant_id, organization_id, resource_id, role_code)
+             SELECT $1, $2, $3, UNNEST($4::text[])",
         )
         .bind(tenant)
+        .bind(organization)
         .bind(resource)
         .bind(&grants)
         .execute(&mut *tx)
         .await
         .map_err(map_sqlx)?;
     }
-    sqlx::query("UPDATE ai_plugin SET role_restricted = $3 WHERE tenant_id = $1 AND id = $2")
-        .bind(tenant)
-        .bind(resource)
-        .bind(!grants.is_empty())
-        .execute(&mut *tx)
-        .await
-        .map_err(map_sqlx)?;
+    sqlx::query(
+        "UPDATE ai_plugin SET role_restricted = $4
+         WHERE tenant_id = $1 AND organization_id = $2 AND id = $3",
+    )
+    .bind(tenant)
+    .bind(organization)
+    .bind(resource)
+    .bind(!grants.is_empty())
+    .execute(&mut *tx)
+    .await
+    .map_err(map_sqlx)?;
     tx.commit().await.map_err(map_sqlx)?;
     Ok(())
 }
@@ -3580,7 +3792,7 @@ mod tests {
         // The total is counted over the same caller audience as the page rows;
         // no tenant-wide state number may stand in for the filtered set.
         for sql in [PLUGIN_CATALOG_COUNT_SQL, PLUGIN_CATALOG_COUNT_FEATURED_SQL] {
-            assert!(sql.contains(plugin_scope_predicate!("$2", "$3")));
+            assert!(sql.contains(plugin_catalog_scope_predicate!("$2", "$3")));
             assert!(sql.contains(category_code_predicate!("$5")));
             assert!(sql.contains(plugin_keyword_predicate!("$4")));
             assert!(sql.contains(plugin_policy_predicate!("$6", "$7")));
@@ -3589,18 +3801,27 @@ mod tests {
 
     #[test]
     fn catalog_pages_apply_the_visibility_scope_and_admin_pages_do_not() {
-        let scope = plugin_scope_predicate!("$2", "$3");
+        let scope = plugin_catalog_scope_predicate!("$2", "$3");
         for sql in CATALOG_PAGE_STATEMENTS {
             assert!(
                 sql.contains(scope),
                 "catalog page must scope every read to the caller"
             );
         }
-        // Three branches: tenant/public open to every caller, organization
-        // pinned to the caller's organization, private pinned to the owner.
-        assert!(scope.contains("visibility IN ('tenant', 'public')"));
-        assert!(scope.contains("visibility = 'organization' AND organization_id = $2::bigint"));
-        assert!(scope.contains("visibility = 'private' AND owner_user_id = $3::bigint"));
+        // The caller's own organization plus the declared tenant-global
+        // catalog fallback; another organization's rows never pass.
+        assert!(scope.contains("organization_id = $2::bigint"));
+        assert!(scope.contains("organization_id = 0 AND $2::bigint <> 0 AND NOT EXISTS"));
+        assert!(scope.contains("own_plugin.plugin_key = ai_plugin.plugin_key"));
+        // Visibility branches: tenant/public discovery, organization pinned to
+        // the caller, private pinned to both the organization and its owner.
+        assert!(scope.contains("ai_plugin.visibility IN ('tenant', 'public')"));
+        assert!(scope.contains(
+            "ai_plugin.visibility = 'organization' AND ai_plugin.organization_id = $2::bigint"
+        ));
+        assert!(scope.contains(
+            "ai_plugin.visibility = 'private' AND ai_plugin.organization_id = $2::bigint AND ai_plugin.owner_user_id = $3::bigint"
+        ));
 
         // The admin inventory stays tenant-wide: no visibility scope at all.
         assert!(!PLUGIN_PAGE_SQL_ADMIN.contains(scope));
@@ -3608,28 +3829,56 @@ mod tests {
         assert!(!PLUGIN_PAGE_SQL_ADMIN.contains("::bigint"));
     }
 
-    /// Curated featured shelves are organization-owned resources: the admin
-    /// shelf reads and their member projection bind the resolved organization
-    /// exactly and never splice the tenant-global (`organization_id = 0`) shelf
-    /// into an organization's inventory (API_SPEC §10.4.1.1).
+    /// The app featured-shelf read combines the caller's organization shelves
+    /// with the verified tenant's tenant-global public/tenant shelves through
+    /// the declared base-data fallback; the admin curation read binds the
+    /// resolved organization exactly.
     #[test]
-    fn featured_shelf_reads_bind_the_resolved_organization_exactly() {
+    fn featured_shelf_catalog_fallback_is_declared_and_admin_reads_stay_exact() {
         // The working copy uses CRLF on Windows; normalize before matching.
         let source = include_str!("postgres.rs").replace("\r\n", "\n");
-        let widened = concat!("organization_id IN (0, ", "$3)");
         assert!(
-            !source.contains(widened),
-            "featured shelf reads must not merge the tenant-global shelf tier"
+            source.contains("AND organization_id = $3 AND lifecycle_status = 1"),
+            "the admin shelf read binds the resolved organization exactly"
         );
-        assert!(source.contains("AND organization_id = $3 AND lifecycle_status = 1"));
-        assert!(source.contains("AND shelf.organization_id = $3"));
         assert!(
-            !std::path::Path::new(concat!(
-                env!("CARGO_MANIFEST_DIR"),
-                "/../../../specs/organization-global-fallback.json"
-            ))
-            .exists(),
-            "no featured-shelf base-data fallback declaration may remain"
+            source.contains("AND shelf.organization_id = $3"),
+            "the admin member projection binds the resolved organization exactly"
+        );
+        assert!(source.contains("own_shelf.shelf_code = ai_featured_shelf.shelf_code"));
+        assert!(
+            source.contains("own_shelf.shelf_code = shelf.shelf_code"),
+            "the member query applies the same organization-shelf shadowing rule as the shelf query"
+        );
+        assert!(source.contains("shelf.visibility IN ('tenant', 'public')"));
+        let declaration = include_str!("../../../specs/organization-global-fallback.json");
+        assert!(declaration.contains("\"kind\": \"sdkwork.organization-global-fallback\""));
+        assert!(declaration.contains("\"readOnly\": true"));
+        assert!(declaration.contains("plugins.listFeaturedShelves"));
+        assert!(declaration.contains("ai_featured_shelf_item"));
+        assert!(declaration
+            .contains("crates/sdkwork-intelligence-plugins-repository-sqlx/src/postgres.rs"));
+        assert!(!declaration.contains("\"readOnly\": false"));
+    }
+
+    /// Child rows bind the parent owner scope in every query and mutation;
+    /// grants and featured-shelf members cannot drift across organizations.
+    #[test]
+    fn child_owner_scope_is_bound_in_queries_and_mutations() {
+        let source = include_str!("postgres.rs").replace("\r\n", "\n");
+        assert!(PLUGIN_SELECT.contains("vg.organization_id = ai_plugin.organization_id"));
+        assert!(plugin_role_predicate!("$1")
+            .contains("preview_grant.organization_id = ai_plugin.organization_id"));
+        assert!(plugin_policy_predicate!("$1", "$2")
+            .contains("visibility_grant.organization_id = ai_plugin.organization_id"));
+        assert!(source.contains(
+            "WHERE tenant_id = $1 AND organization_id = ANY($2) AND plugin_id = ANY($3)"
+        ));
+        assert!(source.contains(
+            "ON CONFLICT (tenant_id, organization_id, featured_id, item_key) DO UPDATE SET"
+        ));
+        assert!(
+            source.contains("WHERE tenant_id = $1 AND organization_id = $2 AND resource_id = $3")
         );
     }
 
@@ -3654,11 +3903,12 @@ mod tests {
         );
     }
 
-    /// Category paging, listing and single-row lookup bind the resolved tenant
-    /// and organization exactly; an ORGANIZATION login reads its own positive
-    /// organization lane and a TENANT login reads the tenant-global sentinel 0.
+    /// Category admin/single-row reads bind the resolved organization exactly;
+    /// the app catalog list combines the caller's categories with the verified
+    /// tenant's tenant-global taxonomy through the declared base-data fallback,
+    /// and an organization code shadows the same tenant-global code.
     #[test]
-    fn category_reads_bind_the_resolved_scope_exactly() {
+    fn category_catalog_uses_declared_fallback_while_admin_reads_stay_exact() {
         let source = include_str!("postgres.rs").replace("\r\n", "\n");
         assert!(
             source.contains("WHERE tenant_id = $1 AND category_code = $2 AND organization_id = $3")
@@ -3669,12 +3919,15 @@ mod tests {
         assert!(
             CATEGORY_PAGE_SQL_ADMIN.contains("WHERE tenant_id = $1 AND organization_id = $7 AND ")
         );
-        assert!(CATEGORY_PAGE_SQL_CATALOG
-            .contains("WHERE tenant_id = $1 AND organization_id = $6 AND "));
-        assert!(!CATEGORY_PAGE_SQL_ADMIN.contains("organization_id IN (0"));
-        assert!(!CATEGORY_PAGE_SQL_CATALOG.contains("organization_id IN (0"));
+        assert!(CATEGORY_PAGE_SQL_CATALOG.contains(catalog_category_scope_predicate!("$6")));
+        assert!(!CATEGORY_PAGE_SQL_ADMIN.contains("organization_id = $7::bigint\n             OR"));
+        assert!(!CATEGORY_PAGE_SQL_ADMIN.contains("own_category"));
         assert!(PLUGIN_CATEGORY_ACTIVE_PREDICATE
             .contains("pc.organization_id = ai_plugin.organization_id"));
         assert!(!PLUGIN_CATEGORY_ACTIVE_PREDICATE.contains("pc.tenant_id IN (0"));
+        let declaration = include_str!("../../../specs/organization-global-fallback.json");
+        assert!(declaration.contains("plugins.listCategories"));
+        assert!(declaration.contains("plugins.list"));
+        assert!(declaration.contains("ai_plugin_category"));
     }
 }

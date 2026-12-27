@@ -6,6 +6,16 @@
       "prefix": "ai_plugin",
       "owner": "plugins-platform",
       "domain": "plugins"
+    },
+    {
+      "prefix": "ai_featured",
+      "owner": "plugins-platform",
+      "domain": "plugins"
+    },
+    {
+      "prefix": "plugin_",
+      "owner": "plugins-platform",
+      "domain": "plugins"
     }
   ]
 }

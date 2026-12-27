@@ -2,7 +2,7 @@ schema_version: 1
 kind: sdkwork.database.schema
 database_role: authoritative-server
 module_id: plugins
-contract_version: 1.2.0
+contract_version: 1.3.0
 owner_team: plugins-platform
 compliance_level: L2
 engines:
@@ -13,23 +13,80 @@ tables:
     lifecycle_status: active
     owner: plugins-platform
     module: registry
+    scope_class: organization_scoped
+    scope_columns: [tenant_id, organization_id]
+    fallback_contract: specs/organization-global-fallback.json
+    description: Plugin taxonomy owned by one organization, with tenant-global (organization_id = 0) rows read through the declared base-data catalog fallback.
   - name: ai_plugin
     lifecycle_status: active
     owner: plugins-platform
     module: registry
+    scope_class: organization_scoped
+    scope_columns: [tenant_id, organization_id]
+    fallback_contract: specs/organization-global-fallback.json
+    description: Managed and cataloged plugin rows owned by one organization, with tenant-global (organization_id = 0) public-market rows read through the declared base-data catalog fallback.
   - name: ai_plugin_install_target
     lifecycle_status: active
     owner: plugins-platform
     module: registry
+    scope_class: organization_scoped
+    scope_columns: [tenant_id, organization_id, plugin_id]
+    description: Install targets belonging to one plugin; the composite ownership foreign key preserves the parent plugin's tenant and organization scope.
   - name: ai_plugin_media
     lifecycle_status: active
     owner: plugins-platform
     module: registry
+    scope_class: organization_scoped
+    scope_columns: [tenant_id, organization_id, plugin_id]
+    description: Plugin icon and screenshot rows; the composite ownership foreign key preserves the parent plugin's tenant and organization scope.
   - name: ai_plugin_capability
     lifecycle_status: active
     owner: plugins-platform
     module: registry
+    scope_class: organization_scoped
+    scope_columns: [tenant_id, organization_id, plugin_id]
+    description: Plugin capability and red-line disclosures; the composite ownership foreign key preserves the parent plugin's tenant and organization scope.
   - name: ai_plugin_installation
     lifecycle_status: active
     owner: plugins-platform
     module: installation
+    scope_class: organization_scoped
+    scope_columns: [tenant_id, organization_id, user_id]
+    description: One confirmed plugin installation per tenant, organization, user, host, and plugin.
+  - name: ai_featured_shelf
+    lifecycle_status: active
+    owner: plugins-platform
+    module: curation
+    scope_class: organization_scoped
+    scope_columns: [tenant_id, organization_id]
+    fallback_contract: specs/organization-global-fallback.json
+    description: Curated featured shelves owned by one organization, with tenant-global (organization_id = 0) public shelves read through the declared base-data catalog fallback.
+  - name: ai_featured_shelf_item
+    lifecycle_status: active
+    owner: plugins-platform
+    module: curation
+    scope_class: organization_scoped
+    scope_columns: [tenant_id, organization_id, featured_id]
+    fallback_contract: specs/organization-global-fallback.json
+    description: Member rows of a featured shelf; organization_id is backfilled from and constrained to the parent shelf owner.
+  - name: plugin_visibility_policy
+    lifecycle_status: active
+    owner: plugins-platform
+    module: visibility
+    scope_class: organization_scoped
+    scope_columns: [tenant_id, organization_id]
+    description: Per-tenant, per-organization role-restriction policy switch for plugin visibility.
+  - name: plugin_visibility_grant
+    lifecycle_status: active
+    owner: plugins-platform
+    module: visibility
+    scope_class: organization_scoped
+    scope_columns: [tenant_id, organization_id, resource_id]
+    description: Role grants for one plugin; organization_id is backfilled from and constrained to the parent plugin owner.
+  - name: plugin_catalog_state
+    lifecycle_status: active
+    owner: plugins-platform
+    module: catalog
+    scope_class: tenant_global
+    scope_columns: [tenant_id]
+    description: Derived tenant-wide catalogue count and revision used by the catalog snapshot loader; rows are not partitioned by organization.

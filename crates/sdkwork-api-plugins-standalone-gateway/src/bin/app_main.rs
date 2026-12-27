@@ -6,6 +6,7 @@ use sdkwork_web_bootstrap::{infra_public_path_prefixes, ApiModuleRegistry};
 
 #[tokio::main]
 async fn main() {
+    sdkwork_database_sqlx::enable_process_shared_database_pool();
     let listen_addr = std::env::var("SDKWORK_PLUGINS_APPLICATION_PUBLIC_INGRESS_BIND")
         .unwrap_or_else(|_| "127.0.0.1:18101".to_string());
 
@@ -24,5 +25,10 @@ async fn main() {
         .expect("compose sdkwork-plugins API contribution")
         .into_hosted(framework)
         .router;
-    serve_router(&listen_addr, "sdkwork-api-plugins-standalone-gateway", router).await;
+    serve_router(
+        &listen_addr,
+        "sdkwork-api-plugins-standalone-gateway",
+        router,
+    )
+    .await;
 }

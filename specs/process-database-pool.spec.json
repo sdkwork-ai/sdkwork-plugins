@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "kind": "sdkwork.process-database-pool",
+  "profile": {
+    "exampleFile": "config/host/postgres.env.example",
+    "database": "sdkwork_ai_dev",
+    "schema": "sdkwork_ai_dev"
+  },
+  "processes": [
+    {
+      "id": "sdkwork-api-plugins-standalone-gateway",
+      "entrypoint": "crates/sdkwork-api-plugins-standalone-gateway/src/bin/app_main.rs",
+      "poolOwner": "crates/sdkwork-plugins-database-host/src/lib.rs",
+      "driver": "sdkwork_database_sqlx::DatabasePool",
+      "poolCount": 1,
+      "databaseUrlEnv": "SDKWORK_DATABASE_URL",
+      "schemaEnv": "SDKWORK_DATABASE_SCHEMA",
+      "maxConnectionsEnv": "SDKWORK_DATABASE_MAX_CONNECTIONS",
+      "productionSourceRoots": [
+        "crates/sdkwork-api-plugins-standalone-gateway/src",
+        "crates/sdkwork-api-plugins-assembly/src",
+        "crates/sdkwork-plugins-database-host/src",
+        "crates/sdkwork-intelligence-plugins-repository-sqlx/src"
+      ],
+      "consumers": [
+        {
+          "module": "Plugins database lifecycle and Snowflake node allocator",
+          "poolMode": "installed-process-pool",
+          "evidence": [
+            "crates/sdkwork-plugins-database-host/src/lib.rs"
+          ]
+        },
+        {
+          "module": "Plugins SQLx repository",
+          "poolMode": "injected",
+          "evidence": [
+            "crates/sdkwork-api-plugins-assembly/src/bootstrap.rs",
+            "crates/sdkwork-intelligence-plugins-repository-sqlx/src/lib.rs"
+          ]
+        },
+        {
+          "module": "Plugins readiness",
+          "poolMode": "injected",
+          "evidence": [
+            "crates/sdkwork-api-plugins-assembly/src/bootstrap.rs"
+          ]
+        }
+      ],
+      "temporaryDriverExceptions": []
+    }
+  ],
+  "verification": [
+    "node ../sdkwork-specs/tools/check-process-shared-database-pool.mjs --root .",
+    "cargo test -p sdkwork-intelligence-plugins-repository-sqlx",
+    "cargo check -p sdkwork-api-plugins-standalone-gateway"
+  ]
+}

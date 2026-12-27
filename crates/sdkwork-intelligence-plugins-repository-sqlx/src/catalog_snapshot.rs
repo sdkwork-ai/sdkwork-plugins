@@ -157,7 +157,11 @@ pub async fn read_plugin_catalog(
 ///
 /// Best-effort: a deployment whose role cannot write the row still serves the
 /// snapshot, with the measured size for this generation.
-async fn seed_plugin_catalog_state(pool: &PgPool, tenant_id: u64, item_count: i64) -> Result<(), String> {
+async fn seed_plugin_catalog_state(
+    pool: &PgPool,
+    tenant_id: u64,
+    item_count: i64,
+) -> Result<(), String> {
     sqlx::query(SEED_CATALOG_STATE_SQL)
         .bind(tenant_id as i64)
         .bind(item_count)
@@ -224,15 +228,21 @@ fn snapshot_serves(
 
 /// The page statement's caller scope, applied in memory.
 ///
-/// `tenant`/`public` rows are visible to every caller of the tenant,
-/// `organization` rows only to their organization scope (`0` is the tenant-level
-/// sentinel) and `private` rows only to their owner, exactly like
-/// `plugin_scope_predicate`.
+/// The caller's own organization rows plus the verified tenant's tenant-global
+/// (`organization_id = 0`) rows are in scope, matching the declared base-data
+/// fallback and `plugin_catalog_scope_predicate`. `private` rows require both
+/// their owner and the resolved organization. Another organization's rows are
+/// never in scope.
 fn scope_allows(record: &PluginRecord, organization_id: u64, user_id: u64) -> bool {
+    if record.organization_id != organization_id && record.organization_id != 0 {
+        return false;
+    }
     match record.visibility {
         PluginVisibility::Tenant | PluginVisibility::Public => true,
         PluginVisibility::Organization => record.organization_id == organization_id,
-        PluginVisibility::Private => record.owner_user_id == user_id,
+        PluginVisibility::Private => {
+            record.organization_id == organization_id && record.owner_user_id == user_id
+        }
     }
 }
 
@@ -271,10 +281,29 @@ pub(crate) fn page_from_snapshot(
     }
     let offset = usize::try_from(offset).ok()?;
     let limit = usize::try_from(limit).ok()?;
+    // An active in-scope row owned by the caller's organization shadows the
+    // tenant-global row with the same plugin key, mirroring the SQL catalog
+    // scope predicate.
+    let shadowed_keys: std::collections::HashSet<&str> = if organization_id == 0 {
+        std::collections::HashSet::new()
+    } else {
+        snapshot
+            .rows
+            .iter()
+            .filter(|record| record.organization_id == organization_id)
+            .map(|record| record.plugin_key.as_str())
+            .collect()
+    };
+    let visible = |record: &&PluginRecord| {
+        scope_allows(record, organization_id, user_id)
+            && !(organization_id != 0
+                && record.organization_id == 0
+                && shadowed_keys.contains(record.plugin_key.as_str()))
+    };
     let items: Vec<PluginRecord> = snapshot
         .rows
         .iter()
-        .filter(|record| scope_allows(record, organization_id, user_id))
+        .filter(|record| visible(record))
         .skip(offset)
         .take(limit)
         .cloned()
@@ -283,7 +312,7 @@ pub(crate) fn page_from_snapshot(
         snapshot
             .rows
             .iter()
-            .filter(|record| scope_allows(record, organization_id, user_id))
+            .filter(|record| visible(record))
             .count(),
     )
     .unwrap_or(i64::MAX);
@@ -419,7 +448,9 @@ mod tests {
             record("tenant", PluginVisibility::Tenant, 0, 0),
             record("mine", PluginVisibility::Organization, 5, 0),
             record("theirs", PluginVisibility::Organization, 6, 0),
-            record("owned", PluginVisibility::Private, 0, 42),
+            record("foreign-public", PluginVisibility::Public, 6, 0),
+            record("owned", PluginVisibility::Private, 5, 42),
+            record("owned-elsewhere", PluginVisibility::Private, 0, 42),
         ];
         let snapshot = snapshot(rows);
         let (items, total) = page_from_snapshot(
@@ -442,7 +473,7 @@ mod tests {
                 .map(|item| item.plugin_key.as_str())
                 .collect::<Vec<_>>(),
             vec!["tenant", "mine", "owned"],
-            "another organization's scoped row stays hidden"
+            "another organization's rows and a private row in another scope stay hidden"
         );
         assert_eq!(
             total, 3,
@@ -451,12 +482,66 @@ mod tests {
     }
 
     #[test]
+    fn snapshot_organization_shadows_tenant_global_key_and_tenant_reads_only_zero() {
+        let rows = vec![
+            record("shared", PluginVisibility::Public, 0, 0),
+            record("shared", PluginVisibility::Organization, 5, 0),
+            record("global", PluginVisibility::Public, 0, 0),
+            record("foreign", PluginVisibility::Public, 6, 0),
+        ];
+        let snapshot = snapshot(rows);
+        let (organization, total) = page_from_snapshot(
+            &snapshot,
+            100_001,
+            5,
+            0,
+            &CatalogViewFilter::all_data(),
+            false,
+            PluginCatalogSort::UpdatedAtDesc,
+            None,
+            20,
+            0,
+            &open_visibility(),
+        )
+        .expect("organization page");
+        let keys = organization
+            .iter()
+            .map(|item| item.plugin_key.as_str())
+            .collect::<Vec<_>>();
+        assert_eq!(keys, vec!["shared", "global"]);
+        assert_eq!(organization[0].organization_id, 5);
+        assert_eq!(total, 2);
+
+        let (tenant, total) = page_from_snapshot(
+            &snapshot,
+            100_001,
+            0,
+            0,
+            &CatalogViewFilter::all_data(),
+            false,
+            PluginCatalogSort::UpdatedAtDesc,
+            None,
+            20,
+            0,
+            &open_visibility(),
+        )
+        .expect("tenant page");
+        let keys = tenant
+            .iter()
+            .map(|item| item.plugin_key.as_str())
+            .collect::<Vec<_>>();
+        assert_eq!(keys, vec!["shared", "global"]);
+        assert_eq!(tenant[0].organization_id, 0);
+        assert_eq!(total, 2);
+    }
+
+    #[test]
     fn snapshot_empty_page_beyond_the_scope_filtered_tail_keeps_the_scoped_total() {
         let rows = vec![
             record("tenant", PluginVisibility::Tenant, 0, 0),
             record("mine", PluginVisibility::Organization, 5, 0),
             record("theirs", PluginVisibility::Organization, 6, 0),
-            record("owned", PluginVisibility::Private, 0, 42),
+            record("owned", PluginVisibility::Private, 5, 42),
         ];
         let snapshot = snapshot(rows);
         let (items, total) = page_from_snapshot(
@@ -473,7 +558,10 @@ mod tests {
             &open_visibility(),
         )
         .expect("the scoped page still uses the snapshot");
-        assert!(items.is_empty(), "a page past the filtered tail has no items");
+        assert!(
+            items.is_empty(),
+            "a page past the filtered tail has no items"
+        );
         assert_eq!(total, 3, "the empty page still reports the scoped total");
     }
 
@@ -487,7 +575,7 @@ mod tests {
                 record("tenant", PluginVisibility::Tenant, 0, 0),
                 record("mine", PluginVisibility::Organization, 5, 0),
                 record("theirs", PluginVisibility::Organization, 6, 0),
-                record("owned", PluginVisibility::Private, 0, 42),
+                record("owned", PluginVisibility::Private, 5, 42),
             ],
         };
         let (items, total) = page_from_snapshot(

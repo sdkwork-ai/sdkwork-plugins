@@ -3,9 +3,7 @@ use sqlx::PgPool;
 use std::sync::Arc;
 
 use sdkwork_id_core::SnowflakeIdGenerator;
-use sdkwork_intelligence_plugins_repository_sqlx::{
-    PluginCatalogLoader, SqlxPluginsRepository,
-};
+use sdkwork_intelligence_plugins_repository_sqlx::{PluginCatalogLoader, SqlxPluginsRepository};
 use sdkwork_intelligence_plugins_service::{
     CreatePluginCommand, FeaturedShelfMemberCommand, PluginCatalogSort, PluginsService,
     UpdatePluginCommand, UpsertFeaturedShelfCommand,
@@ -34,10 +32,9 @@ const INSTALLATION_MIGRATION: &str =
     include_str!("../../../database/migrations/postgres/0006_plugin_installation_sync.up.sql");
 const FEATURED_MIGRATION: &str =
     include_str!("../../../database/migrations/postgres/0008_featured_curation.up.sql");
-const VISIBILITY_MIGRATION: &str =
-    include_str!("../../../database/migrations/postgres/0009_role_visibility_policy.up.sql");
-const FEATURED_SEED: &str =
-    include_str!("../../../database/seeds/common/004_featured_shelves.sql");
+const CHILD_OWNER_SCOPE_MIGRATION: &str =
+    include_str!("../../../database/migrations/postgres/0018_plugin_child_owner_scope.up.sql");
+const FEATURED_SEED: &str = include_str!("../../../database/seeds/common/004_featured_shelves.sql");
 
 /// The dsh-market payload and the locale display sets are tens of megabytes,
 /// so the catalog test reads them from the repository at run time instead of
@@ -559,7 +556,6 @@ async fn round_trips_plugin_artifact_source() {
         .execute(&pool)
         .await
         .expect("apply plugin baseline");
-    apply_sql(&pool, VISIBILITY_MIGRATION, "apply role visibility migration").await;
 
     let generator = Arc::new(SnowflakeIdGenerator::new(731).expect("create generator"));
     let service = PluginsService::new(SqlxPluginsRepository::new(pool.clone(), generator));
@@ -625,6 +621,155 @@ async fn round_trips_plugin_artifact_source() {
 }
 
 #[tokio::test]
+async fn propagates_child_owner_scope_and_reapplies_idempotently() {
+    let url = match std::env::var("SDKWORK_PLUGINS_POSTGRES_URL") {
+        Ok(value) if !value.trim().is_empty() => value,
+        _ => return,
+    };
+    let admin = connect(&url).await;
+    let schema = format!(
+        "plugins_child_owner_scope_{}_{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .expect("time")
+            .as_nanos()
+    );
+    create_schema(&admin, &schema).await;
+    let pool = connect(&url).await;
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "SET search_path TO \"{schema}\""
+    )))
+    .execute(&pool)
+    .await
+    .expect("set child owner test search path");
+    sqlx::raw_sql(BASELINE)
+        .execute(&pool)
+        .await
+        .expect("apply plugin baseline");
+
+    // Simulate a database provisioned before migration 0018.
+    sqlx::raw_sql(
+        r#"
+        ALTER TABLE plugin_visibility_grant
+            DROP CONSTRAINT IF EXISTS fk_plugin_visibility_grant_plugin;
+        ALTER TABLE plugin_visibility_grant
+            DROP CONSTRAINT IF EXISTS plugin_visibility_grant_pkey;
+        ALTER TABLE plugin_visibility_grant
+            ADD PRIMARY KEY (tenant_id, resource_id, role_code);
+        ALTER TABLE plugin_visibility_grant
+            DROP COLUMN IF EXISTS organization_id;
+
+        ALTER TABLE ai_featured_shelf_item
+            DROP CONSTRAINT IF EXISTS fk_ai_featured_shelf_item_shelf;
+        ALTER TABLE ai_featured_shelf_item
+            DROP CONSTRAINT IF EXISTS uk_ai_featured_shelf_item_owner_key;
+        ALTER TABLE ai_featured_shelf_item
+            DROP COLUMN IF EXISTS organization_id;
+        ALTER TABLE ai_featured_shelf_item
+            ADD CONSTRAINT ai_featured_shelf_item_featured_id_item_key_key
+            UNIQUE (featured_id, item_key);
+
+        ALTER TABLE ai_plugin_install_target
+            DROP CONSTRAINT IF EXISTS fk_ai_plugin_install_target_plugin;
+        ALTER TABLE ai_plugin_media
+            DROP CONSTRAINT IF EXISTS fk_ai_plugin_media_plugin;
+        ALTER TABLE ai_plugin_capability
+            DROP CONSTRAINT IF EXISTS fk_ai_plugin_capability_plugin;
+        ALTER TABLE ai_plugin
+            DROP CONSTRAINT IF EXISTS uk_ai_plugin_tenant_org_id;
+        ALTER TABLE ai_featured_shelf
+            DROP CONSTRAINT IF EXISTS uk_ai_featured_shelf_tenant_org_id;
+        "#,
+    )
+    .execute(&pool)
+    .await
+    .expect("simulate pre-0018 schema");
+
+    sqlx::raw_sql(
+        r#"
+        INSERT INTO ai_plugin (id, uuid, tenant_id, organization_id, plugin_key, name)
+        VALUES (7001, 'plugin.child.owner', 100, 7, 'child-owner', 'Child owner');
+        INSERT INTO plugin_visibility_grant (tenant_id, resource_id, role_code)
+        VALUES (100, 7001, 'org_admin');
+        INSERT INTO ai_plugin_install_target (
+            id, uuid, tenant_id, organization_id, plugin_id, target_kind, target_spec
+        ) VALUES (7201, 'target.child.owner', 100, 0, 7001, 'registry', 'demo@1.0.0');
+        INSERT INTO ai_featured_shelf (
+            id, uuid, tenant_id, organization_id, shelf_code, scope, title
+        ) VALUES (8001, 'shelf.child.owner', 100, 7, 'owned', 'plugin', 'Owned');
+        INSERT INTO ai_featured_shelf_item (id, uuid, tenant_id, featured_id, item_key)
+        VALUES (8101, 'item.child.owner', 100, 8001, 'child-owner');
+        "#,
+    )
+    .execute(&pool)
+    .await
+    .expect("insert pre-0018 child fixture");
+
+    apply_sql(
+        &pool,
+        CHILD_OWNER_SCOPE_MIGRATION,
+        "apply child owner scope migration",
+    )
+    .await;
+    apply_sql(
+        &pool,
+        CHILD_OWNER_SCOPE_MIGRATION,
+        "reapply child owner scope migration idempotently",
+    )
+    .await;
+
+    let target_org: i64 =
+        sqlx::query_scalar("SELECT organization_id FROM ai_plugin_install_target WHERE id = 7201")
+            .fetch_one(&pool)
+            .await
+            .expect("read target owner");
+    let grant_org: i64 = sqlx::query_scalar(
+        "SELECT organization_id FROM plugin_visibility_grant WHERE resource_id = 7001",
+    )
+    .fetch_one(&pool)
+    .await
+    .expect("read grant owner");
+    let item_org: i64 =
+        sqlx::query_scalar("SELECT organization_id FROM ai_featured_shelf_item WHERE id = 8101")
+            .fetch_one(&pool)
+            .await
+            .expect("read shelf item owner");
+    assert_eq!((target_org, grant_org, item_org), (7, 7, 7));
+
+    let mismatched_item = sqlx::query(
+        "INSERT INTO ai_featured_shelf_item (
+             id, uuid, tenant_id, organization_id, featured_id, item_key
+         ) VALUES (8102, 'item.child.mismatch', 100, 8, 8001, 'foreign')",
+    )
+    .execute(&pool)
+    .await;
+    assert!(
+        mismatched_item.is_err(),
+        "the composite ownership foreign key rejects a child in another organization"
+    );
+    let mismatched_grant = sqlx::query(
+        "INSERT INTO plugin_visibility_grant (tenant_id, organization_id, resource_id, role_code)
+         VALUES (100, 8, 7001, 'org_ops')",
+    )
+    .execute(&pool)
+    .await;
+    assert!(
+        mismatched_grant.is_err(),
+        "the grant ownership foreign key rejects another organization's plugin"
+    );
+
+    pool.close().await;
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "DROP SCHEMA \"{schema}\" CASCADE"
+    )))
+    .execute(&admin)
+    .await
+    .expect("drop child owner test schema");
+    admin.close().await;
+}
+
+#[tokio::test]
 async fn seeds_the_complete_dsh_market_catalog_idempotently() {
     let url = match std::env::var("SDKWORK_PLUGINS_POSTGRES_URL") {
         Ok(value) if !value.trim().is_empty() => value,
@@ -663,7 +808,6 @@ async fn seeds_the_complete_dsh_market_catalog_idempotently() {
             CATALOG_COMPLETENESS_MIGRATION,
             "apply catalog completeness migration",
         ),
-        (VISIBILITY_MIGRATION, "apply role visibility migration"),
     ] {
         apply_sql(&pool, sql, purpose).await;
     }
@@ -679,7 +823,7 @@ async fn seeds_the_complete_dsh_market_catalog_idempotently() {
 
     let first = read_catalog_seed_counts(&pool).await;
     assert_eq!(
-        first.catalog_plugins, 12_961,
+        first.catalog_plugins, 13_464,
         "the dsh-market seed must import every catalog entry"
     );
     assert_eq!(
@@ -687,15 +831,15 @@ async fn seeds_the_complete_dsh_market_catalog_idempotently() {
         "catalog plugin keys must stay unique inside a tenant"
     );
     assert_eq!(
-        first.install_targets, 21_806,
+        first.install_targets, 22_704,
         "the seed must import every stored install target"
     );
     assert_eq!(
-        first.default_targets, 12_961,
-        "every catalog plugin carries exactly one default target"
+        first.default_targets, 13_461,
+        "every installable catalog entry carries exactly one default target"
     );
-    assert_eq!(first.media_rows, 11_570);
-    assert_eq!(first.capability_rows, 39_906);
+    assert_eq!(first.media_rows, 12_092);
+    assert_eq!(first.capability_rows, 41_266);
     assert!(
         first.max_uuid_length <= 128,
         "plugin uuids must fit the widened VARCHAR(128): {}",
@@ -719,8 +863,8 @@ async fn seeds_the_complete_dsh_market_catalog_idempotently() {
     .await
     .expect("count catalog plugins without a default target");
     assert_eq!(
-        catalog_without_default, 0,
-        "every catalog plugin must have exactly one default install target"
+        catalog_without_default, 3,
+        "three catalog entries publish no installable target and stay listable only"
     );
 
     let market_categories: i64 = sqlx::query_scalar(
@@ -791,7 +935,6 @@ async fn hydrates_catalog_record_children_and_install_targets() {
         .execute(&pool)
         .await
         .expect("apply plugin baseline");
-    apply_sql(&pool, VISIBILITY_MIGRATION, "apply role visibility migration").await;
 
     let generator = Arc::new(SnowflakeIdGenerator::new(732).expect("create generator"));
     let service = PluginsService::new(SqlxPluginsRepository::new(pool.clone(), generator));
@@ -1185,7 +1328,6 @@ async fn persists_installation_snapshots_and_reuses_the_record_id() {
         .execute(&pool)
         .await
         .expect("reapply installation migration idempotently");
-    apply_sql(&pool, VISIBILITY_MIGRATION, "apply role visibility migration").await;
 
     let generator = Arc::new(SnowflakeIdGenerator::new(733).expect("create generator"));
     let service = PluginsService::new(SqlxPluginsRepository::new(pool.clone(), generator));
@@ -1351,11 +1493,18 @@ async fn lists_curated_shelves_by_scope() {
     assert_eq!(collection.scope, "plugin");
     assert_eq!(collection.title, "编辑器精选");
     assert_eq!(
-        collection.items.iter().map(|item| item.item_key.as_str()).collect::<Vec<_>>(),
+        collection
+            .items
+            .iter()
+            .map(|item| item.item_key.as_str())
+            .collect::<Vec<_>>(),
         vec!["code-reviewer", "document-parser", "sql-console"],
         "members keep curation order"
     );
-    assert!(collection.items.iter().all(|item| item.install_with_collection));
+    assert!(collection
+        .items
+        .iter()
+        .all(|item| item.install_with_collection));
 
     let single = &shelves[1];
     assert_eq!(single.shelf_code, "web-search");
@@ -1363,15 +1512,24 @@ async fn lists_curated_shelves_by_scope() {
     assert_eq!(single.items.len(), 1);
     assert_eq!(single.items[0].item_key, "web-search");
 
-    // A scope with no curation answers nothing rather than borrowing another's.
+    // A scope reads only its own shelves; the skill scope carries the seeded
+    // example shelf and never borrows the plugin shelves.
     let skills = service
         .list_featured_shelves(100001, 0, "skill")
         .await
         .expect("list skill shelves");
-    assert!(skills.is_empty());
+    assert_eq!(skills.len(), 1, "the seed places one skill example shelf");
+    assert_eq!(skills[0].shelf_code, "starter-kit");
+    assert!(skills[0]
+        .items
+        .iter()
+        .all(|item| item.item_key != "code-reviewer"));
 
     // An unknown scope is a caller mistake, not an empty shelf.
-    assert!(service.list_featured_shelves(100001, 0, "widget").await.is_err());
+    assert!(service
+        .list_featured_shelves(100001, 0, "widget")
+        .await
+        .is_err());
 
     pool.close().await;
     sqlx::query(sqlx::AssertSqlSafe(format!(
@@ -1456,11 +1614,7 @@ async fn catalog_snapshot_loader_reads_generation_and_rows() {
     assert_eq!(generation, 1);
     assert_eq!(snapshot.tenant_id, 100001);
     assert_eq!(snapshot.generation, 1);
-    assert_eq!(
-        snapshot.total_items,
-        Some(1),
-        "the maintained state count"
-    );
+    assert_eq!(snapshot.total_items, Some(1), "the maintained state count");
     assert_eq!(snapshot.rows.len(), 1);
     assert_eq!(snapshot.rows[0].plugin_key, "snapshot-demo");
     assert!(
@@ -1545,14 +1699,8 @@ async fn role_policy_audience_and_featured_access_match_the_consumed_sets() {
             PluginVisibility::Tenant,
             vec!["org_finance".to_string()],
         ),
-        (
-            "org-7",
-            7,
-            1,
-            PluginVisibility::Organization,
-            Vec::new(),
-        ),
-        ("mine", 0, 42, PluginVisibility::Private, Vec::new()),
+        ("org-7", 7, 1, PluginVisibility::Organization, Vec::new()),
+        ("mine", 7, 42, PluginVisibility::Private, Vec::new()),
     ] {
         service
             .create_plugin(
@@ -1705,7 +1853,10 @@ async fn role_policy_audience_and_featured_access_match_the_consumed_sets() {
         .await
         .expect("read the shelf access projection");
     assert_eq!(shelves.len(), 1);
-    assert_eq!(shelves[0].allowed_role_codes, vec!["org_finance".to_string()]);
+    assert_eq!(
+        shelves[0].allowed_role_codes,
+        vec!["org_finance".to_string()]
+    );
     assert_eq!(shelves[0].visibility, PluginVisibility::Public);
     assert_eq!(shelves[0].owner_user_id, 1);
     assert!(shelves[0].role_allows(&finance_roles));

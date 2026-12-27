@@ -26,26 +26,32 @@ fn map_poison<T>(_: T) -> PluginsServiceError {
 /// an uncategorized plugin or a code the registry does not hold stays
 /// visible.
 fn category_gate_allows(
-    statuses: &HashMap<String, PluginLifecycleStatus>,
+    statuses: &HashMap<(u64, String), PluginLifecycleStatus>,
+    organization_id: u64,
     category_code: Option<&str>,
 ) -> bool {
     match category_code.map(str::trim).filter(|code| !code.is_empty()) {
         None => true,
         Some(code) => statuses
-            .get(&code.to_lowercase())
+            .get(&(organization_id, code.to_lowercase()))
             .is_none_or(|status| *status == PluginLifecycleStatus::Active),
     }
 }
 
-/// Whether a catalog reader may see the record. Mirrors the SQL
-/// `plugin_scope_predicate`: `tenant`/`public` rows are open to every caller of
-/// the tenant, `organization` rows only to their own organization (`0` is the
-/// tenant-level sentinel) and `private` rows only to their owner.
+/// Whether a catalog reader may see the record. Mirrors the SQL catalog scope:
+/// the caller's own organization rows plus the verified tenant's tenant-global
+/// (`organization_id = 0`) rows are in scope. `private` rows require both their
+/// owner and the resolved organization. Another organization's rows never pass.
 fn plugin_in_scope(record: &PluginRecord, organization_id: u64, user_id: u64) -> bool {
+    if record.organization_id != organization_id && record.organization_id != 0 {
+        return false;
+    }
     match record.visibility {
         PluginVisibility::Tenant | PluginVisibility::Public => true,
         PluginVisibility::Organization => record.organization_id == organization_id,
-        PluginVisibility::Private => record.owner_user_id == user_id,
+        PluginVisibility::Private => {
+            record.organization_id == organization_id && record.owner_user_id == user_id
+        }
     }
 }
 
@@ -254,20 +260,21 @@ impl InMemoryPluginRepository {
         self.next_id.fetch_add(1, Ordering::SeqCst) + 1
     }
 
-    /// Lifecycle per category code for catalog gates, keyed lowercase. The
-    /// double keeps only the tenant's own registry rows, so resolution is
-    /// the tenant row alone.
+    /// Lifecycle per (organization, lowercase category code), mirroring the
+    /// SQL category gate that resolves each plugin's category in the plugin's
+    /// own organization scope.
     async fn resolved_category_statuses(
         &self,
         tenant_id: u64,
-        organization_id: u64,
-    ) -> PluginsResult<HashMap<String, PluginLifecycleStatus>> {
-        let categories = self.list_categories(tenant_id, organization_id).await?;
-        Ok(categories
-            .into_iter()
-            .map(|category| {
+    ) -> PluginsResult<HashMap<(u64, String), PluginLifecycleStatus>> {
+        let state = self.state.lock().map_err(map_poison)?;
+        Ok(state
+            .categories
+            .iter()
+            .filter(|((tenant, _, _), _)| *tenant == tenant_id)
+            .map(|((_, organization_id, _), category)| {
                 (
-                    category.category_code.to_lowercase(),
+                    (*organization_id, category.category_code.to_lowercase()),
                     category.lifecycle_status,
                 )
             })
@@ -412,9 +419,7 @@ impl PluginsRepository for InMemoryPluginRepository {
             .map(|shelves| {
                 shelves
                     .iter()
-                    .filter(|shelf| {
-                        shelf.organization_id == organization_id || shelf.organization_id == 0
-                    })
+                    .filter(|shelf| shelf.organization_id == organization_id)
                     .map(|shelf| shelf.shelf.clone())
                     .collect()
             })
@@ -432,10 +437,26 @@ impl PluginsRepository for InMemoryPluginRepository {
             .featured_shelves
             .get(&(tenant_id, scope.to_string()))
             .map(|shelves| {
+                let own_codes: std::collections::HashSet<&str> = if organization_id == 0 {
+                    std::collections::HashSet::new()
+                } else {
+                    shelves
+                        .iter()
+                        .filter(|shelf| shelf.organization_id == organization_id)
+                        .map(|shelf| shelf.shelf.shelf_code.as_str())
+                        .collect()
+                };
                 shelves
                     .iter()
                     .filter(|shelf| {
-                        shelf.organization_id == organization_id || shelf.organization_id == 0
+                        shelf.organization_id == organization_id
+                            || (organization_id != 0
+                                && shelf.organization_id == 0
+                                && matches!(
+                                    shelf.visibility,
+                                    PluginVisibility::Tenant | PluginVisibility::Public
+                                )
+                                && !own_codes.contains(shelf.shelf.shelf_code.as_str()))
                     })
                     .map(StoredFeaturedShelf::access)
                     .collect()
@@ -448,8 +469,30 @@ impl PluginsRepository for InMemoryPluginRepository {
         tenant_id: u64,
         organization_id: u64,
     ) -> PluginsResult<Vec<PluginCategoryRecord>> {
-        let mut records = self.list_categories(tenant_id, organization_id).await?;
-        records.retain(|record| record.lifecycle_status == PluginLifecycleStatus::Active);
+        let state = self.state.lock().map_err(map_poison)?;
+        // An organization-owned live category shadows the tenant-global
+        // category with the same code, mirroring the SQL catalog scope.
+        let own_codes: std::collections::HashSet<String> = state
+            .categories
+            .iter()
+            .filter_map(|((tenant, org, code), _)| {
+                (*tenant == tenant_id && *org == organization_id).then(|| code.to_lowercase())
+            })
+            .collect();
+        let mut records: Vec<PluginCategoryRecord> = state
+            .categories
+            .iter()
+            .filter(|((tenant, org, code), record)| {
+                *tenant == tenant_id
+                    && (*org == organization_id
+                        || (organization_id != 0
+                            && *org == 0
+                            && !own_codes.contains(&code.to_lowercase())
+                            && record.lifecycle_status == PluginLifecycleStatus::Active))
+                    && record.lifecycle_status == PluginLifecycleStatus::Active
+            })
+            .map(|(_, record)| record.clone())
+            .collect();
         // The catalog registry keeps its name-based tie-break; the admin
         // listing above is the surface whose default is newest-first.
         records.sort_by(|left, right| {
@@ -679,14 +722,33 @@ impl PluginsRepository for InMemoryPluginRepository {
         user_id: u64,
         visibility: &VisibilityFilter,
     ) -> PluginsResult<Vec<PluginRecord>> {
-        let statuses = self
-            .resolved_category_statuses(tenant_id, organization_id)
-            .await?;
+        let statuses = self.resolved_category_statuses(tenant_id).await?;
         let mut records = self.list_plugins(tenant_id).await?;
+        // An active organization row shadows the tenant-global row with the
+        // same plugin key, mirroring the SQL catalog scope predicate.
+        let own_keys: std::collections::HashSet<String> = if organization_id == 0 {
+            std::collections::HashSet::new()
+        } else {
+            records
+                .iter()
+                .filter(|record| {
+                    record.organization_id == organization_id
+                        && record.lifecycle_status == PluginLifecycleStatus::Active
+                })
+                .map(|record| record.plugin_key.clone())
+                .collect()
+        };
         records.retain(|record| {
             record.lifecycle_status == PluginLifecycleStatus::Active
                 && plugin_in_scope(record, organization_id, user_id)
-                && category_gate_allows(&statuses, record.category_code.as_deref())
+                && !(organization_id != 0
+                    && record.organization_id == 0
+                    && own_keys.contains(&record.plugin_key))
+                && category_gate_allows(
+                    &statuses,
+                    record.organization_id,
+                    record.category_code.as_deref(),
+                )
                 && visibility.allows_record(
                     !record.allowed_role_codes.is_empty(),
                     &record.allowed_role_codes,
@@ -979,21 +1041,29 @@ impl PluginsRepository for InMemoryPluginRepository {
         plugin_key: &str,
         visibility: &VisibilityFilter,
     ) -> PluginsResult<Option<PluginRecord>> {
-        let statuses = self
-            .resolved_category_statuses(tenant_id, organization_id)
-            .await?;
+        let statuses = self.resolved_category_statuses(tenant_id).await?;
         let state = self.state.lock().map_err(map_poison)?;
-        Ok(state
+        let own = state
             .plugins
-            .iter()
-            .find(|((tenant, _, key), _)| {
-                *tenant == tenant_id && key == plugin_key
-            })
-            .map(|(_, record)| record)
+            .get(&(tenant_id, organization_id, plugin_key.to_string()));
+        let candidate = if organization_id != 0
+            && own.is_some_and(|record| record.lifecycle_status == PluginLifecycleStatus::Active)
+        {
+            own
+        } else if organization_id != 0 {
+            state.plugins.get(&(tenant_id, 0, plugin_key.to_string()))
+        } else {
+            own
+        };
+        Ok(candidate
             .filter(|record| {
                 record.lifecycle_status == PluginLifecycleStatus::Active
                     && plugin_in_scope(record, organization_id, user_id)
-                    && category_gate_allows(&statuses, record.category_code.as_deref())
+                    && category_gate_allows(
+                        &statuses,
+                        record.organization_id,
+                        record.category_code.as_deref(),
+                    )
                     && visibility.allows_record(
                         !record.allowed_role_codes.is_empty(),
                         &record.allowed_role_codes,
@@ -1080,11 +1150,7 @@ impl PluginsRepository for InMemoryPluginRepository {
         record: PluginRecord,
     ) -> PluginsResult<PluginRecord> {
         let mut state = self.state.lock().map_err(map_poison)?;
-        let key = (
-            tenant_id,
-            record.organization_id,
-            record.plugin_key.clone(),
-        );
+        let key = (tenant_id, record.organization_id, record.plugin_key.clone());
         if state.plugins.contains_key(&key) {
             return Err(PluginsServiceError::InvalidArgument(format!(
                 "plugin_key already exists: {}",

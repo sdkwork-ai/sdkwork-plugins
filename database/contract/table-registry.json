@@ -8,7 +8,13 @@
       "module": "registry",
       "table_name": "ai_plugin_category",
       "compliance_level": "L2",
-      "lifecycle_status": "active"
+      "lifecycle_status": "active",
+      "scope_class": "organization_scoped",
+      "scope_columns": [
+        "tenant_id",
+        "organization_id"
+      ],
+      "fallback_contract": "specs/organization-global-fallback.json"
     },
     {
       "prefix": "ai_plugin",
@@ -16,7 +22,13 @@
       "module": "registry",
       "table_name": "ai_plugin",
       "compliance_level": "L2",
-      "lifecycle_status": "active"
+      "lifecycle_status": "active",
+      "scope_class": "organization_scoped",
+      "scope_columns": [
+        "tenant_id",
+        "organization_id"
+      ],
+      "fallback_contract": "specs/organization-global-fallback.json"
     },
     {
       "prefix": "ai_plugin",
@@ -24,7 +36,13 @@
       "module": "registry",
       "table_name": "ai_plugin_install_target",
       "compliance_level": "L2",
-      "lifecycle_status": "active"
+      "lifecycle_status": "active",
+      "scope_class": "organization_scoped",
+      "scope_columns": [
+        "tenant_id",
+        "organization_id",
+        "plugin_id"
+      ]
     },
     {
       "prefix": "ai_plugin",
@@ -32,7 +50,13 @@
       "module": "registry",
       "table_name": "ai_plugin_media",
       "compliance_level": "L2",
-      "lifecycle_status": "active"
+      "lifecycle_status": "active",
+      "scope_class": "organization_scoped",
+      "scope_columns": [
+        "tenant_id",
+        "organization_id",
+        "plugin_id"
+      ]
     },
     {
       "prefix": "ai_plugin",
@@ -40,7 +64,13 @@
       "module": "registry",
       "table_name": "ai_plugin_capability",
       "compliance_level": "L2",
-      "lifecycle_status": "active"
+      "lifecycle_status": "active",
+      "scope_class": "organization_scoped",
+      "scope_columns": [
+        "tenant_id",
+        "organization_id",
+        "plugin_id"
+      ]
     },
     {
       "prefix": "ai_plugin",
@@ -48,7 +78,81 @@
       "module": "installation",
       "table_name": "ai_plugin_installation",
       "compliance_level": "L2",
-      "lifecycle_status": "active"
+      "lifecycle_status": "active",
+      "scope_class": "organization_scoped",
+      "scope_columns": [
+        "tenant_id",
+        "organization_id",
+        "user_id"
+      ]
+    },
+    {
+      "prefix": "ai_featured",
+      "owner": "plugins-platform",
+      "module": "curation",
+      "table_name": "ai_featured_shelf",
+      "compliance_level": "L2",
+      "lifecycle_status": "active",
+      "scope_class": "organization_scoped",
+      "scope_columns": [
+        "tenant_id",
+        "organization_id"
+      ],
+      "fallback_contract": "specs/organization-global-fallback.json"
+    },
+    {
+      "prefix": "ai_featured",
+      "owner": "plugins-platform",
+      "module": "curation",
+      "table_name": "ai_featured_shelf_item",
+      "compliance_level": "L2",
+      "lifecycle_status": "active",
+      "scope_class": "organization_scoped",
+      "scope_columns": [
+        "tenant_id",
+        "organization_id",
+        "featured_id"
+      ],
+      "fallback_contract": "specs/organization-global-fallback.json"
+    },
+    {
+      "prefix": "plugin_",
+      "owner": "plugins-platform",
+      "module": "visibility",
+      "table_name": "plugin_visibility_policy",
+      "compliance_level": "L2",
+      "lifecycle_status": "active",
+      "scope_class": "organization_scoped",
+      "scope_columns": [
+        "tenant_id",
+        "organization_id"
+      ]
+    },
+    {
+      "prefix": "plugin_",
+      "owner": "plugins-platform",
+      "module": "visibility",
+      "table_name": "plugin_visibility_grant",
+      "compliance_level": "L2",
+      "lifecycle_status": "active",
+      "scope_class": "organization_scoped",
+      "scope_columns": [
+        "tenant_id",
+        "organization_id",
+        "resource_id"
+      ]
+    },
+    {
+      "prefix": "plugin_",
+      "owner": "plugins-platform",
+      "module": "catalog",
+      "table_name": "plugin_catalog_state",
+      "compliance_level": "L2",
+      "lifecycle_status": "active",
+      "scope_class": "tenant_global",
+      "scope_columns": [
+        "tenant_id"
+      ]
     }
   ]
 }

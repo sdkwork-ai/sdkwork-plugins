@@ -16,6 +16,7 @@ path = "src/bin/app_main.rs"
 
 [dependencies]
 sdkwork_api_plugins_assembly.workspace = true
+sdkwork-database-sqlx.workspace = true
 sdkwork-iam-web-adapter.workspace = true
 sdkwork-web-bootstrap.workspace = true
 axum.workspace = true
