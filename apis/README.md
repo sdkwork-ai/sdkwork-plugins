@@ -12,25 +12,27 @@ crate manifests and handlers exactly.
 
 | Method | Path | Operation | Permission | Success |
 |--------|------|-----------|------------|---------|
-| GET | `/backend/v3/api/plugin_categories` | `pluginsAdmin.listCategories` | `plugins.admin.category.read` | 200 `data.items` + `data.pageInfo` |
-| POST | `/backend/v3/api/plugin_categories` | `pluginsAdmin.createCategory` | `plugins.admin.category.manage` | 201 `data.item` |
-| PATCH | `/backend/v3/api/plugin_categories/{categoryCode}` | `pluginsAdmin.updateCategory` | `plugins.admin.category.manage` | 200 `data.item` |
-| DELETE | `/backend/v3/api/plugin_categories/{categoryCode}` | `pluginsAdmin.deleteCategory` | `plugins.admin.category.manage` | 204, no JSON body |
-| POST | `/backend/v3/api/plugin_categories/{categoryCode}/move_category` | `pluginsAdmin.moveCategory` | `plugins.admin.category.manage` | 200 `data.accepted` |
-| GET | `/backend/v3/api/plugins` | `pluginsAdmin.listPlugins` | `plugins.admin.plugin.read` | 200 `data.items` + `data.pageInfo` |
-| GET | `/backend/v3/api/plugins/summary` | `pluginsAdmin.summarizePlugins` | `plugins.admin.plugin.read` | 200 `data` (`total`, `active`, `draft`, `featured`) |
-| POST | `/backend/v3/api/plugins` | `pluginsAdmin.createPlugin` | `plugins.admin.plugin.manage` | 201 `data.item` |
-| POST | `/backend/v3/api/plugins/upload_archive` | `pluginsAdmin.uploadArchive` | `plugins.admin.plugin.manage` | 200 `data` (stored-archive descriptor) |
-| PUT | `/backend/v3/api/plugins/{pluginKey}` | `pluginsAdmin.updatePlugin` | `plugins.admin.plugin.manage` | 200 `data.item` |
-| DELETE | `/backend/v3/api/plugins/{pluginKey}` | `pluginsAdmin.deletePlugin` | `plugins.admin.plugin.manage` | 204, no JSON body |
+| GET | `/backend/v3/api/plugin_categories` | `pluginCategories.list` | `plugins.admin.category.read` | 200 `data.items` + `data.pageInfo` |
+| POST | `/backend/v3/api/plugin_categories` | `pluginCategories.create` | `plugins.admin.category.manage` | 201 `data.item` |
+| PATCH | `/backend/v3/api/plugin_categories/{categoryCode}` | `pluginCategories.update` | `plugins.admin.category.manage` | 200 `data.item` |
+| DELETE | `/backend/v3/api/plugin_categories/{categoryCode}` | `pluginCategories.delete` | `plugins.admin.category.manage` | 204, no JSON body |
+| POST | `/backend/v3/api/plugin_categories/{categoryCode}/move_category` | `pluginCategories.moveCategory` | `plugins.admin.category.manage` | 200 `data.accepted` |
+| GET | `/backend/v3/api/plugins` | `plugins.list` | `plugins.admin.plugin.read` | 200 `data.items` + `data.pageInfo` |
+| GET | `/backend/v3/api/plugins/summary` | `plugins.summary.retrieve` | `plugins.admin.plugin.read` | 200 `data` (`total`, `active`, `draft`, `featured`) |
+| POST | `/backend/v3/api/plugins` | `plugins.create` | `plugins.admin.plugin.manage` | 201 `data.item` |
+| POST | `/backend/v3/api/plugins/upload_archive` | `plugins.uploadArchive` | `plugins.admin.plugin.manage` | 200 `data` (stored-archive descriptor) |
+| PUT | `/backend/v3/api/plugins/{pluginKey}` | `plugins.update` | `plugins.admin.plugin.manage` | 200 `data.item` |
+| DELETE | `/backend/v3/api/plugins/{pluginKey}` | `plugins.delete` | `plugins.admin.plugin.manage` | 204, no JSON body |
 
 ## App routes (tag `plugins`)
 
 | Method | Path | Operation | Permission | Success |
 |--------|------|-----------|------------|---------|
-| GET | `/app/v3/api/plugins` | `plugins.list` | `plugins.marketplace.read` | 200 `data.items` + `data.pageInfo` |
-| GET | `/app/v3/api/plugins/{pluginKey}` | `plugins.retrieve` | `plugins.marketplace.read` | 200 `data.item` |
-| GET | `/app/v3/api/plugin_categories` | `plugins.listCategories` | `plugins.marketplace.read` | 200 `data.items` + `data.pageInfo` |
+| GET | `/app/v3/api/plugins` | `marketplace.list` | `plugins.marketplace.read` | 200 `data.items` + `data.pageInfo` |
+| GET | `/app/v3/api/plugins/{pluginKey}` | `marketplace.retrieve` | `plugins.marketplace.read` | 200 `data.item` |
+| GET | `/app/v3/api/plugin_categories` | `pluginCategories.list` | `plugins.marketplace.read` | 200 `data.items` + `data.pageInfo` |
+| GET | `/app/v3/api/featured_shelves` | `featuredShelves.list` | `plugins.marketplace.read` | 200 `data.items` + `data.pageInfo` |
+| PUT | `/app/v3/api/plugin_installations/{hostId}` | `pluginInstallations.update` | `plugins.marketplace.install` | 200 `data.item` |
 
 The catalog record includes localized copy, icon and featured-card media,
 featured ordering, a usage count, the registry facts captured at import time
@@ -99,7 +101,7 @@ and no SDKWork-side install permission gates it.
 - Plugin artifact sources mirror the Skills contract: `drive_file`,
   `drive_directory`, `git`, and `upload`. The `upload` descriptor
   (`storageKey` = lowercase SHA-256 + `.zip`, `checksumSha256`, decimal-string
-  `sizeBytes`) is only issued by `pluginsAdmin.uploadArchive`, which stores
+  `sizeBytes`) is only issued by `plugins.uploadArchive`, which stores
   the ZIP (10 MiB decoded bound, entry/expansion safety checks, optional
   `plugin.json`/`manifest.json` detection) content-addressed under
   `SDKWORK_PLUGINS_ARCHIVE_ROOT`; plugin create/update reject an upload

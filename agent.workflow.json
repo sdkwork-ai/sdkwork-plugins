@@ -139,7 +139,7 @@
       ],
       "runner": "ubuntu-24.04",
       "outputGlobs": [
-        "target/release/sdkwork-api-mcp-standalone-gateway*"
+        "target/release/sdkwork-api-plugins-standalone-gateway*"
       ],
       "deploymentProfile": "standalone",
       "runtimeTarget": "server"
@@ -154,8 +154,7 @@
       ],
       "runner": "ubuntu-24.04",
       "outputGlobs": [
-        "apps/sdkwork-mcp-pc/dist/**",
-        "apps/sdkwork-mcp-h5/dist/**"
+        "apps/sdkwork-plugins-pc/dist/**"
       ],
       "deploymentProfile": "cloud",
       "runtimeTarget": "browser"

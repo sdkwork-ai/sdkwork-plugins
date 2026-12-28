@@ -598,7 +598,10 @@ async fn round_trips_plugin_artifact_source() {
         .expect("create plugin with artifact source");
     assert_eq!(record.source, Some(source.clone()));
 
-    let listed = service.list_plugins(100001).await.expect("list plugins");
+    let listed = service
+        .list_plugins(100001, 0)
+        .await
+        .expect("list plugins");
     assert_eq!(listed.len(), 1);
     assert_eq!(listed[0].source, Some(source));
 

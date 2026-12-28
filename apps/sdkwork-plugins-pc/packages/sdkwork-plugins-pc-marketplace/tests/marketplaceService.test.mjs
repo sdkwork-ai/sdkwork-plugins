@@ -14,15 +14,19 @@ test('loads featured cards separately from the usage-ranked catalog page', async
   const calls = [];
   const client = {
     plugins: {
-      async listCategories(params, options) {
-        calls.push({ method: 'categories', params, options });
-        return { items: [{ categoryCode: 'productivity' }], pageInfo: { mode: 'offset' } };
+      pluginCategories: {
+        async list(params, options) {
+          calls.push({ method: 'categories', params, options });
+          return { items: [{ categoryCode: 'productivity' }], pageInfo: { mode: 'offset' } };
+        },
       },
-      async list(params, options) {
-        calls.push({ method: 'plugins', params, options });
-        return params.featuredOnly
-          ? { items: [{ pluginKey: 'assistant.featured', featured: true }], pageInfo: { mode: 'offset' } }
-          : { items: [{ pluginKey: 'assistant.calendar', usageCount: '40' }], pageInfo: { mode: 'offset', hasMore: true } };
+      marketplace: {
+        async list(params, options) {
+          calls.push({ method: 'plugins', params, options });
+          return params.featuredOnly
+            ? { items: [{ pluginKey: 'assistant.featured', featured: true }], pageInfo: { mode: 'offset' } }
+            : { items: [{ pluginKey: 'assistant.calendar', usageCount: '40' }], pageInfo: { mode: 'offset', hasMore: true } };
+        },
       },
     },
   };
@@ -50,12 +54,16 @@ test('paginates popular rows without requesting featured cards again', async () 
   const calls = [];
   const client = {
     plugins: {
-      async listCategories() {
-        return { items: [], pageInfo: { mode: 'offset' } };
+      pluginCategories: {
+        async list() {
+          return { items: [], pageInfo: { mode: 'offset' } };
+        },
       },
-      async list(params) {
-        calls.push(params);
-        return { items: [{ pluginKey: `plugin-${params.page}` }], pageInfo: { mode: 'offset', totalPages: 3 } };
+      marketplace: {
+        async list(params) {
+          calls.push(params);
+          return { items: [{ pluginKey: `plugin-${params.page}` }], pageInfo: { mode: 'offset', totalPages: 3 } };
+        },
       },
     },
   };

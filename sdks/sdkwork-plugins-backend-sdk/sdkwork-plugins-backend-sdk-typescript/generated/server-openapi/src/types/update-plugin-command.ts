@@ -16,7 +16,7 @@ export interface UpdatePluginCommand {
   tags?: string[];
   /** Full replacement list; omitted leaves the assignment unchanged. */
   allowedRoleCodes?: string[];
-  /** Target entity lifecycle. The deleted state is only reachable through pluginsAdmin.deletePlugin. */
+  /** Target entity lifecycle. The deleted state is only reachable through plugins.delete. */
   lifecycleStatus?: 'draft' | 'active' | 'disabled' | 'archived';
   source?: PluginArtifactSource;
   marketplaceMetadata?: PluginMarketplaceMetadata;

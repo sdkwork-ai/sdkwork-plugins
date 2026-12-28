@@ -45,7 +45,7 @@ DATABASE_FRAMEWORK_SPEC.md:
 
 `ai_plugin.source_json` stores the SDKWork-owned artifact source used by the
 admin forms (a Drive archive, an existing Drive directory, a Git repository
-path, or a ZIP archive uploaded through `pluginsAdmin.uploadArchive` and
+path, or a ZIP archive uploaded through `plugins.uploadArchive` and
 stored content-addressed by this service). The `upload` kind is opened by
 migration `0015_plugin_upload_artifact_source`, whose integrity constraint
 pins the storage key to the checksum plus `.zip` and the size inside the

@@ -13,80 +13,1174 @@ tables:
     lifecycle_status: active
     owner: plugins-platform
     module: registry
+    profile: tree_entity
+    write_owner: sdkwork-intelligence-plugins-repository-sqlx
+    system_of_record: true
     scope_class: organization_scoped
     scope_columns: [tenant_id, organization_id]
+    columns:
+      id:
+        type: int64
+        required: true
+        postgres_type: BIGINT
+        constraints: NOT NULL PRIMARY KEY
+      uuid:
+        type: string
+        required: true
+        postgres_type: VARCHAR(64)
+        constraints: NOT NULL
+      tenant_id:
+        type: int64
+        required: true
+        postgres_type: BIGINT
+        constraints: NOT NULL
+      organization_id:
+        type: int64
+        required: true
+        postgres_type: BIGINT
+        constraints: NOT NULL DEFAULT 0
+      category_code:
+        type: string
+        required: true
+        postgres_type: VARCHAR(128)
+        constraints: NOT NULL
+      name:
+        type: string
+        required: true
+        postgres_type: VARCHAR(255)
+        constraints: NOT NULL
+      description:
+        type: string
+        required: false
+        postgres_type: TEXT
+        constraints: ''
+      name_locales_json:
+        type: json
+        required: true
+        postgres_type: JSONB
+        constraints: NOT NULL DEFAULT '{}'::jsonb
+      description_locales_json:
+        type: json
+        required: true
+        postgres_type: JSONB
+        constraints: NOT NULL DEFAULT '{}'::jsonb
+      taxonomy_source:
+        type: string
+        required: true
+        postgres_type: VARCHAR(32)
+        constraints: NOT NULL DEFAULT 'product'
+      parent_id:
+        type: int64
+        required: true
+        postgres_type: BIGINT
+        constraints: NOT NULL DEFAULT 0
+      sort_order:
+        type: int32
+        required: true
+        postgres_type: INTEGER
+        constraints: NOT NULL DEFAULT 0
+      icon_ref:
+        type: string
+        required: false
+        postgres_type: VARCHAR(512)
+        constraints: ''
+      tags_json:
+        type: json
+        required: true
+        postgres_type: JSONB
+        constraints: NOT NULL DEFAULT '[]'::jsonb
+      attributes_json:
+        type: json
+        required: true
+        postgres_type: JSONB
+        constraints: NOT NULL DEFAULT '{}'::jsonb
+      lifecycle_status:
+        type: int16
+        required: true
+        postgres_type: SMALLINT
+        constraints: NOT NULL DEFAULT 1
+      version:
+        type: int64
+        required: true
+        postgres_type: BIGINT
+        constraints: NOT NULL DEFAULT 0
+      created_at:
+        type: instant
+        required: true
+        postgres_type: TIMESTAMPTZ
+        constraints: NOT NULL DEFAULT CURRENT_TIMESTAMP
+      updated_at:
+        type: instant
+        required: true
+        postgres_type: TIMESTAMPTZ
+        constraints: NOT NULL DEFAULT CURRENT_TIMESTAMP
+      created_by:
+        type: int64
+        required: true
+        postgres_type: BIGINT
+        constraints: NOT NULL DEFAULT 0
+      updated_by:
+        type: int64
+        required: true
+        postgres_type: BIGINT
+        constraints: NOT NULL DEFAULT 0
+      deleted_at:
+        type: instant
+        required: false
+        postgres_type: TIMESTAMPTZ
+        constraints: ''
     fallback_contract: specs/organization-global-fallback.json
     description: Plugin taxonomy owned by one organization, with tenant-global (organization_id = 0) rows read through the declared base-data catalog fallback.
   - name: ai_plugin
     lifecycle_status: active
     owner: plugins-platform
     module: registry
+    profile: tenant_entity
+    write_owner: sdkwork-intelligence-plugins-repository-sqlx
+    system_of_record: true
     scope_class: organization_scoped
     scope_columns: [tenant_id, organization_id]
+    columns:
+      id:
+        type: int64
+        required: true
+        postgres_type: BIGINT
+        constraints: NOT NULL PRIMARY KEY
+      uuid:
+        type: string
+        required: true
+        postgres_type: VARCHAR(128)
+        constraints: NOT NULL
+      tenant_id:
+        type: int64
+        required: true
+        postgres_type: BIGINT
+        constraints: NOT NULL
+      organization_id:
+        type: int64
+        required: true
+        postgres_type: BIGINT
+        constraints: NOT NULL DEFAULT 0
+      owner_user_id:
+        type: int64
+        required: true
+        postgres_type: BIGINT
+        constraints: NOT NULL DEFAULT 0
+      plugin_key:
+        type: string
+        required: true
+        postgres_type: VARCHAR(128)
+        constraints: NOT NULL
+      name:
+        type: string
+        required: true
+        postgres_type: VARCHAR(255)
+        constraints: NOT NULL
+      description:
+        type: string
+        required: false
+        postgres_type: TEXT
+        constraints: ''
+      name_locales_json:
+        type: json
+        required: true
+        postgres_type: JSONB
+        constraints: NOT NULL DEFAULT '{}'::jsonb
+      description_locales_json:
+        type: json
+        required: true
+        postgres_type: JSONB
+        constraints: NOT NULL DEFAULT '{}'::jsonb
+      icon_url:
+        type: string
+        required: false
+        postgres_type: TEXT
+        constraints: ''
+      usage_count:
+        type: int64
+        required: true
+        postgres_type: BIGINT
+        constraints: NOT NULL DEFAULT 0
+      is_featured:
+        type: bool
+        required: true
+        postgres_type: BOOLEAN
+        constraints: NOT NULL DEFAULT FALSE
+      featured_order:
+        type: int32
+        required: true
+        postgres_type: INTEGER
+        constraints: NOT NULL DEFAULT 0
+      featured_title_locales_json:
+        type: json
+        required: true
+        postgres_type: JSONB
+        constraints: NOT NULL DEFAULT '{}'::jsonb
+      featured_description_locales_json:
+        type: json
+        required: true
+        postgres_type: JSONB
+        constraints: NOT NULL DEFAULT '{}'::jsonb
+      featured_image_url:
+        type: string
+        required: false
+        postgres_type: TEXT
+        constraints: ''
+      category_id:
+        type: int64
+        required: false
+        postgres_type: BIGINT
+        constraints: ''
+      category_code:
+        type: string
+        required: false
+        postgres_type: VARCHAR(128)
+        constraints: ''
+      version_label:
+        type: string
+        required: true
+        postgres_type: VARCHAR(64)
+        constraints: NOT NULL DEFAULT '0.0.1'
+      provider:
+        type: string
+        required: false
+        postgres_type: VARCHAR(128)
+        constraints: ''
+      implementation_type:
+        type: string
+        required: true
+        postgres_type: VARCHAR(64)
+        constraints: NOT NULL DEFAULT 'sdkwork-native'
+      visibility:
+        type: string
+        required: true
+        postgres_type: VARCHAR(32)
+        constraints: NOT NULL DEFAULT 'tenant'
+      manifest_json:
+        type: json
+        required: true
+        postgres_type: JSONB
+        constraints: NOT NULL DEFAULT '{}'::jsonb
+      source_json:
+        type: json
+        required: false
+        postgres_type: JSONB
+        constraints: ''
+      marketplace_metadata_json:
+        type: json
+        required: false
+        postgres_type: JSONB
+        constraints: ''
+      install_status:
+        type: string
+        required: true
+        postgres_type: VARCHAR(32)
+        constraints: NOT NULL DEFAULT 'available'
+      lifecycle_status:
+        type: int16
+        required: true
+        postgres_type: SMALLINT
+        constraints: NOT NULL DEFAULT 1
+      tags_json:
+        type: json
+        required: true
+        postgres_type: JSONB
+        constraints: NOT NULL DEFAULT '[]'::jsonb
+      role_restricted:
+        type: bool
+        required: true
+        postgres_type: BOOLEAN
+        constraints: NOT NULL DEFAULT FALSE
+      catalog_provider:
+        type: string
+        required: true
+        postgres_type: VARCHAR(32)
+        constraints: NOT NULL DEFAULT 'sdkwork'
+      catalog_url:
+        type: string
+        required: false
+        postgres_type: TEXT
+        constraints: ''
+      catalog_page_url:
+        type: string
+        required: false
+        postgres_type: TEXT
+        constraints: ''
+      owner_login:
+        type: string
+        required: false
+        postgres_type: VARCHAR(128)
+        constraints: ''
+      npm_package:
+        type: string
+        required: false
+        postgres_type: VARCHAR(214)
+        constraints: ''
+      tarball_url:
+        type: string
+        required: false
+        postgres_type: TEXT
+        constraints: ''
+      repository_url:
+        type: string
+        required: false
+        postgres_type: TEXT
+        constraints: ''
+      repository_path:
+        type: string
+        required: false
+        postgres_type: TEXT
+        constraints: ''
+      repository_ref:
+        type: string
+        required: false
+        postgres_type: VARCHAR(128)
+        constraints: ''
+      registry_version:
+        type: string
+        required: false
+        postgres_type: VARCHAR(64)
+        constraints: ''
+      added_on:
+        type: date
+        required: false
+        postgres_type: DATE
+        constraints: ''
+      stars_count:
+        type: int64
+        required: true
+        postgres_type: BIGINT
+        constraints: NOT NULL DEFAULT 0
+      stars_checked_at:
+        type: instant
+        required: false
+        postgres_type: TIMESTAMPTZ
+        constraints: ''
+      downloads_count:
+        type: int64
+        required: true
+        postgres_type: BIGINT
+        constraints: NOT NULL DEFAULT 0
+      downloads_start:
+        type: date
+        required: false
+        postgres_type: DATE
+        constraints: ''
+      downloads_end:
+        type: date
+        required: false
+        postgres_type: DATE
+        constraints: ''
+      downloads_checked_at:
+        type: instant
+        required: false
+        postgres_type: TIMESTAMPTZ
+        constraints: ''
+      is_deprecated:
+        type: bool
+        required: true
+        postgres_type: BOOLEAN
+        constraints: NOT NULL DEFAULT FALSE
+      replaced_by_catalog_url:
+        type: string
+        required: false
+        postgres_type: TEXT
+        constraints: ''
+      catalog_revision:
+        type: string
+        required: false
+        postgres_type: VARCHAR(32)
+        constraints: ''
+      public_market_public_id:
+        type: int64
+        required: true
+        postgres_type: BIGINT
+        constraints: NOT NULL DEFAULT 0
+      public_market_source_organization_id:
+        type: int64
+        required: true
+        postgres_type: BIGINT
+        constraints: NOT NULL DEFAULT 0
+      public_market_source_plugin_id:
+        type: int64
+        required: true
+        postgres_type: BIGINT
+        constraints: NOT NULL DEFAULT 0
+      version:
+        type: int64
+        required: true
+        postgres_type: BIGINT
+        constraints: NOT NULL DEFAULT 0
+      created_at:
+        type: instant
+        required: true
+        postgres_type: TIMESTAMPTZ
+        constraints: NOT NULL DEFAULT CURRENT_TIMESTAMP
+      updated_at:
+        type: instant
+        required: true
+        postgres_type: TIMESTAMPTZ
+        constraints: NOT NULL DEFAULT CURRENT_TIMESTAMP
+      created_by:
+        type: int64
+        required: true
+        postgres_type: BIGINT
+        constraints: NOT NULL DEFAULT 0
+      updated_by:
+        type: int64
+        required: true
+        postgres_type: BIGINT
+        constraints: NOT NULL DEFAULT 0
+      deleted_at:
+        type: instant
+        required: false
+        postgres_type: TIMESTAMPTZ
+        constraints: ''
     fallback_contract: specs/organization-global-fallback.json
     description: Managed and cataloged plugin rows owned by one organization, with tenant-global (organization_id = 0) public-market rows read through the declared base-data catalog fallback.
   - name: ai_plugin_install_target
     lifecycle_status: active
     owner: plugins-platform
     module: registry
+    profile: relation_entity
+    write_owner: sdkwork-intelligence-plugins-repository-sqlx
+    system_of_record: true
     scope_class: organization_scoped
     scope_columns: [tenant_id, organization_id, plugin_id]
+    columns:
+      id:
+        type: int64
+        required: true
+        postgres_type: BIGINT
+        constraints: NOT NULL PRIMARY KEY
+      uuid:
+        type: string
+        required: true
+        postgres_type: VARCHAR(64)
+        constraints: NOT NULL
+      tenant_id:
+        type: int64
+        required: true
+        postgres_type: BIGINT
+        constraints: NOT NULL
+      organization_id:
+        type: int64
+        required: true
+        postgres_type: BIGINT
+        constraints: NOT NULL DEFAULT 0
+      plugin_id:
+        type: int64
+        required: true
+        postgres_type: BIGINT
+        constraints: NOT NULL
+      target_kind:
+        type: string
+        required: true
+        postgres_type: VARCHAR(16)
+        constraints: NOT NULL
+      target_spec:
+        type: string
+        required: true
+        postgres_type: TEXT
+        constraints: NOT NULL
+      package_name:
+        type: string
+        required: false
+        postgres_type: VARCHAR(214)
+        constraints: ''
+      package_version:
+        type: string
+        required: false
+        postgres_type: VARCHAR(64)
+        constraints: ''
+      is_default:
+        type: bool
+        required: true
+        postgres_type: BOOLEAN
+        constraints: NOT NULL DEFAULT FALSE
+      source_priority:
+        type: int32
+        required: true
+        postgres_type: INTEGER
+        constraints: NOT NULL DEFAULT 0
+      verified_at:
+        type: instant
+        required: false
+        postgres_type: TIMESTAMPTZ
+        constraints: ''
+      lifecycle_status:
+        type: int16
+        required: true
+        postgres_type: SMALLINT
+        constraints: NOT NULL DEFAULT 1
+      version:
+        type: int64
+        required: true
+        postgres_type: BIGINT
+        constraints: NOT NULL DEFAULT 0
+      created_at:
+        type: instant
+        required: true
+        postgres_type: TIMESTAMPTZ
+        constraints: NOT NULL DEFAULT CURRENT_TIMESTAMP
+      updated_at:
+        type: instant
+        required: true
+        postgres_type: TIMESTAMPTZ
+        constraints: NOT NULL DEFAULT CURRENT_TIMESTAMP
+      created_by:
+        type: int64
+        required: true
+        postgres_type: BIGINT
+        constraints: NOT NULL DEFAULT 0
+      updated_by:
+        type: int64
+        required: true
+        postgres_type: BIGINT
+        constraints: NOT NULL DEFAULT 0
+      deleted_at:
+        type: instant
+        required: false
+        postgres_type: TIMESTAMPTZ
+        constraints: ''
     description: Install targets belonging to one plugin; the composite ownership foreign key preserves the parent plugin's tenant and organization scope.
   - name: ai_plugin_media
     lifecycle_status: active
     owner: plugins-platform
     module: registry
+    profile: relation_entity
+    write_owner: sdkwork-intelligence-plugins-repository-sqlx
+    system_of_record: true
     scope_class: organization_scoped
     scope_columns: [tenant_id, organization_id, plugin_id]
+    columns:
+      id:
+        type: int64
+        required: true
+        postgres_type: BIGINT
+        constraints: NOT NULL PRIMARY KEY
+      uuid:
+        type: string
+        required: true
+        postgres_type: VARCHAR(64)
+        constraints: NOT NULL
+      tenant_id:
+        type: int64
+        required: true
+        postgres_type: BIGINT
+        constraints: NOT NULL
+      organization_id:
+        type: int64
+        required: true
+        postgres_type: BIGINT
+        constraints: NOT NULL DEFAULT 0
+      plugin_id:
+        type: int64
+        required: true
+        postgres_type: BIGINT
+        constraints: NOT NULL
+      media_kind:
+        type: string
+        required: true
+        postgres_type: VARCHAR(16)
+        constraints: NOT NULL
+      url:
+        type: string
+        required: true
+        postgres_type: TEXT
+        constraints: NOT NULL
+      sort_order:
+        type: int32
+        required: true
+        postgres_type: INTEGER
+        constraints: NOT NULL DEFAULT 0
+      mime_type:
+        type: string
+        required: false
+        postgres_type: VARCHAR(128)
+        constraints: ''
+      width:
+        type: int32
+        required: false
+        postgres_type: INTEGER
+        constraints: ''
+      height:
+        type: int32
+        required: false
+        postgres_type: INTEGER
+        constraints: ''
+      source_url:
+        type: string
+        required: false
+        postgres_type: TEXT
+        constraints: ''
+      lifecycle_status:
+        type: int16
+        required: true
+        postgres_type: SMALLINT
+        constraints: NOT NULL DEFAULT 1
+      version:
+        type: int64
+        required: true
+        postgres_type: BIGINT
+        constraints: NOT NULL DEFAULT 0
+      created_at:
+        type: instant
+        required: true
+        postgres_type: TIMESTAMPTZ
+        constraints: NOT NULL DEFAULT CURRENT_TIMESTAMP
+      updated_at:
+        type: instant
+        required: true
+        postgres_type: TIMESTAMPTZ
+        constraints: NOT NULL DEFAULT CURRENT_TIMESTAMP
+      created_by:
+        type: int64
+        required: true
+        postgres_type: BIGINT
+        constraints: NOT NULL DEFAULT 0
+      updated_by:
+        type: int64
+        required: true
+        postgres_type: BIGINT
+        constraints: NOT NULL DEFAULT 0
+      deleted_at:
+        type: instant
+        required: false
+        postgres_type: TIMESTAMPTZ
+        constraints: ''
     description: Plugin icon and screenshot rows; the composite ownership foreign key preserves the parent plugin's tenant and organization scope.
   - name: ai_plugin_capability
     lifecycle_status: active
     owner: plugins-platform
     module: registry
+    profile: relation_entity
+    write_owner: sdkwork-intelligence-plugins-repository-sqlx
+    system_of_record: true
     scope_class: organization_scoped
     scope_columns: [tenant_id, organization_id, plugin_id]
+    columns:
+      id:
+        type: int64
+        required: true
+        postgres_type: BIGINT
+        constraints: NOT NULL PRIMARY KEY
+      uuid:
+        type: string
+        required: true
+        postgres_type: VARCHAR(64)
+        constraints: NOT NULL
+      tenant_id:
+        type: int64
+        required: true
+        postgres_type: BIGINT
+        constraints: NOT NULL
+      organization_id:
+        type: int64
+        required: true
+        postgres_type: BIGINT
+        constraints: NOT NULL DEFAULT 0
+      plugin_id:
+        type: int64
+        required: true
+        postgres_type: BIGINT
+        constraints: NOT NULL
+      disclosure_kind:
+        type: string
+        required: true
+        postgres_type: VARCHAR(16)
+        constraints: NOT NULL DEFAULT 'capability'
+      capability_code:
+        type: string
+        required: true
+        postgres_type: VARCHAR(255)
+        constraints: NOT NULL
+      checked_at:
+        type: instant
+        required: false
+        postgres_type: TIMESTAMPTZ
+        constraints: ''
+      sort_order:
+        type: int32
+        required: true
+        postgres_type: INTEGER
+        constraints: NOT NULL DEFAULT 0
+      lifecycle_status:
+        type: int16
+        required: true
+        postgres_type: SMALLINT
+        constraints: NOT NULL DEFAULT 1
+      version:
+        type: int64
+        required: true
+        postgres_type: BIGINT
+        constraints: NOT NULL DEFAULT 0
+      created_at:
+        type: instant
+        required: true
+        postgres_type: TIMESTAMPTZ
+        constraints: NOT NULL DEFAULT CURRENT_TIMESTAMP
+      updated_at:
+        type: instant
+        required: true
+        postgres_type: TIMESTAMPTZ
+        constraints: NOT NULL DEFAULT CURRENT_TIMESTAMP
+      created_by:
+        type: int64
+        required: true
+        postgres_type: BIGINT
+        constraints: NOT NULL DEFAULT 0
+      updated_by:
+        type: int64
+        required: true
+        postgres_type: BIGINT
+        constraints: NOT NULL DEFAULT 0
+      deleted_at:
+        type: instant
+        required: false
+        postgres_type: TIMESTAMPTZ
+        constraints: ''
     description: Plugin capability and red-line disclosures; the composite ownership foreign key preserves the parent plugin's tenant and organization scope.
   - name: ai_plugin_installation
     lifecycle_status: active
     owner: plugins-platform
     module: installation
+    profile: user_entity
+    write_owner: sdkwork-intelligence-plugins-repository-sqlx
+    system_of_record: true
     scope_class: organization_scoped
     scope_columns: [tenant_id, organization_id, user_id]
+    columns:
+      id:
+        type: int64
+        required: true
+        postgres_type: BIGINT
+        constraints: NOT NULL PRIMARY KEY
+      uuid:
+        type: string
+        required: true
+        postgres_type: VARCHAR(64)
+        constraints: NOT NULL
+      tenant_id:
+        type: int64
+        required: true
+        postgres_type: BIGINT
+        constraints: NOT NULL
+      organization_id:
+        type: int64
+        required: true
+        postgres_type: BIGINT
+        constraints: NOT NULL DEFAULT 0
+      user_id:
+        type: int64
+        required: true
+        postgres_type: BIGINT
+        constraints: NOT NULL
+      host_id:
+        type: string
+        required: true
+        postgres_type: VARCHAR(128)
+        constraints: NOT NULL
+      plugin_id:
+        type: int64
+        required: false
+        postgres_type: BIGINT
+        constraints: ''
+      plugin_key:
+        type: string
+        required: true
+        postgres_type: VARCHAR(128)
+        constraints: NOT NULL
+      package_name:
+        type: string
+        required: false
+        postgres_type: VARCHAR(214)
+        constraints: ''
+      installed_version:
+        type: string
+        required: false
+        postgres_type: VARCHAR(64)
+        constraints: ''
+      install_spec:
+        type: string
+        required: false
+        postgres_type: TEXT
+        constraints: ''
+      status:
+        type: string
+        required: true
+        postgres_type: VARCHAR(16)
+        constraints: NOT NULL
+      catalog_revision:
+        type: string
+        required: false
+        postgres_type: VARCHAR(32)
+        constraints: ''
+      catalog_snapshot_json:
+        type: json
+        required: true
+        postgres_type: JSONB
+        constraints: NOT NULL
+      synchronized_at:
+        type: instant
+        required: true
+        postgres_type: TIMESTAMPTZ
+        constraints: NOT NULL DEFAULT CURRENT_TIMESTAMP
+      removed_at:
+        type: instant
+        required: false
+        postgres_type: TIMESTAMPTZ
+        constraints: ''
+      version:
+        type: int64
+        required: true
+        postgres_type: BIGINT
+        constraints: NOT NULL DEFAULT 0
+      created_at:
+        type: instant
+        required: true
+        postgres_type: TIMESTAMPTZ
+        constraints: NOT NULL DEFAULT CURRENT_TIMESTAMP
+      updated_at:
+        type: instant
+        required: true
+        postgres_type: TIMESTAMPTZ
+        constraints: NOT NULL DEFAULT CURRENT_TIMESTAMP
     description: One confirmed plugin installation per tenant, organization, user, host, and plugin.
   - name: ai_featured_shelf
     lifecycle_status: active
     owner: plugins-platform
     module: curation
+    profile: tenant_entity
+    write_owner: sdkwork-intelligence-plugins-repository-sqlx
+    system_of_record: true
     scope_class: organization_scoped
     scope_columns: [tenant_id, organization_id]
+    columns:
+      id:
+        type: int64
+        required: true
+        postgres_type: BIGINT
+        constraints: NOT NULL PRIMARY KEY
+      uuid:
+        type: string
+        required: true
+        postgres_type: VARCHAR(64)
+        constraints: NOT NULL
+      tenant_id:
+        type: int64
+        required: true
+        postgres_type: BIGINT
+        constraints: NOT NULL
+      organization_id:
+        type: int64
+        required: true
+        postgres_type: BIGINT
+        constraints: NOT NULL DEFAULT 0
+      shelf_code:
+        type: string
+        required: true
+        postgres_type: VARCHAR(128)
+        constraints: NOT NULL
+      scope:
+        type: string
+        required: true
+        postgres_type: VARCHAR(32)
+        constraints: NOT NULL
+      kind:
+        type: string
+        required: true
+        postgres_type: VARCHAR(16)
+        constraints: NOT NULL DEFAULT 'item'
+      title:
+        type: string
+        required: true
+        postgres_type: VARCHAR(255)
+        constraints: NOT NULL
+      description:
+        type: string
+        required: false
+        postgres_type: TEXT
+        constraints: ''
+      title_locales_json:
+        type: json
+        required: true
+        postgres_type: JSONB
+        constraints: NOT NULL DEFAULT '{}'::jsonb
+      description_locales_json:
+        type: json
+        required: true
+        postgres_type: JSONB
+        constraints: NOT NULL DEFAULT '{}'::jsonb
+      artwork_url:
+        type: string
+        required: false
+        postgres_type: VARCHAR(1024)
+        constraints: ''
+      sort_order:
+        type: int32
+        required: true
+        postgres_type: INTEGER
+        constraints: NOT NULL DEFAULT 0
+      visibility:
+        type: string
+        required: true
+        postgres_type: VARCHAR(16)
+        constraints: NOT NULL DEFAULT 'public'
+      allowed_role_codes_json:
+        type: json
+        required: true
+        postgres_type: JSONB
+        constraints: NOT NULL DEFAULT '[]'::jsonb
+      attributes_json:
+        type: json
+        required: true
+        postgres_type: JSONB
+        constraints: NOT NULL DEFAULT '{}'::jsonb
+      lifecycle_status:
+        type: int16
+        required: true
+        postgres_type: SMALLINT
+        constraints: NOT NULL DEFAULT 1
+      version:
+        type: int64
+        required: true
+        postgres_type: BIGINT
+        constraints: NOT NULL DEFAULT 0
+      created_at:
+        type: instant
+        required: true
+        postgres_type: TIMESTAMPTZ
+        constraints: NOT NULL DEFAULT CURRENT_TIMESTAMP
+      updated_at:
+        type: instant
+        required: true
+        postgres_type: TIMESTAMPTZ
+        constraints: NOT NULL DEFAULT CURRENT_TIMESTAMP
+      created_by:
+        type: int64
+        required: true
+        postgres_type: BIGINT
+        constraints: NOT NULL DEFAULT 0
+      updated_by:
+        type: int64
+        required: true
+        postgres_type: BIGINT
+        constraints: NOT NULL DEFAULT 0
+      deleted_at:
+        type: instant
+        required: false
+        postgres_type: TIMESTAMPTZ
+        constraints: ''
     fallback_contract: specs/organization-global-fallback.json
     description: Curated featured shelves owned by one organization, with tenant-global (organization_id = 0) public shelves read through the declared base-data catalog fallback.
   - name: ai_featured_shelf_item
     lifecycle_status: active
     owner: plugins-platform
     module: curation
+    profile: relation_entity
+    write_owner: sdkwork-intelligence-plugins-repository-sqlx
+    system_of_record: true
     scope_class: organization_scoped
     scope_columns: [tenant_id, organization_id, featured_id]
+    columns:
+      id:
+        type: int64
+        required: true
+        postgres_type: BIGINT
+        constraints: NOT NULL PRIMARY KEY
+      uuid:
+        type: string
+        required: true
+        postgres_type: VARCHAR(64)
+        constraints: NOT NULL
+      tenant_id:
+        type: int64
+        required: true
+        postgres_type: BIGINT
+        constraints: NOT NULL
+      organization_id:
+        type: int64
+        required: true
+        postgres_type: BIGINT
+        constraints: NOT NULL DEFAULT 0
+      featured_id:
+        type: int64
+        required: true
+        postgres_type: BIGINT
+        constraints: NOT NULL
+      item_key:
+        type: string
+        required: true
+        postgres_type: VARCHAR(128)
+        constraints: NOT NULL
+      display_name:
+        type: string
+        required: false
+        postgres_type: VARCHAR(255)
+        constraints: ''
+      display_description:
+        type: string
+        required: false
+        postgres_type: TEXT
+        constraints: ''
+      sort_order:
+        type: int32
+        required: true
+        postgres_type: INTEGER
+        constraints: NOT NULL DEFAULT 0
+      install_with_collection:
+        type: bool
+        required: true
+        postgres_type: BOOLEAN
+        constraints: NOT NULL DEFAULT TRUE
+      attributes_json:
+        type: json
+        required: true
+        postgres_type: JSONB
+        constraints: NOT NULL DEFAULT '{}'::jsonb
+      lifecycle_status:
+        type: int16
+        required: true
+        postgres_type: SMALLINT
+        constraints: NOT NULL DEFAULT 1
+      version:
+        type: int64
+        required: true
+        postgres_type: BIGINT
+        constraints: NOT NULL DEFAULT 0
+      created_at:
+        type: instant
+        required: true
+        postgres_type: TIMESTAMPTZ
+        constraints: NOT NULL DEFAULT CURRENT_TIMESTAMP
+      updated_at:
+        type: instant
+        required: true
+        postgres_type: TIMESTAMPTZ
+        constraints: NOT NULL DEFAULT CURRENT_TIMESTAMP
+      created_by:
+        type: int64
+        required: true
+        postgres_type: BIGINT
+        constraints: NOT NULL DEFAULT 0
+      updated_by:
+        type: int64
+        required: true
+        postgres_type: BIGINT
+        constraints: NOT NULL DEFAULT 0
+      deleted_at:
+        type: instant
+        required: false
+        postgres_type: TIMESTAMPTZ
+        constraints: ''
     fallback_contract: specs/organization-global-fallback.json
     description: Member rows of a featured shelf; organization_id is backfilled from and constrained to the parent shelf owner.
   - name: plugin_visibility_policy
     lifecycle_status: active
     owner: plugins-platform
     module: visibility
+    profile: tenant_entity
+    write_owner: sdkwork-intelligence-plugins-repository-sqlx
+    system_of_record: true
     scope_class: organization_scoped
     scope_columns: [tenant_id, organization_id]
+    columns:
+      tenant_id:
+        type: int64
+        required: true
+        postgres_type: BIGINT
+        constraints: NOT NULL
+      organization_id:
+        type: int64
+        required: true
+        postgres_type: BIGINT
+        constraints: NOT NULL DEFAULT 0
+      role_restriction_enabled:
+        type: bool
+        required: true
+        postgres_type: BOOLEAN
+        constraints: NOT NULL DEFAULT FALSE
+      version:
+        type: int64
+        required: true
+        postgres_type: BIGINT
+        constraints: NOT NULL DEFAULT 1
+      updated_at:
+        type: instant
+        required: true
+        postgres_type: TIMESTAMPTZ
+        constraints: NOT NULL DEFAULT CURRENT_TIMESTAMP
+      updated_by:
+        type: int64
+        required: true
+        postgres_type: BIGINT
+        constraints: NOT NULL DEFAULT 0
     description: Per-tenant, per-organization role-restriction policy switch for plugin visibility.
   - name: plugin_visibility_grant
     lifecycle_status: active
     owner: plugins-platform
     module: visibility
+    profile: relation_entity
+    write_owner: sdkwork-intelligence-plugins-repository-sqlx
+    system_of_record: true
     scope_class: organization_scoped
     scope_columns: [tenant_id, organization_id, resource_id]
+    columns:
+      tenant_id:
+        type: int64
+        required: true
+        postgres_type: BIGINT
+        constraints: NOT NULL
+      organization_id:
+        type: int64
+        required: true
+        postgres_type: BIGINT
+        constraints: NOT NULL DEFAULT 0
+      resource_id:
+        type: int64
+        required: true
+        postgres_type: BIGINT
+        constraints: NOT NULL
+      role_code:
+        type: string
+        required: true
+        postgres_type: VARCHAR(128)
+        constraints: NOT NULL
+      created_at:
+        type: instant
+        required: true
+        postgres_type: TIMESTAMPTZ
+        constraints: NOT NULL DEFAULT CURRENT_TIMESTAMP
     description: Role grants for one plugin; organization_id is backfilled from and constrained to the parent plugin owner.
   - name: plugin_catalog_state
     lifecycle_status: active
     owner: plugins-platform
     module: catalog
+    profile: read_model
+    write_owner: sdkwork-intelligence-plugins-repository-sqlx
+    system_of_record: false
     scope_class: tenant_global
     scope_columns: [tenant_id]
+    columns:
+      tenant_id:
+        type: int64
+        required: true
+        postgres_type: BIGINT
+        constraints: NOT NULL PRIMARY KEY
+      revision:
+        type: int64
+        required: true
+        postgres_type: BIGINT
+        constraints: NOT NULL DEFAULT 1
+      item_count:
+        type: int64
+        required: true
+        postgres_type: BIGINT
+        constraints: NOT NULL DEFAULT 0
+      refreshed_at:
+        type: instant
+        required: true
+        postgres_type: TIMESTAMPTZ
+        constraints: NOT NULL DEFAULT now()
     description: Derived tenant-wide catalogue count and revision used by the catalog snapshot loader; rows are not partitioned by organization.

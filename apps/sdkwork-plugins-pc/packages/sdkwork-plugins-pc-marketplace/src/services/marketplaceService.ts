@@ -39,10 +39,11 @@ export function mergeMarketplaceCatalog(
 }
 
 export interface MarketplaceAppClient {
-  plugins: Pick<
-    SdkworkPluginsAppClient['plugins'],
-    'list' | 'listCategories' | 'listFeaturedShelves'
-  >;
+  plugins: {
+    marketplace: Pick<SdkworkPluginsAppClient['plugins']['marketplace'], 'list'>;
+    pluginCategories: Pick<SdkworkPluginsAppClient['plugins']['pluginCategories'], 'list'>;
+    featuredShelves: Pick<SdkworkPluginsAppClient['plugins']['featuredShelves'], 'list'>;
+  };
 }
 
 /**
@@ -93,8 +94,8 @@ async function loadFeaturedShelves(
 ): Promise<FeaturedShelfPayload[]> {
   try {
     const page = signal === undefined
-      ? await client.plugins.listFeaturedShelves({ scope: 'plugin' })
-      : await client.plugins.listFeaturedShelves({ scope: 'plugin' }, { signal });
+      ? await client.plugins.featuredShelves.list({ scope: 'plugin' })
+      : await client.plugins.featuredShelves.list({ scope: 'plugin' }, { signal });
     return (page.items ?? []).map(shelf => ({
       shelfCode: shelf.shelfCode,
       scope: shelf.scope,
@@ -132,17 +133,17 @@ export async function loadMarketplaceCatalog(
   const query = search.trim() || undefined;
   const sharedFilters = { q: query, categoryCode };
   const [categories, featuredShelves, featuredPage, popularPageResult] = await Promise.all([
-    client.plugins.listCategories({ page: 1, pageSize: 200 }, { signal }),
+    client.plugins.pluginCategories.list({ page: 1, pageSize: 200 }, { signal }),
     includeFeatured ? loadFeaturedShelves(client, signal) : Promise.resolve([]),
     includeFeatured
-      ? client.plugins.list({
+      ? client.plugins.marketplace.list({
         page: 1,
         pageSize: FEATURED_PAGE_SIZE,
         ...sharedFilters,
         featuredOnly: true,
       }, { signal })
       : Promise.resolve({ items: [] as PluginRecord[] }),
-    client.plugins.list({
+    client.plugins.marketplace.list({
       page: popularPage,
       pageSize: 48,
       ...sharedFilters,

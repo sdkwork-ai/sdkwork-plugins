@@ -37,158 +37,158 @@
   "operations": [
     {
       "method": "POST",
-      "operationId": "pluginsAdmin.categoryTemplates.apply",
-      "path": "/backend/v3/api/plugin_categories/templates/{templateCode}/apply"
-    },
-    {
-      "method": "GET",
-      "operationId": "pluginsAdmin.categoryTemplates.retrieve",
-      "path": "/backend/v3/api/plugin_categories/templates"
-    },
-    {
-      "method": "POST",
-      "operationId": "pluginsAdmin.createCategory",
-      "path": "/backend/v3/api/plugin_categories"
-    },
-    {
-      "method": "POST",
-      "operationId": "pluginsAdmin.createPlugin",
-      "path": "/backend/v3/api/plugins"
-    },
-    {
-      "method": "POST",
-      "operationId": "pluginsAdmin.dataTemplates.apply",
+      "operationId": "dataTemplates.apply",
       "path": "/backend/v3/api/plugin_templates/{templateCode}/apply"
     },
     {
       "method": "GET",
-      "operationId": "pluginsAdmin.dataTemplates.retrieve",
+      "operationId": "dataTemplates.retrieve",
       "path": "/backend/v3/api/plugin_templates"
     },
     {
       "method": "DELETE",
-      "operationId": "pluginsAdmin.deleteCategory",
-      "path": "/backend/v3/api/plugin_categories/{categoryCode}"
-    },
-    {
-      "method": "DELETE",
-      "operationId": "pluginsAdmin.deletePlugin",
-      "path": "/backend/v3/api/plugins/{pluginKey}"
-    },
-    {
-      "method": "DELETE",
-      "operationId": "pluginsAdmin.featuredShelves.delete",
+      "operationId": "featuredShelves.delete",
       "path": "/backend/v3/api/plugins/featured_shelves/{scope}/{shelfCode}"
     },
     {
+      "method": "GET",
+      "operationId": "featuredShelves.list",
+      "path": "/backend/v3/api/plugins/featured_shelves"
+    },
+    {
       "method": "POST",
-      "operationId": "pluginsAdmin.featuredShelves.importPublic",
+      "operationId": "featuredShelves.public.import",
       "path": "/backend/v3/api/plugins/featured_shelves/public/{shelfCode}/import"
     },
     {
       "method": "GET",
-      "operationId": "pluginsAdmin.featuredShelves.list",
-      "path": "/backend/v3/api/plugins/featured_shelves"
-    },
-    {
-      "method": "GET",
-      "operationId": "pluginsAdmin.featuredShelves.listPublic",
+      "operationId": "featuredShelves.public.list",
       "path": "/backend/v3/api/plugins/featured_shelves/public"
     },
     {
       "method": "PUT",
-      "operationId": "pluginsAdmin.featuredShelves.upsert",
+      "operationId": "featuredShelves.update",
       "path": "/backend/v3/api/plugins/featured_shelves/{scope}/{shelfCode}"
     },
     {
-      "method": "GET",
-      "operationId": "pluginsAdmin.getVisibilityPolicy",
-      "path": "/backend/v3/api/plugins/visibility_policy"
-    },
-    {
       "method": "POST",
-      "operationId": "pluginsAdmin.importPublicCategory",
-      "path": "/backend/v3/api/plugin_categories/public/{categoryCode}/import"
-    },
-    {
-      "method": "POST",
-      "operationId": "pluginsAdmin.importPublicPlugin",
+      "operationId": "marketplace.public.import",
       "path": "/backend/v3/api/plugins/public/{pluginKey}/import"
     },
     {
       "method": "GET",
-      "operationId": "pluginsAdmin.listCategories",
-      "path": "/backend/v3/api/plugin_categories"
-    },
-    {
-      "method": "GET",
-      "operationId": "pluginsAdmin.listPlugins",
-      "path": "/backend/v3/api/plugins"
-    },
-    {
-      "method": "GET",
-      "operationId": "pluginsAdmin.listPublicCategories",
-      "path": "/backend/v3/api/plugin_categories/public"
-    },
-    {
-      "method": "GET",
-      "operationId": "pluginsAdmin.listPublicPluginPublications",
-      "path": "/backend/v3/api/plugins/public/publications"
-    },
-    {
-      "method": "GET",
-      "operationId": "pluginsAdmin.listPublicPlugins",
+      "operationId": "marketplace.public.list",
       "path": "/backend/v3/api/plugins/public"
     },
     {
-      "method": "POST",
-      "operationId": "pluginsAdmin.moveCategory",
-      "path": "/backend/v3/api/plugin_categories/{categoryCode}/move_category"
+      "method": "GET",
+      "operationId": "marketplace.public.publications.list",
+      "path": "/backend/v3/api/plugins/public/publications"
     },
     {
       "method": "POST",
-      "operationId": "pluginsAdmin.publishPublicPlugin",
+      "operationId": "marketplace.public.publish",
       "path": "/backend/v3/api/plugins/public/{pluginKey}/publish"
     },
     {
       "method": "POST",
-      "operationId": "pluginsAdmin.setCategoriesStatus",
+      "operationId": "marketplace.public.unpublish",
+      "path": "/backend/v3/api/plugins/public/{pluginKey}/unpublish"
+    },
+    {
+      "method": "POST",
+      "operationId": "pluginCategories.bulkStatus",
       "path": "/backend/v3/api/plugin_categories/bulk_status"
     },
     {
       "method": "POST",
-      "operationId": "pluginsAdmin.setPluginsStatus",
-      "path": "/backend/v3/api/plugins/bulk_status"
+      "operationId": "pluginCategories.create",
+      "path": "/backend/v3/api/plugin_categories"
     },
     {
-      "method": "GET",
-      "operationId": "pluginsAdmin.summarizePlugins",
-      "path": "/backend/v3/api/plugins/summary"
-    },
-    {
-      "method": "POST",
-      "operationId": "pluginsAdmin.unpublishPublicPlugin",
-      "path": "/backend/v3/api/plugins/public/{pluginKey}/unpublish"
-    },
-    {
-      "method": "PATCH",
-      "operationId": "pluginsAdmin.updateCategory",
+      "method": "DELETE",
+      "operationId": "pluginCategories.delete",
       "path": "/backend/v3/api/plugin_categories/{categoryCode}"
     },
     {
-      "method": "PUT",
-      "operationId": "pluginsAdmin.updatePlugin",
-      "path": "/backend/v3/api/plugins/{pluginKey}"
-    },
-    {
-      "method": "PUT",
-      "operationId": "pluginsAdmin.updateVisibilityPolicy",
-      "path": "/backend/v3/api/plugins/visibility_policy"
+      "method": "GET",
+      "operationId": "pluginCategories.list",
+      "path": "/backend/v3/api/plugin_categories"
     },
     {
       "method": "POST",
-      "operationId": "pluginsAdmin.uploadArchive",
+      "operationId": "pluginCategories.moveCategory",
+      "path": "/backend/v3/api/plugin_categories/{categoryCode}/move_category"
+    },
+    {
+      "method": "POST",
+      "operationId": "pluginCategories.public.import",
+      "path": "/backend/v3/api/plugin_categories/public/{categoryCode}/import"
+    },
+    {
+      "method": "GET",
+      "operationId": "pluginCategories.public.list",
+      "path": "/backend/v3/api/plugin_categories/public"
+    },
+    {
+      "method": "POST",
+      "operationId": "pluginCategories.templates.apply",
+      "path": "/backend/v3/api/plugin_categories/templates/{templateCode}/apply"
+    },
+    {
+      "method": "GET",
+      "operationId": "pluginCategories.templates.retrieve",
+      "path": "/backend/v3/api/plugin_categories/templates"
+    },
+    {
+      "method": "PATCH",
+      "operationId": "pluginCategories.update",
+      "path": "/backend/v3/api/plugin_categories/{categoryCode}"
+    },
+    {
+      "method": "POST",
+      "operationId": "plugins.bulkStatus",
+      "path": "/backend/v3/api/plugins/bulk_status"
+    },
+    {
+      "method": "POST",
+      "operationId": "plugins.create",
+      "path": "/backend/v3/api/plugins"
+    },
+    {
+      "method": "DELETE",
+      "operationId": "plugins.delete",
+      "path": "/backend/v3/api/plugins/{pluginKey}"
+    },
+    {
+      "method": "GET",
+      "operationId": "plugins.list",
+      "path": "/backend/v3/api/plugins"
+    },
+    {
+      "method": "GET",
+      "operationId": "plugins.summary.retrieve",
+      "path": "/backend/v3/api/plugins/summary"
+    },
+    {
+      "method": "PUT",
+      "operationId": "plugins.update",
+      "path": "/backend/v3/api/plugins/{pluginKey}"
+    },
+    {
+      "method": "POST",
+      "operationId": "plugins.uploadArchive",
       "path": "/backend/v3/api/plugins/upload_archive"
+    },
+    {
+      "method": "GET",
+      "operationId": "visibilityPolicy.retrieve",
+      "path": "/backend/v3/api/plugins/visibility_policy"
+    },
+    {
+      "method": "PUT",
+      "operationId": "visibilityPolicy.update",
+      "path": "/backend/v3/api/plugins/visibility_policy"
     }
   ],
   "managedBy": "tools/plugins_sdk_generator_runner.mjs"

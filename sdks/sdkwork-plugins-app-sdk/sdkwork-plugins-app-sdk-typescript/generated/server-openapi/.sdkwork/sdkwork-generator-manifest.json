@@ -44,7 +44,7 @@
     },
     {
       "path": "README.md",
-      "sha256": "e1be6b1fe0b26a7332e5f660d0edbed0211dea8e2129940000758e38a9734fe0"
+      "sha256": "82165a60d2191cc61f57caf21e292d344dfd04382970394c387f7ccb3e39c577"
     },
     {
       "path": "sdkwork-sdk.json",
@@ -64,7 +64,7 @@
     },
     {
       "path": "src/api/plugins.ts",
-      "sha256": "cece48c8b6521444e5d6749e2f3343167f3e56b4f372aa652339eed0f1342b58"
+      "sha256": "904066291b1e8f0bd9a92a8c23a40a7124514e36dfd28d7f70686000084a73c8"
     },
     {
       "path": "src/auth/index.ts",
@@ -72,7 +72,7 @@
     },
     {
       "path": "src/http/client.ts",
-      "sha256": "f0e93f51af678aadaf96d3e4b26e2224cb5f551b3f4651980630bbe1c7f1ceac"
+      "sha256": "6c57a21ccb6093c5ed07b49bbe7f7bfef29dc23bbaef6f0c7430b00391227e56"
     },
     {
       "path": "src/http/index.ts",
@@ -99,12 +99,24 @@
       "sha256": "034a5bcb71f272438ec5528e44ffcf3a0cf76ad97a4bc15ed3a26f0c51443a08"
     },
     {
+      "path": "src/types/featured-shelves-list-response.ts",
+      "sha256": "18cefbc40765ec471ad1310275d0b5a0b3772c39232ae824592e4d8f84f79405"
+    },
+    {
       "path": "src/types/field-error.ts",
       "sha256": "7688827a804d5c888fdf626b89e3356832f858e24f0657069b6b842a31ae6907"
     },
     {
       "path": "src/types/index.ts",
-      "sha256": "09438815306c3a19eb22cae4cbab6bd48d5ba84a1d61078bbade1dabfdeb71a6"
+      "sha256": "9eaba601c1bde97ad9462585f79c41192fc2377dcf71b7201f3ed56976cb27de"
+    },
+    {
+      "path": "src/types/marketplace-list-response.ts",
+      "sha256": "39845452706fd40bcc02c9cab4a7ed490dcfa953e9b97e731c47facccb049884"
+    },
+    {
+      "path": "src/types/marketplace-retrieve-response.ts",
+      "sha256": "f4e7b429cca440c91ecf5422e1a114cbac64a9fa57d8a92543905d1e38611370"
     },
     {
       "path": "src/types/page-info.ts",
@@ -131,6 +143,10 @@
       "sha256": "6f508558128146b103c98315d0bd31a915da7b4a4d7ad4cb9f53ef3b8192289b"
     },
     {
+      "path": "src/types/plugin-categories-list-response.ts",
+      "sha256": "17561f4349452a6b900d2b5fdf5aa471351b04e5d2c3ed8862dc4aca70be6a78"
+    },
+    {
       "path": "src/types/plugin-category-record.ts",
       "sha256": "9749fb29c8cb91df23cf550437905a3055876070549ace7afd0ddf752c0665b8"
     },
@@ -145,6 +161,10 @@
     {
       "path": "src/types/plugin-installation-sync-command.ts",
       "sha256": "1c5b0e9f8629d740336ce678aa7d186c3e551acf8bef890796491a8cfbf12fa8"
+    },
+    {
+      "path": "src/types/plugin-installations-update-response.ts",
+      "sha256": "07e7e353da2a7cf1fd76a7ea1a0c6b8dd0f08298b387b833378ce8dfe8c1daf2"
     },
     {
       "path": "src/types/plugin-marketplace-commit.ts",
@@ -165,26 +185,6 @@
     {
       "path": "src/types/plugin-record.ts",
       "sha256": "5c6a1571c1f98c50f8c04a0d7b1b21ccc902a9b84af32e880b7696b9572d1f0e"
-    },
-    {
-      "path": "src/types/plugins-list-categories-response.ts",
-      "sha256": "dcac865da6c732750e54cd5a82ac6f3fd62883c0197890e34ad381cb710cd3f9"
-    },
-    {
-      "path": "src/types/plugins-list-featured-shelves-response.ts",
-      "sha256": "58607f67ed81bf3c1235e6198345e63970d1fc772c030aafc80cd36a4fd24dbf"
-    },
-    {
-      "path": "src/types/plugins-list-response.ts",
-      "sha256": "284b9f3fd3e2b9c612e726fa5ade9e609bb67512a4b82f11cec33500c752d03e"
-    },
-    {
-      "path": "src/types/plugins-retrieve-response.ts",
-      "sha256": "4373b862e8eee1f39441e031a99564d5f82c205f138980b8bd74ae5395e1e96e"
-    },
-    {
-      "path": "src/types/plugins-sync-installation-response.ts",
-      "sha256": "54ea74fe15ec247207774413794032e1d5ea806e1cfe691d0befe30a60e4ba1f"
     },
     {
       "path": "src/types/problem-detail.ts",

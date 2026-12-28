@@ -127,7 +127,10 @@ async fn admin_plugins_and_categories_default_to_newest_first() {
         expected_plugins,
         "admin plugin page defaults to created_at DESC, id DESC"
     );
-    let listed = service.list_plugins(100001).await.expect("admin plugin list");
+    let listed = service
+        .list_plugins(100001, 0)
+        .await
+        .expect("admin plugin list");
     assert_eq!(
         listed
             .iter()

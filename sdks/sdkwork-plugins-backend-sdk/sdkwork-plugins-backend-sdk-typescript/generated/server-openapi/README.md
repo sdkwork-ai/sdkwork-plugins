@@ -27,7 +27,7 @@ client.setAuthToken('your-auth-token');
 client.setAccessToken('your-access-token');
 
 // Use the SDK
-const result = await client.pluginsAdmin.getVisibilityPolicy();
+const result = await client.pluginsAdmin.visibilityPolicy.retrieve();
 ```
 
 ## Authentication
@@ -61,8 +61,8 @@ const client = new SdkworkBackendClient({
 ### plugins_admin
 
 ```typescript
-// Plugins pluginsAdmin.getVisibilityPolicy
-const result = await client.pluginsAdmin.getVisibilityPolicy();
+// visibilityPolicy.retrieve
+const result = await client.pluginsAdmin.visibilityPolicy.retrieve();
 ```
 
 ## Error Handling
@@ -71,7 +71,7 @@ const result = await client.pluginsAdmin.getVisibilityPolicy();
 import { SdkworkBackendClient, NetworkError, TimeoutError, AuthenticationError } from 'sdkwork-plugins-backend-sdk-generated-typescript';
 
 try {
-  const result = await client.pluginsAdmin.getVisibilityPolicy();
+  const result = await client.pluginsAdmin.visibilityPolicy.retrieve();
 } catch (error) {
   if (error instanceof AuthenticationError) {
     console.error('Authentication failed:', error.message);

@@ -1941,17 +1941,22 @@ pub async fn apply_category_order(
     Ok(())
 }
 
-pub async fn list_plugins(pool: &PgPool, tenant_id: u64) -> PluginsResult<Vec<PluginRecord>> {
+pub async fn list_plugins(
+    pool: &PgPool,
+    tenant_id: u64,
+    organization_id: u64,
+) -> PluginsResult<Vec<PluginRecord>> {
     let query = format!(
         r#"
         SELECT {PLUGIN_SELECT}
         FROM ai_plugin
-        WHERE tenant_id = $1 AND {ACTIVE_ENTITY_FILTER}
+        WHERE tenant_id = $1 AND organization_id = $2 AND {ACTIVE_ENTITY_FILTER}
         ORDER BY created_at DESC, id DESC
         "#
     );
     let rows = sqlx::query(sqlx::AssertSqlSafe(query.as_str()))
         .bind(tenant_id as i64)
+        .bind(organization_id as i64)
         .fetch_all(pool)
         .await
         .map_err(map_sqlx)?;
@@ -2182,7 +2187,7 @@ pub async fn import_public_plugin(
     let targets = sqlx::query(
         "SELECT target_kind, target_spec, package_name, package_version, is_default, source_priority, verified_at
          FROM ai_plugin_install_target
-         WHERE tenant_id = $1 AND plugin_id = $2 AND deleted_at IS NULL",
+         WHERE tenant_id = $1 AND organization_id = 0 AND plugin_id = $2 AND deleted_at IS NULL",
     )
     .bind(tenant_id as i64)
     .bind(source_id)
@@ -2226,7 +2231,7 @@ pub async fn import_public_plugin(
     let media = sqlx::query(
         "SELECT media_kind, url, sort_order, mime_type, width, height, source_url
          FROM ai_plugin_media
-         WHERE tenant_id = $1 AND plugin_id = $2 AND deleted_at IS NULL",
+         WHERE tenant_id = $1 AND organization_id = 0 AND plugin_id = $2 AND deleted_at IS NULL",
     )
     .bind(tenant_id as i64)
     .bind(source_id)
@@ -2260,7 +2265,7 @@ pub async fn import_public_plugin(
     let capabilities = sqlx::query(
         "SELECT disclosure_kind, capability_code, checked_at, sort_order
          FROM ai_plugin_capability
-         WHERE tenant_id = $1 AND plugin_id = $2 AND deleted_at IS NULL",
+         WHERE tenant_id = $1 AND organization_id = 0 AND plugin_id = $2 AND deleted_at IS NULL",
     )
     .bind(tenant_id as i64)
     .bind(source_id)
@@ -2439,10 +2444,11 @@ pub async fn publish_public_plugin(
     let targets = sqlx::query(
         "SELECT target_kind, target_spec, package_name, package_version, is_default, source_priority, verified_at
          FROM ai_plugin_install_target
-         WHERE tenant_id = $1 AND plugin_id = $2 AND deleted_at IS NULL",
+         WHERE tenant_id = $1 AND organization_id = $3 AND plugin_id = $2 AND deleted_at IS NULL",
     )
     .bind(tenant_id as i64)
     .bind(source_id)
+    .bind(organization_id as i64)
     .fetch_all(&mut *tx)
     .await
     .map_err(map_sqlx)?;
@@ -2483,10 +2489,11 @@ pub async fn publish_public_plugin(
     let media = sqlx::query(
         "SELECT media_kind, url, sort_order, mime_type, width, height, source_url
          FROM ai_plugin_media
-         WHERE tenant_id = $1 AND plugin_id = $2 AND deleted_at IS NULL",
+         WHERE tenant_id = $1 AND organization_id = $3 AND plugin_id = $2 AND deleted_at IS NULL",
     )
     .bind(tenant_id as i64)
     .bind(source_id)
+    .bind(organization_id as i64)
     .fetch_all(&mut *tx)
     .await
     .map_err(map_sqlx)?;
@@ -2520,10 +2527,11 @@ pub async fn publish_public_plugin(
     let capabilities = sqlx::query(
         "SELECT disclosure_kind, capability_code, checked_at, sort_order
          FROM ai_plugin_capability
-         WHERE tenant_id = $1 AND plugin_id = $2 AND deleted_at IS NULL",
+         WHERE tenant_id = $1 AND organization_id = $3 AND plugin_id = $2 AND deleted_at IS NULL",
     )
     .bind(tenant_id as i64)
     .bind(source_id)
+    .bind(organization_id as i64)
     .fetch_all(&mut *tx)
     .await
     .map_err(map_sqlx)?;
@@ -3043,10 +3051,11 @@ pub async fn update_visibility_policy(
             ));
         }
         None => {
-            sqlx::query(
+            let inserted = sqlx::query(
                 "INSERT INTO plugin_visibility_policy
                      (tenant_id, organization_id, role_restriction_enabled, version, updated_at, updated_by)
-                 VALUES ($1, $2, $3, 1, CURRENT_TIMESTAMP, $4)",
+                 VALUES ($1, $2, $3, 1, CURRENT_TIMESTAMP, $4)
+                 ON CONFLICT (tenant_id, organization_id) DO NOTHING",
             )
             .bind(tenant)
             .bind(organization)
@@ -3055,6 +3064,11 @@ pub async fn update_visibility_policy(
             .execute(&mut *tx)
             .await
             .map_err(map_sqlx)?;
+            if inserted.rows_affected() != 1 {
+                return Err(PluginsServiceError::Conflict(
+                    "visibility policy was created concurrently".to_string(),
+                ));
+            }
         }
         Some(version) if version as u64 != expected_version => {
             return Err(PluginsServiceError::Conflict(
@@ -3148,6 +3162,7 @@ pub async fn create_plugin(
         RETURNING {PLUGIN_SELECT}
         "#
     );
+    let mut tx = pool.begin().await.map_err(map_sqlx)?;
     let row = sqlx::query(sqlx::AssertSqlSafe(query.as_str()))
         .bind(id)
         .bind(uuid)
@@ -3203,18 +3218,19 @@ pub async fn create_plugin(
         .bind(false)
         .bind(None::<String>)
         .bind(None::<String>)
-        .fetch_one(pool)
+        .fetch_one(&mut *tx)
         .await
         .map_err(map_sqlx)?;
     let created = row_to_plugin(&row)?;
     replace_visibility_grants(
-        pool,
+        &mut tx,
         tenant_id,
         created.organization_id,
         created.id,
         &record.allowed_role_codes,
     )
     .await?;
+    tx.commit().await.map_err(map_sqlx)?;
     refresh_catalog_state(pool, tenant_id).await;
     get_plugin(
         pool,
@@ -3308,6 +3324,7 @@ pub async fn update_plugin(
         RETURNING {PLUGIN_SELECT}
         "#
     );
+    let mut tx = pool.begin().await.map_err(map_sqlx)?;
     let row = sqlx::query(sqlx::AssertSqlSafe(query.as_str()))
         .bind(tenant_id as i64)
         .bind(plugin_key)
@@ -3370,20 +3387,21 @@ pub async fn update_plugin(
         .bind(&record.replaced_by_catalog_url)
         .bind(&record.catalog_revision)
         .bind(organization_id as i64)
-        .fetch_optional(pool)
+        .fetch_optional(&mut *tx)
         .await
         .map_err(map_sqlx)?;
     let Some(updated) = row.as_ref().map(row_to_plugin).transpose()? else {
         return Err(PluginsServiceError::NotFound(plugin_key.to_string()));
     };
     replace_visibility_grants(
-        pool,
+        &mut tx,
         tenant_id,
         updated.organization_id,
         updated.id,
         &record.allowed_role_codes,
     )
     .await?;
+    tx.commit().await.map_err(map_sqlx)?;
     refresh_catalog_state(pool, tenant_id).await;
     get_plugin(pool, tenant_id, organization_id, plugin_key).await
 }
@@ -3442,16 +3460,15 @@ pub async fn set_categories_status(
     Ok(result.rows_affected())
 }
 
-/// Replaces every role grant of one plugin and keeps `role_restricted` in the
-/// same transaction.
+/// Replaces every role grant of one plugin inside the caller's transaction so
+/// the parent row and its role grants commit or roll back together.
 async fn replace_visibility_grants(
-    pool: &PgPool,
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
     tenant_id: u64,
     organization_id: u64,
     plugin_id: i64,
     role_codes: &[String],
 ) -> PluginsResult<()> {
-    let mut tx = pool.begin().await.map_err(map_sqlx)?;
     let tenant = tenant_id as i64;
     let organization = organization_id as i64;
     let resource = plugin_id;
@@ -3463,7 +3480,7 @@ async fn replace_visibility_grants(
     .bind(tenant)
     .bind(organization)
     .bind(resource)
-    .execute(&mut *tx)
+    .execute(&mut **tx)
     .await
     .map_err(map_sqlx)?;
     if !grants.is_empty() {
@@ -3475,7 +3492,7 @@ async fn replace_visibility_grants(
         .bind(organization)
         .bind(resource)
         .bind(&grants)
-        .execute(&mut *tx)
+        .execute(&mut **tx)
         .await
         .map_err(map_sqlx)?;
     }
@@ -3487,10 +3504,9 @@ async fn replace_visibility_grants(
     .bind(organization)
     .bind(resource)
     .bind(!grants.is_empty())
-    .execute(&mut *tx)
+    .execute(&mut **tx)
     .await
     .map_err(map_sqlx)?;
-    tx.commit().await.map_err(map_sqlx)?;
     Ok(())
 }
 
@@ -3854,7 +3870,7 @@ mod tests {
         let declaration = include_str!("../../../specs/organization-global-fallback.json");
         assert!(declaration.contains("\"kind\": \"sdkwork.organization-global-fallback\""));
         assert!(declaration.contains("\"readOnly\": true"));
-        assert!(declaration.contains("plugins.listFeaturedShelves"));
+        assert!(declaration.contains("featuredShelves.list"));
         assert!(declaration.contains("ai_featured_shelf_item"));
         assert!(declaration
             .contains("crates/sdkwork-intelligence-plugins-repository-sqlx/src/postgres.rs"));
@@ -3926,8 +3942,8 @@ mod tests {
             .contains("pc.organization_id = ai_plugin.organization_id"));
         assert!(!PLUGIN_CATEGORY_ACTIVE_PREDICATE.contains("pc.tenant_id IN (0"));
         let declaration = include_str!("../../../specs/organization-global-fallback.json");
-        assert!(declaration.contains("plugins.listCategories"));
-        assert!(declaration.contains("plugins.list"));
+        assert!(declaration.contains("pluginCategories.list"));
+        assert!(declaration.contains("marketplace.list"));
         assert!(declaration.contains("ai_plugin_category"));
     }
 }

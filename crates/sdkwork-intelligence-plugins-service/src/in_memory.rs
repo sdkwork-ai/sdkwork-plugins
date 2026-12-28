@@ -288,6 +288,25 @@ impl InMemoryPluginRepository {
         *updated_at = timestamp;
         *version = id;
     }
+
+    /// All tenant rows, including every organization; callers apply their
+    /// organization predicate before returning data to a caller.
+    async fn tenant_plugins(&self, tenant_id: u64) -> PluginsResult<Vec<PluginRecord>> {
+        let state = self.state.lock().map_err(map_poison)?;
+        let mut records: Vec<PluginRecord> = state
+            .plugins
+            .iter()
+            .filter(|((tenant, _, _), _)| *tenant == tenant_id)
+            .map(|(_, record)| record.clone())
+            .collect();
+        records.sort_by(|left, right| {
+            right
+                .created_at
+                .cmp(&left.created_at)
+                .then_with(|| right.id.cmp(&left.id))
+        });
+        Ok(records)
+    }
 }
 
 #[async_trait]
@@ -698,20 +717,13 @@ impl PluginsRepository for InMemoryPluginRepository {
         Ok(())
     }
 
-    async fn list_plugins(&self, tenant_id: u64) -> PluginsResult<Vec<PluginRecord>> {
-        let state = self.state.lock().map_err(map_poison)?;
-        let mut records: Vec<PluginRecord> = state
-            .plugins
-            .iter()
-            .filter(|((tenant, _, _), _)| *tenant == tenant_id)
-            .map(|(_, record)| record.clone())
-            .collect();
-        records.sort_by(|left, right| {
-            right
-                .created_at
-                .cmp(&left.created_at)
-                .then_with(|| right.id.cmp(&left.id))
-        });
+    async fn list_plugins(
+        &self,
+        tenant_id: u64,
+        organization_id: u64,
+    ) -> PluginsResult<Vec<PluginRecord>> {
+        let mut records = self.tenant_plugins(tenant_id).await?;
+        records.retain(|record| record.organization_id == organization_id);
         Ok(records)
     }
 
@@ -723,7 +735,7 @@ impl PluginsRepository for InMemoryPluginRepository {
         visibility: &VisibilityFilter,
     ) -> PluginsResult<Vec<PluginRecord>> {
         let statuses = self.resolved_category_statuses(tenant_id).await?;
-        let mut records = self.list_plugins(tenant_id).await?;
+        let mut records = self.tenant_plugins(tenant_id).await?;
         // An active organization row shadows the tenant-global row with the
         // same plugin key, mirroring the SQL catalog scope predicate.
         let own_keys: std::collections::HashSet<String> = if organization_id == 0 {
@@ -776,7 +788,7 @@ impl PluginsRepository for InMemoryPluginRepository {
         offset: i64,
     ) -> PluginsResult<(Vec<PluginRecord>, i64)> {
         let records = admin_filtered_plugins(
-            self.list_plugins(tenant_id).await?,
+            self.tenant_plugins(tenant_id).await?,
             organization_id,
             filter,
             keyword,
@@ -794,7 +806,7 @@ impl PluginsRepository for InMemoryPluginRepository {
         offset: i64,
     ) -> PluginsResult<(Vec<PluginRecord>, i64)> {
         let records = self
-            .list_plugins(tenant_id)
+            .tenant_plugins(tenant_id)
             .await?
             .into_iter()
             .filter(|record| {
@@ -812,7 +824,7 @@ impl PluginsRepository for InMemoryPluginRepository {
         tenant_id: u64,
         plugin_key: &str,
     ) -> PluginsResult<PluginRecord> {
-        let records = self.list_plugins(tenant_id).await?;
+        let records = self.tenant_plugins(tenant_id).await?;
         records
             .into_iter()
             .find(|record| {
@@ -960,7 +972,7 @@ impl PluginsRepository for InMemoryPluginRepository {
         lifecycle_status: Option<PluginLifecycleStatus>,
     ) -> PluginsResult<PluginSummary> {
         let records = admin_filtered_plugins(
-            self.list_plugins(tenant_id).await?,
+            self.tenant_plugins(tenant_id).await?,
             organization_id,
             filter,
             keyword,

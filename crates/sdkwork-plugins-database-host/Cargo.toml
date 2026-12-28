@@ -22,3 +22,6 @@ sdkwork-database-spi = { workspace = true }
 sdkwork-database-sqlx = { workspace = true }
 sdkwork-id-core = { workspace = true }
 sqlx = { workspace = true }
+
+[dev-dependencies]
+tokio = { workspace = true }

@@ -4,7 +4,69 @@ import type { ApiRequestOptions, HttpClient } from '../http/client';
 import type { FeaturedShelfRecord, PageInfo, PluginCategoryRecord, PluginInstallationRecord, PluginInstallationSyncCommand, PluginRecord } from '../types';
 
 
-export interface PluginsListParams {
+export interface PluginsFeaturedShelvesListParams {
+  scope?: 'plugin' | 'skill' | 'mcp' | 'expert';
+}
+
+export class PluginsFeaturedShelvesApi {
+  private client: HttpClient;
+
+  constructor(client: HttpClient) {
+    this.client = client;
+  }
+
+
+/** featuredShelves.list */
+  async list(params?: PluginsFeaturedShelvesListParams, requestOptions?: ApiRequestOptions): Promise<{ items?: FeaturedShelfRecord[]; pageInfo?: PageInfo; }> {
+    const query = buildQueryString([
+      { name: 'scope', value: params?.scope, style: 'form', explode: true, allowReserved: false },
+    ]);
+    return this.client.request<{ items?: FeaturedShelfRecord[]; pageInfo?: PageInfo; }>(appendQueryString(appApiPath(`/featured_shelves`), query), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'GET' as any, sdkworkUnwrapKind: 'data' });
+  }
+}
+
+export class PluginsPluginInstallationsApi {
+  private client: HttpClient;
+
+  constructor(client: HttpClient) {
+    this.client = client;
+  }
+
+
+/** pluginInstallations.update */
+  async update(hostId: string, body: PluginInstallationSyncCommand, requestOptions?: ApiRequestOptions): Promise<PluginInstallationRecord> {
+    return this.client.request<PluginInstallationRecord>(appApiPath(`/plugin_installations/${serializePathParameter(hostId, { name: 'hostId', style: 'simple', explode: false })}`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'PUT' as any, body, contentType: 'application/json', sdkworkUnwrapKind: 'item' });
+  }
+}
+
+export interface PluginsPluginCategoriesListParams {
+  page?: number;
+  pageSize?: number;
+  cursor?: string;
+  q?: string;
+}
+
+export class PluginsPluginCategoriesApi {
+  private client: HttpClient;
+
+  constructor(client: HttpClient) {
+    this.client = client;
+  }
+
+
+/** pluginCategories.list */
+  async list(params?: PluginsPluginCategoriesListParams, requestOptions?: ApiRequestOptions): Promise<{ items: PluginCategoryRecord[]; pageInfo: PageInfo; }> {
+    const query = buildQueryString([
+      { name: 'page', value: params?.page, style: 'form', explode: true, allowReserved: false },
+      { name: 'page_size', value: params?.pageSize, style: 'form', explode: true, allowReserved: false },
+      { name: 'cursor', value: params?.cursor, style: 'form', explode: true, allowReserved: false },
+      { name: 'q', value: params?.q, style: 'form', explode: true, allowReserved: false },
+    ]);
+    return this.client.request<{ items: PluginCategoryRecord[]; pageInfo: PageInfo; }>(appendQueryString(appApiPath(`/plugin_categories`), query), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'GET' as any, sdkworkUnwrapKind: 'page' });
+  }
+}
+
+export interface PluginsMarketplaceListParams {
   page?: number;
   pageSize?: number;
   cursor?: string;
@@ -15,18 +77,7 @@ export interface PluginsListParams {
   sort?: 'updated_at_desc' | 'usage_count_desc';
 }
 
-export interface PluginsListCategoriesParams {
-  page?: number;
-  pageSize?: number;
-  cursor?: string;
-  q?: string;
-}
-
-export interface PluginsListFeaturedShelvesParams {
-  scope?: 'plugin' | 'skill' | 'mcp' | 'expert';
-}
-
-export class PluginsApi {
+export class PluginsMarketplaceApi {
   private client: HttpClient;
 
   constructor(client: HttpClient) {
@@ -34,8 +85,8 @@ export class PluginsApi {
   }
 
 
-/** Plugins plugins.list */
-  async list(params?: PluginsListParams, requestOptions?: ApiRequestOptions): Promise<{ items: PluginRecord[]; pageInfo: PageInfo; }> {
+/** marketplace.list */
+  async list(params?: PluginsMarketplaceListParams, requestOptions?: ApiRequestOptions): Promise<{ items: PluginRecord[]; pageInfo: PageInfo; }> {
     const query = buildQueryString([
       { name: 'page', value: params?.page, style: 'form', explode: true, allowReserved: false },
       { name: 'page_size', value: params?.pageSize, style: 'form', explode: true, allowReserved: false },
@@ -49,34 +100,25 @@ export class PluginsApi {
     return this.client.request<{ items: PluginRecord[]; pageInfo: PageInfo; }>(appendQueryString(appApiPath(`/plugins`), query), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'GET' as any, sdkworkUnwrapKind: 'page' });
   }
 
-/** Plugins plugins.retrieve */
+/** marketplace.retrieve */
   async retrieve(pluginKey: string, requestOptions?: ApiRequestOptions): Promise<PluginRecord> {
     return this.client.request<PluginRecord>(appApiPath(`/plugins/${serializePathParameter(pluginKey, { name: 'pluginKey', style: 'simple', explode: false })}`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'GET' as any, sdkworkUnwrapKind: 'item' });
   }
+}
 
-/** Plugins plugins.listCategories */
-  async listCategories(params?: PluginsListCategoriesParams, requestOptions?: ApiRequestOptions): Promise<{ items: PluginCategoryRecord[]; pageInfo: PageInfo; }> {
-    const query = buildQueryString([
-      { name: 'page', value: params?.page, style: 'form', explode: true, allowReserved: false },
-      { name: 'page_size', value: params?.pageSize, style: 'form', explode: true, allowReserved: false },
-      { name: 'cursor', value: params?.cursor, style: 'form', explode: true, allowReserved: false },
-      { name: 'q', value: params?.q, style: 'form', explode: true, allowReserved: false },
-    ]);
-    return this.client.request<{ items: PluginCategoryRecord[]; pageInfo: PageInfo; }>(appendQueryString(appApiPath(`/plugin_categories`), query), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'GET' as any, sdkworkUnwrapKind: 'page' });
+export class PluginsApi {
+  public readonly marketplace: PluginsMarketplaceApi;
+  public readonly pluginCategories: PluginsPluginCategoriesApi;
+  public readonly pluginInstallations: PluginsPluginInstallationsApi;
+  public readonly featuredShelves: PluginsFeaturedShelvesApi;
+
+  constructor(client: HttpClient) {
+    this.marketplace = new PluginsMarketplaceApi(client);
+    this.pluginCategories = new PluginsPluginCategoriesApi(client);
+    this.pluginInstallations = new PluginsPluginInstallationsApi(client);
+    this.featuredShelves = new PluginsFeaturedShelvesApi(client);
   }
 
-/** Plugins plugins.syncInstallation */
-  async syncInstallation(hostId: string, body: PluginInstallationSyncCommand, requestOptions?: ApiRequestOptions): Promise<PluginInstallationRecord> {
-    return this.client.request<PluginInstallationRecord>(appApiPath(`/plugin_installations/${serializePathParameter(hostId, { name: 'hostId', style: 'simple', explode: false })}`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'PUT' as any, body, contentType: 'application/json', sdkworkUnwrapKind: 'item' });
-  }
-
-/** Plugins plugins.listFeaturedShelves */
-  async listFeaturedShelves(params?: PluginsListFeaturedShelvesParams, requestOptions?: ApiRequestOptions): Promise<{ items?: FeaturedShelfRecord[]; pageInfo?: PageInfo; }> {
-    const query = buildQueryString([
-      { name: 'scope', value: params?.scope, style: 'form', explode: true, allowReserved: false },
-    ]);
-    return this.client.request<{ items?: FeaturedShelfRecord[]; pageInfo?: PageInfo; }>(appendQueryString(appApiPath(`/featured_shelves`), query), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'GET' as any, sdkworkUnwrapKind: 'data' });
-  }
 }
 
 export function createPluginsApi(client: HttpClient): PluginsApi {

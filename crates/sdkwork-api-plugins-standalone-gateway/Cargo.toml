@@ -8,6 +8,7 @@ license.workspace = true
 [lints]
 workspace = true
 [lib]
+name = "sdkwork_api_plugins_standalone_gateway"
 path = "src/lib.rs"
 
 [[bin]]

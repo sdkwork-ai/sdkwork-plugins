@@ -72,7 +72,7 @@ pub enum PluginArtifactSource {
         git_ref: Option<String>,
     },
     /// A ZIP archive uploaded through the Plugins Backend API and stored by
-    /// this service via `pluginsAdmin.uploadArchive`. `storageKey` is the
+    /// this service via `plugins.uploadArchive`. `storageKey` is the
     /// safe local file name of the stored archive.
     #[serde(rename = "upload")]
     Upload {

@@ -24,9 +24,9 @@
         "tags": [
           "plugins"
         ],
-        "summary": "Plugins plugins.list",
+        "summary": "marketplace.list",
         "description": "Marketplace listing. Returns only catalog-visible plugins (`status` = `active` and not soft-deleted). The verified tenant's tenant-global catalog (`organization_id = 0`) is combined with the caller's own organization through the declared read-only base-data catalog fallback: a TENANT login (scope 0) reads only the tenant-global bucket, while an ORGANIZATION login reads its own organization rows plus tenant-global rows and never another organization's rows; an active organization-owned plugin key shadows its tenant-global counterpart, and every record keeps its `organizationId`. `sort` accepts `updated_at_desc` or `usage_count_desc` and defaults to `updated_at_desc`. When `featured_only` is true, featured order takes precedence over `sort`. Category and role filters further narrow the already scoped set.",
-        "operationId": "plugins.list",
+        "operationId": "marketplace.list",
         "parameters": [
           {
             "name": "page",
@@ -211,7 +211,7 @@
         "x-sdkwork-owner": "sdkwork-plugins",
         "x-sdkwork-api-authority": "sdkwork-plugins.app",
         "x-sdkwork-domain": "intelligence",
-        "x-sdkwork-resource": "plugins",
+        "x-sdkwork-resource": "marketplace",
         "x-sdkwork-public": false,
         "x-sdkwork-api-surface": "app-api",
         "x-sdkwork-request-context": "WebRequestContext",
@@ -223,9 +223,9 @@
         "tags": [
           "plugins"
         ],
-        "summary": "Plugins plugins.retrieve",
-        "description": "Marketplace retrieval. A plugin the marketplace listing would not publish (draft, disabled or archived, or soft-deleted) is reported as 404 rather than returned, so an unpublished key cannot be read by guessing it. The lookup follows the same declared base-data tenant-global catalog fallback as `plugins.list`: the caller's own organization row shadows the tenant-global row with the same key; a TENANT login reads only the tenant-global bucket. The backend administration API still reads every record in the resolved organization scope.",
-        "operationId": "plugins.retrieve",
+        "summary": "marketplace.retrieve",
+        "description": "Marketplace retrieval. A plugin the marketplace listing would not publish (draft, disabled or archived, or soft-deleted) is reported as 404 rather than returned, so an unpublished key cannot be read by guessing it. The lookup follows the same declared base-data tenant-global catalog fallback as `marketplace.list`: the caller's own organization row shadows the tenant-global row with the same key; a TENANT login reads only the tenant-global bucket. The backend administration API still reads every record in the resolved organization scope.",
+        "operationId": "marketplace.retrieve",
         "parameters": [
           {
             "name": "pluginKey",
@@ -323,7 +323,7 @@
         "x-sdkwork-owner": "sdkwork-plugins",
         "x-sdkwork-api-authority": "sdkwork-plugins.app",
         "x-sdkwork-domain": "intelligence",
-        "x-sdkwork-resource": "plugins",
+        "x-sdkwork-resource": "marketplace",
         "x-sdkwork-public": false,
         "x-sdkwork-api-surface": "app-api",
         "x-sdkwork-request-context": "WebRequestContext",
@@ -335,9 +335,9 @@
         "tags": [
           "plugins"
         ],
-        "summary": "Plugins plugins.listCategories",
+        "summary": "pluginCategories.list",
         "description": "Marketplace category registry. Returns only catalog-visible categories (`status` = `active` and not soft-deleted) in registry order, so a visitor never sees a chip that files nothing; draft, disabled and archived categories stay visible to the backend administration API only. The verified tenant's tenant-global taxonomy (`organization_id = 0`) is combined with the caller's own organization through the declared read-only base-data catalog fallback: a TENANT login reads only the tenant-global taxonomy, an ORGANIZATION login also sees its own categories, and an organization-owned category code shadows the tenant-global code.",
-        "operationId": "plugins.listCategories",
+        "operationId": "pluginCategories.list",
         "parameters": [
           {
             "name": "page",
@@ -478,7 +478,7 @@
         "x-sdkwork-owner": "sdkwork-plugins",
         "x-sdkwork-api-authority": "sdkwork-plugins.app",
         "x-sdkwork-domain": "intelligence",
-        "x-sdkwork-resource": "plugins",
+        "x-sdkwork-resource": "pluginCategories",
         "x-sdkwork-public": false,
         "x-sdkwork-api-surface": "app-api",
         "x-sdkwork-request-context": "WebRequestContext",
@@ -490,9 +490,9 @@
         "tags": [
           "plugins"
         ],
-        "summary": "Plugins plugins.syncInstallation",
-        "description": "Persist a confirmed Host installation, update, or removal for the verified user and organization. The server reads the visible catalog record through the same declared base-data tenant-global catalog fallback as `plugins.list` and stores its complete snapshot with the Host-reported version and install specification; the installation record itself binds the caller's resolved tenant and organization exactly. Removal reuses the prior snapshot, so an entry retired from the catalog can still be removed. This operation never executes a package installation.",
-        "operationId": "plugins.syncInstallation",
+        "summary": "pluginInstallations.update",
+        "description": "Persist a confirmed Host installation, update, or removal for the verified user and organization. The server reads the visible catalog record through the same declared base-data tenant-global catalog fallback as `marketplace.list` and stores its complete snapshot with the Host-reported version and install specification; the installation record itself binds the caller's resolved tenant and organization exactly. Removal reuses the prior snapshot, so an entry retired from the catalog can still be removed. This operation never executes a package installation.",
+        "operationId": "pluginInstallations.update",
         "parameters": [
           {
             "name": "hostId",
@@ -601,7 +601,7 @@
         "x-sdkwork-owner": "sdkwork-plugins",
         "x-sdkwork-api-authority": "sdkwork-plugins.app",
         "x-sdkwork-domain": "intelligence",
-        "x-sdkwork-resource": "plugins",
+        "x-sdkwork-resource": "pluginInstallations",
         "x-sdkwork-public": false,
         "x-sdkwork-api-surface": "app-api",
         "x-sdkwork-request-context": "WebRequestContext",
@@ -613,9 +613,9 @@
         "tags": [
           "plugins"
         ],
-        "summary": "Plugins plugins.listFeaturedShelves",
+        "summary": "featuredShelves.list",
         "description": "Curated shelves of one catalog scope. A shelf is either a single placement (`kind` = `item`) or a collection (`kind` = `collection`); its members are logical item keys the caller resolves against the records it loaded, so curation never duplicates catalog records. The same shelf model serves plugins, skills, MCP servers and experts. The verified tenant's tenant-global public/tenant shelves (`organization_id = 0`) are combined with the caller's own organization shelves through the declared read-only base-data catalog fallback: a TENANT login reads only the tenant-global shelves, an ORGANIZATION login also sees its own shelves, and an organization-owned shelf code shadows the tenant-global shelf.",
-        "operationId": "plugins.listFeaturedShelves",
+        "operationId": "featuredShelves.list",
         "parameters": [
           {
             "name": "scope",
@@ -718,7 +718,7 @@
         "x-sdkwork-owner": "sdkwork-plugins",
         "x-sdkwork-api-authority": "sdkwork-plugins.app",
         "x-sdkwork-domain": "intelligence",
-        "x-sdkwork-resource": "plugins",
+        "x-sdkwork-resource": "featuredShelves",
         "x-sdkwork-public": false,
         "x-sdkwork-api-surface": "app-api",
         "x-sdkwork-request-context": "WebRequestContext",

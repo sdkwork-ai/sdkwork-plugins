@@ -293,8 +293,12 @@ impl PluginsRepository for SqlxPluginsRepository {
             .await
     }
 
-    async fn list_plugins(&self, tenant_id: u64) -> PluginsResult<Vec<PluginRecord>> {
-        postgres::list_plugins(&self.pool, tenant_id).await
+    async fn list_plugins(
+        &self,
+        tenant_id: u64,
+        organization_id: u64,
+    ) -> PluginsResult<Vec<PluginRecord>> {
+        postgres::list_plugins(&self.pool, tenant_id, organization_id).await
     }
 
     async fn list_plugins_page(

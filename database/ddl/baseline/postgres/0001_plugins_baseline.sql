@@ -408,10 +408,10 @@ CREATE INDEX IF NOT EXISTS idx_ai_plugin_catalog_stars
     WHERE catalog_url IS NOT NULL AND deleted_at IS NULL;
 CREATE INDEX IF NOT EXISTS idx_ai_plugin_marketplace_catalog_url
     ON ai_plugin ((marketplace_metadata_json ->> 'catalogUrl'))
-    WHERE marketplace_metadata_json IS NOT NULL;
+    WHERE marketplace_metadata_json IS NOT NULL AND deleted_at IS NULL;
 CREATE INDEX IF NOT EXISTS idx_ai_plugin_marketplace_provider
-    ON ai_plugin ((marketplace_metadata_json ->> 'provider'))
-    WHERE marketplace_metadata_json IS NOT NULL;
+    ON ai_plugin ((marketplace_metadata_json ->> 'provider'), tenant_id)
+    WHERE marketplace_metadata_json IS NOT NULL AND deleted_at IS NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS uq_ai_plugin_install_target_default
     ON ai_plugin_install_target (tenant_id, plugin_id)
     WHERE is_default AND deleted_at IS NULL;

@@ -24,8 +24,8 @@
         "tags": [
           "pluginsAdmin"
         ],
-        "summary": "Plugins pluginsAdmin.listCategories",
-        "operationId": "pluginsAdmin.listCategories",
+        "summary": "pluginCategories.list",
+        "operationId": "pluginCategories.list",
         "parameters": [
           {
             "name": "page",
@@ -181,7 +181,7 @@
         "x-sdkwork-owner": "sdkwork-plugins",
         "x-sdkwork-api-authority": "sdkwork-plugins.backend",
         "x-sdkwork-domain": "intelligence",
-        "x-sdkwork-resource": "pluginsAdmin",
+        "x-sdkwork-resource": "pluginCategories",
         "x-sdkwork-public": false,
         "x-sdkwork-api-surface": "backend-api",
         "x-sdkwork-request-context": "WebRequestContext",
@@ -191,8 +191,8 @@
         "tags": [
           "pluginsAdmin"
         ],
-        "summary": "Plugins pluginsAdmin.createCategory",
-        "operationId": "pluginsAdmin.createCategory",
+        "summary": "pluginCategories.create",
+        "operationId": "pluginCategories.create",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -288,7 +288,7 @@
         "x-sdkwork-owner": "sdkwork-plugins",
         "x-sdkwork-api-authority": "sdkwork-plugins.backend",
         "x-sdkwork-domain": "intelligence",
-        "x-sdkwork-resource": "pluginsAdmin",
+        "x-sdkwork-resource": "pluginCategories",
         "x-sdkwork-public": false,
         "x-sdkwork-api-surface": "backend-api",
         "x-sdkwork-request-context": "WebRequestContext",
@@ -300,8 +300,8 @@
         "tags": [
           "pluginsAdmin"
         ],
-        "summary": "Plugins pluginsAdmin.updateCategory",
-        "operationId": "pluginsAdmin.updateCategory",
+        "summary": "pluginCategories.update",
+        "operationId": "pluginCategories.update",
         "parameters": [
           {
             "name": "categoryCode",
@@ -408,7 +408,7 @@
         "x-sdkwork-owner": "sdkwork-plugins",
         "x-sdkwork-api-authority": "sdkwork-plugins.backend",
         "x-sdkwork-domain": "intelligence",
-        "x-sdkwork-resource": "pluginsAdmin",
+        "x-sdkwork-resource": "pluginCategories",
         "x-sdkwork-public": false,
         "x-sdkwork-api-surface": "backend-api",
         "x-sdkwork-request-context": "WebRequestContext",
@@ -418,8 +418,8 @@
         "tags": [
           "pluginsAdmin"
         ],
-        "summary": "Plugins pluginsAdmin.deleteCategory",
-        "operationId": "pluginsAdmin.deleteCategory",
+        "summary": "pluginCategories.delete",
+        "operationId": "pluginCategories.delete",
         "parameters": [
           {
             "name": "categoryCode",
@@ -486,7 +486,7 @@
         "x-sdkwork-owner": "sdkwork-plugins",
         "x-sdkwork-api-authority": "sdkwork-plugins.backend",
         "x-sdkwork-domain": "intelligence",
-        "x-sdkwork-resource": "pluginsAdmin",
+        "x-sdkwork-resource": "pluginCategories",
         "x-sdkwork-public": false,
         "x-sdkwork-api-surface": "backend-api",
         "x-sdkwork-request-context": "WebRequestContext",
@@ -498,8 +498,8 @@
         "tags": [
           "pluginsAdmin"
         ],
-        "summary": "Plugins pluginsAdmin.moveCategory",
-        "operationId": "pluginsAdmin.moveCategory",
+        "summary": "pluginCategories.moveCategory",
+        "operationId": "pluginCategories.moveCategory",
         "parameters": [
           {
             "name": "categoryCode",
@@ -598,7 +598,7 @@
         "x-sdkwork-owner": "sdkwork-plugins",
         "x-sdkwork-api-authority": "sdkwork-plugins.backend",
         "x-sdkwork-domain": "intelligence",
-        "x-sdkwork-resource": "pluginsAdmin",
+        "x-sdkwork-resource": "pluginCategories",
         "x-sdkwork-public": false,
         "x-sdkwork-api-surface": "backend-api",
         "x-sdkwork-request-context": "WebRequestContext",
@@ -611,8 +611,8 @@
         "tags": [
           "pluginsAdmin"
         ],
-        "summary": "Plugins pluginsAdmin.listPlugins",
-        "operationId": "pluginsAdmin.listPlugins",
+        "summary": "plugins.list",
+        "operationId": "plugins.list",
         "parameters": [
           {
             "name": "page",
@@ -788,7 +788,7 @@
         "x-sdkwork-owner": "sdkwork-plugins",
         "x-sdkwork-api-authority": "sdkwork-plugins.backend",
         "x-sdkwork-domain": "intelligence",
-        "x-sdkwork-resource": "pluginsAdmin",
+        "x-sdkwork-resource": "plugins",
         "x-sdkwork-public": false,
         "x-sdkwork-api-surface": "backend-api",
         "x-sdkwork-request-context": "WebRequestContext",
@@ -798,8 +798,8 @@
         "tags": [
           "pluginsAdmin"
         ],
-        "summary": "Plugins pluginsAdmin.createPlugin",
-        "operationId": "pluginsAdmin.createPlugin",
+        "summary": "plugins.create",
+        "operationId": "plugins.create",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -895,7 +895,7 @@
         "x-sdkwork-owner": "sdkwork-plugins",
         "x-sdkwork-api-authority": "sdkwork-plugins.backend",
         "x-sdkwork-domain": "intelligence",
-        "x-sdkwork-resource": "pluginsAdmin",
+        "x-sdkwork-resource": "plugins",
         "x-sdkwork-public": false,
         "x-sdkwork-api-surface": "backend-api",
         "x-sdkwork-request-context": "WebRequestContext",
@@ -907,9 +907,9 @@
         "tags": [
           "pluginsAdmin"
         ],
-        "summary": "Plugins pluginsAdmin.summarizePlugins",
+        "summary": "plugins.summary.retrieve",
         "description": "Counts every non-deleted plugin matching the list filters across the caller's resolved tenant and organization scope; pagination does not apply.",
-        "operationId": "pluginsAdmin.summarizePlugins",
+        "operationId": "plugins.summary.retrieve",
         "parameters": [
           {
             "name": "q",
@@ -1033,7 +1033,7 @@
         "x-sdkwork-owner": "sdkwork-plugins",
         "x-sdkwork-api-authority": "sdkwork-plugins.backend",
         "x-sdkwork-domain": "intelligence",
-        "x-sdkwork-resource": "pluginsAdmin",
+        "x-sdkwork-resource": "plugins",
         "x-sdkwork-public": false,
         "x-sdkwork-api-surface": "backend-api",
         "x-sdkwork-request-context": "WebRequestContext",
@@ -1045,8 +1045,8 @@
         "tags": [
           "pluginsAdmin"
         ],
-        "summary": "Plugins pluginsAdmin.updatePlugin",
-        "operationId": "pluginsAdmin.updatePlugin",
+        "summary": "plugins.update",
+        "operationId": "plugins.update",
         "parameters": [
           {
             "name": "pluginKey",
@@ -1154,7 +1154,7 @@
         "x-sdkwork-owner": "sdkwork-plugins",
         "x-sdkwork-api-authority": "sdkwork-plugins.backend",
         "x-sdkwork-domain": "intelligence",
-        "x-sdkwork-resource": "pluginsAdmin",
+        "x-sdkwork-resource": "plugins",
         "x-sdkwork-public": false,
         "x-sdkwork-api-surface": "backend-api",
         "x-sdkwork-request-context": "WebRequestContext",
@@ -1164,8 +1164,8 @@
         "tags": [
           "pluginsAdmin"
         ],
-        "summary": "Plugins pluginsAdmin.deletePlugin",
-        "operationId": "pluginsAdmin.deletePlugin",
+        "summary": "plugins.delete",
+        "operationId": "plugins.delete",
         "parameters": [
           {
             "name": "pluginKey",
@@ -1233,7 +1233,7 @@
         "x-sdkwork-owner": "sdkwork-plugins",
         "x-sdkwork-api-authority": "sdkwork-plugins.backend",
         "x-sdkwork-domain": "intelligence",
-        "x-sdkwork-resource": "pluginsAdmin",
+        "x-sdkwork-resource": "plugins",
         "x-sdkwork-public": false,
         "x-sdkwork-api-surface": "backend-api",
         "x-sdkwork-request-context": "WebRequestContext",
@@ -1245,9 +1245,9 @@
         "tags": [
           "pluginsAdmin"
         ],
-        "summary": "Plugins pluginsAdmin.featuredShelves.upsert",
+        "summary": "featuredShelves.update",
         "description": "Place or replace one curated shelf and its whole member set. The request carries the members the shelf should end up with: a member no longer listed is removed, and the replacement is one transaction. An `item` shelf holds exactly one member; a `collection` holds at least one.",
-        "operationId": "pluginsAdmin.featuredShelves.upsert",
+        "operationId": "featuredShelves.update",
         "parameters": [
           {
             "name": "scope",
@@ -1362,7 +1362,7 @@
         "x-sdkwork-owner": "sdkwork-plugins",
         "x-sdkwork-api-authority": "sdkwork-plugins.backend",
         "x-sdkwork-domain": "intelligence",
-        "x-sdkwork-resource": "pluginsAdmin",
+        "x-sdkwork-resource": "featuredShelves",
         "x-sdkwork-public": false,
         "x-sdkwork-api-surface": "backend-api",
         "x-sdkwork-request-context": "WebRequestContext",
@@ -1372,9 +1372,9 @@
         "tags": [
           "pluginsAdmin"
         ],
-        "summary": "Plugins pluginsAdmin.featuredShelves.delete",
+        "summary": "featuredShelves.delete",
         "description": "Remove one curated shelf and its members. A missing shelf is not an error.",
-        "operationId": "pluginsAdmin.featuredShelves.delete",
+        "operationId": "featuredShelves.delete",
         "parameters": [
           {
             "name": "scope",
@@ -1455,7 +1455,7 @@
         "x-sdkwork-owner": "sdkwork-plugins",
         "x-sdkwork-api-authority": "sdkwork-plugins.backend",
         "x-sdkwork-domain": "intelligence",
-        "x-sdkwork-resource": "pluginsAdmin",
+        "x-sdkwork-resource": "featuredShelves",
         "x-sdkwork-public": false,
         "x-sdkwork-api-surface": "backend-api",
         "x-sdkwork-request-context": "WebRequestContext",
@@ -1476,13 +1476,13 @@
         "x-sdkwork-owner": "sdkwork-plugins",
         "x-sdkwork-api-authority": "sdkwork-plugins.backend",
         "x-sdkwork-domain": "intelligence",
-        "x-sdkwork-resource": "pluginsAdmin",
+        "x-sdkwork-resource": "visibilityPolicy",
         "x-sdkwork-public": false,
         "x-sdkwork-api-surface": "backend-api",
         "x-sdkwork-request-context": "WebRequestContext",
         "x-sdkwork-permission": "plugins.admin.plugin.manage",
-        "summary": "Plugins pluginsAdmin.getVisibilityPolicy",
-        "operationId": "pluginsAdmin.getVisibilityPolicy",
+        "summary": "visibilityPolicy.retrieve",
+        "operationId": "visibilityPolicy.retrieve",
         "responses": {
           "200": {
             "description": "OK",
@@ -1582,13 +1582,13 @@
         "x-sdkwork-owner": "sdkwork-plugins",
         "x-sdkwork-api-authority": "sdkwork-plugins.backend",
         "x-sdkwork-domain": "intelligence",
-        "x-sdkwork-resource": "pluginsAdmin",
+        "x-sdkwork-resource": "visibilityPolicy",
         "x-sdkwork-public": false,
         "x-sdkwork-api-surface": "backend-api",
         "x-sdkwork-request-context": "WebRequestContext",
         "x-sdkwork-permission": "plugins.admin.plugin.manage",
-        "summary": "Plugins pluginsAdmin.updateVisibilityPolicy",
-        "operationId": "pluginsAdmin.updateVisibilityPolicy",
+        "summary": "visibilityPolicy.update",
+        "operationId": "visibilityPolicy.update",
         "requestBody": {
           "required": true,
           "content": {
@@ -1691,8 +1691,8 @@
         "tags": [
           "pluginsAdmin"
         ],
-        "summary": "Plugins pluginsAdmin.setPluginsStatus",
-        "operationId": "pluginsAdmin.setPluginsStatus",
+        "summary": "plugins.bulkStatus",
+        "operationId": "plugins.bulkStatus",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -1770,7 +1770,7 @@
         "x-sdkwork-owner": "sdkwork-plugins",
         "x-sdkwork-api-authority": "sdkwork-plugins.backend",
         "x-sdkwork-domain": "intelligence",
-        "x-sdkwork-resource": "pluginsAdmin",
+        "x-sdkwork-resource": "plugins",
         "x-sdkwork-public": false,
         "x-sdkwork-api-surface": "backend-api",
         "x-sdkwork-request-context": "WebRequestContext",
@@ -1783,8 +1783,8 @@
         "tags": [
           "pluginsAdmin"
         ],
-        "summary": "Plugins pluginsAdmin.uploadArchive",
-        "operationId": "pluginsAdmin.uploadArchive",
+        "summary": "plugins.uploadArchive",
+        "operationId": "plugins.uploadArchive",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -1862,12 +1862,12 @@
         "x-sdkwork-owner": "sdkwork-plugins",
         "x-sdkwork-api-authority": "sdkwork-plugins.backend",
         "x-sdkwork-domain": "intelligence",
-        "x-sdkwork-resource": "pluginsAdmin",
+        "x-sdkwork-resource": "plugins",
         "x-sdkwork-public": false,
         "x-sdkwork-api-surface": "backend-api",
         "x-sdkwork-request-context": "WebRequestContext",
         "x-sdkwork-permission": "plugins.admin.plugin.manage",
-        "description": "Store one ZIP archive and answer with its verified descriptor (content-addressed storage key, SHA-256, byte size, and detected manifest facts). No plugin row is created; the admin form attaches the descriptor to the plugin it creates with pluginsAdmin.createPlugin."
+        "description": "Store one ZIP archive and answer with its verified descriptor (content-addressed storage key, SHA-256, byte size, and detected manifest facts). No plugin row is created; the admin form attaches the descriptor to the plugin it creates with plugins.create."
       }
     },
     "/backend/v3/api/plugin_categories/bulk_status": {
@@ -1875,8 +1875,8 @@
         "tags": [
           "pluginsAdmin"
         ],
-        "summary": "Plugins pluginsAdmin.setCategoriesStatus",
-        "operationId": "pluginsAdmin.setCategoriesStatus",
+        "summary": "pluginCategories.bulkStatus",
+        "operationId": "pluginCategories.bulkStatus",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -1954,7 +1954,7 @@
         "x-sdkwork-owner": "sdkwork-plugins",
         "x-sdkwork-api-authority": "sdkwork-plugins.backend",
         "x-sdkwork-domain": "intelligence",
-        "x-sdkwork-resource": "pluginsAdmin",
+        "x-sdkwork-resource": "pluginCategories",
         "x-sdkwork-public": false,
         "x-sdkwork-api-surface": "backend-api",
         "x-sdkwork-request-context": "WebRequestContext",
@@ -1967,8 +1967,8 @@
         "tags": [
           "pluginsAdmin"
         ],
-        "summary": "Plugins pluginsAdmin.featuredShelves.list",
-        "operationId": "pluginsAdmin.featuredShelves.list",
+        "summary": "featuredShelves.list",
+        "operationId": "featuredShelves.list",
         "parameters": [
           {
             "name": "scope",
@@ -2073,7 +2073,7 @@
         "x-sdkwork-owner": "sdkwork-plugins",
         "x-sdkwork-api-authority": "sdkwork-plugins.backend",
         "x-sdkwork-domain": "intelligence",
-        "x-sdkwork-resource": "pluginsAdmin",
+        "x-sdkwork-resource": "featuredShelves",
         "x-sdkwork-public": false,
         "x-sdkwork-api-surface": "backend-api",
         "x-sdkwork-request-context": "WebRequestContext",
@@ -2086,8 +2086,8 @@
         "tags": [
           "pluginsAdmin"
         ],
-        "summary": "Plugins pluginsAdmin.listPublicPlugins",
-        "operationId": "pluginsAdmin.listPublicPlugins",
+        "summary": "marketplace.public.list",
+        "operationId": "marketplace.public.list",
         "parameters": [
           {
             "name": "page",
@@ -2248,7 +2248,7 @@
         "x-sdkwork-owner": "sdkwork-plugins",
         "x-sdkwork-api-authority": "sdkwork-plugins.backend",
         "x-sdkwork-domain": "intelligence",
-        "x-sdkwork-resource": "pluginsAdmin",
+        "x-sdkwork-resource": "marketplace",
         "x-sdkwork-public": false,
         "x-sdkwork-api-surface": "backend-api",
         "x-sdkwork-request-context": "WebRequestContext",
@@ -2261,8 +2261,8 @@
         "tags": [
           "pluginsAdmin"
         ],
-        "summary": "Plugins pluginsAdmin.importPublicPlugin",
-        "operationId": "pluginsAdmin.importPublicPlugin",
+        "summary": "marketplace.public.import",
+        "operationId": "marketplace.public.import",
         "parameters": [
           {
             "name": "pluginKey",
@@ -2360,7 +2360,7 @@
         "x-sdkwork-owner": "sdkwork-plugins",
         "x-sdkwork-api-authority": "sdkwork-plugins.backend",
         "x-sdkwork-domain": "intelligence",
-        "x-sdkwork-resource": "pluginsAdmin",
+        "x-sdkwork-resource": "marketplace",
         "x-sdkwork-public": false,
         "x-sdkwork-api-surface": "backend-api",
         "x-sdkwork-request-context": "WebRequestContext",
@@ -2373,8 +2373,8 @@
         "tags": [
           "pluginsAdmin"
         ],
-        "summary": "Plugins pluginsAdmin.listPublicCategories",
-        "operationId": "pluginsAdmin.listPublicCategories",
+        "summary": "pluginCategories.public.list",
+        "operationId": "pluginCategories.public.list",
         "parameters": [
           {
             "name": "page",
@@ -2530,7 +2530,7 @@
         "x-sdkwork-owner": "sdkwork-plugins",
         "x-sdkwork-api-authority": "sdkwork-plugins.backend",
         "x-sdkwork-domain": "intelligence",
-        "x-sdkwork-resource": "pluginsAdmin",
+        "x-sdkwork-resource": "pluginCategories",
         "x-sdkwork-public": false,
         "x-sdkwork-api-surface": "backend-api",
         "x-sdkwork-request-context": "WebRequestContext",
@@ -2543,8 +2543,8 @@
         "tags": [
           "pluginsAdmin"
         ],
-        "summary": "Plugins pluginsAdmin.importPublicCategory",
-        "operationId": "pluginsAdmin.importPublicCategory",
+        "summary": "pluginCategories.public.import",
+        "operationId": "pluginCategories.public.import",
         "parameters": [
           {
             "name": "categoryCode",
@@ -2641,7 +2641,7 @@
         "x-sdkwork-owner": "sdkwork-plugins",
         "x-sdkwork-api-authority": "sdkwork-plugins.backend",
         "x-sdkwork-domain": "intelligence",
-        "x-sdkwork-resource": "pluginsAdmin",
+        "x-sdkwork-resource": "pluginCategories",
         "x-sdkwork-public": false,
         "x-sdkwork-api-surface": "backend-api",
         "x-sdkwork-request-context": "WebRequestContext",
@@ -2654,8 +2654,8 @@
         "tags": [
           "pluginsAdmin"
         ],
-        "summary": "Plugins pluginsAdmin.featuredShelves.listPublic",
-        "operationId": "pluginsAdmin.featuredShelves.listPublic",
+        "summary": "featuredShelves.public.list",
+        "operationId": "featuredShelves.public.list",
         "parameters": [
           {
             "name": "scope",
@@ -2806,7 +2806,7 @@
         "x-sdkwork-owner": "sdkwork-plugins",
         "x-sdkwork-api-authority": "sdkwork-plugins.backend",
         "x-sdkwork-domain": "intelligence",
-        "x-sdkwork-resource": "pluginsAdmin",
+        "x-sdkwork-resource": "featuredShelves",
         "x-sdkwork-public": false,
         "x-sdkwork-api-surface": "backend-api",
         "x-sdkwork-request-context": "WebRequestContext",
@@ -2819,9 +2819,9 @@
         "tags": [
           "pluginsAdmin"
         ],
-        "summary": "Plugins pluginsAdmin.featuredShelves.importPublic",
+        "summary": "featuredShelves.public.import",
         "description": "Clones one public-market featured shelf into the caller organization under the same shelf code, copying its title, description, artwork, sort order, visibility and role audience. Members reuse existing organization plugins, missing active public-market member plugins are cloned first, and unresolvable members are dropped; a shelf code already owned by the organization conflicts (409). A TENANT login is rejected with 40304.",
-        "operationId": "pluginsAdmin.featuredShelves.importPublic",
+        "operationId": "featuredShelves.public.import",
         "parameters": [
           {
             "name": "shelfCode",
@@ -2911,7 +2911,7 @@
         "x-sdkwork-owner": "sdkwork-plugins",
         "x-sdkwork-api-authority": "sdkwork-plugins.backend",
         "x-sdkwork-domain": "intelligence",
-        "x-sdkwork-resource": "pluginsAdmin",
+        "x-sdkwork-resource": "featuredShelves",
         "x-sdkwork-public": false,
         "x-sdkwork-api-surface": "backend-api",
         "x-sdkwork-request-context": "WebRequestContext",
@@ -2923,8 +2923,8 @@
         "tags": [
           "pluginsAdmin"
         ],
-        "summary": "Plugins pluginsAdmin.publishPublicPlugin",
-        "operationId": "pluginsAdmin.publishPublicPlugin",
+        "summary": "marketplace.public.publish",
+        "operationId": "marketplace.public.publish",
         "parameters": [
           {
             "name": "pluginKey",
@@ -3032,7 +3032,7 @@
         "x-sdkwork-owner": "sdkwork-plugins",
         "x-sdkwork-api-authority": "sdkwork-plugins.backend",
         "x-sdkwork-domain": "intelligence",
-        "x-sdkwork-resource": "pluginsAdmin",
+        "x-sdkwork-resource": "marketplace",
         "x-sdkwork-public": false,
         "x-sdkwork-api-surface": "backend-api",
         "x-sdkwork-request-context": "WebRequestContext",
@@ -3045,8 +3045,8 @@
         "tags": [
           "pluginsAdmin"
         ],
-        "summary": "Plugins pluginsAdmin.unpublishPublicPlugin",
-        "operationId": "pluginsAdmin.unpublishPublicPlugin",
+        "summary": "marketplace.public.unpublish",
+        "operationId": "marketplace.public.unpublish",
         "parameters": [
           {
             "name": "pluginKey",
@@ -3146,7 +3146,7 @@
         "x-sdkwork-owner": "sdkwork-plugins",
         "x-sdkwork-api-authority": "sdkwork-plugins.backend",
         "x-sdkwork-domain": "intelligence",
-        "x-sdkwork-resource": "pluginsAdmin",
+        "x-sdkwork-resource": "marketplace",
         "x-sdkwork-public": false,
         "x-sdkwork-api-surface": "backend-api",
         "x-sdkwork-request-context": "WebRequestContext",
@@ -3159,8 +3159,8 @@
         "tags": [
           "pluginsAdmin"
         ],
-        "summary": "Plugins pluginsAdmin.listPublicPluginPublications",
-        "operationId": "pluginsAdmin.listPublicPluginPublications",
+        "summary": "marketplace.public.publications.list",
+        "operationId": "marketplace.public.publications.list",
         "parameters": [],
         "responses": {
           "200": {
@@ -3254,7 +3254,7 @@
         "x-sdkwork-owner": "sdkwork-plugins",
         "x-sdkwork-api-authority": "sdkwork-plugins.backend",
         "x-sdkwork-domain": "intelligence",
-        "x-sdkwork-resource": "pluginsAdmin",
+        "x-sdkwork-resource": "marketplace",
         "x-sdkwork-public": false,
         "x-sdkwork-api-surface": "backend-api",
         "x-sdkwork-request-context": "WebRequestContext",
@@ -3267,8 +3267,8 @@
         "tags": [
           "pluginsAdmin"
         ],
-        "summary": "Plugins pluginsAdmin.categoryTemplates.retrieve",
-        "operationId": "pluginsAdmin.categoryTemplates.retrieve",
+        "summary": "pluginCategories.templates.retrieve",
+        "operationId": "pluginCategories.templates.retrieve",
         "description": "Returns the backend-maintained, versioned industry category template catalog. Each template carries its ordered parent-first category tree and preview counts; the catalog is read-only reference data available to both TENANT and ORGANIZATION logins.",
         "security": [
           {
@@ -3279,7 +3279,7 @@
         "x-sdkwork-owner": "sdkwork-plugins",
         "x-sdkwork-api-authority": "sdkwork-plugins.backend",
         "x-sdkwork-domain": "intelligence",
-        "x-sdkwork-resource": "pluginsAdmin",
+        "x-sdkwork-resource": "pluginCategories",
         "x-sdkwork-public": false,
         "x-sdkwork-api-surface": "backend-api",
         "x-sdkwork-request-context": "WebRequestContext",
@@ -3378,8 +3378,8 @@
         "tags": [
           "pluginsAdmin"
         ],
-        "summary": "Plugins pluginsAdmin.categoryTemplates.apply",
-        "operationId": "pluginsAdmin.categoryTemplates.apply",
+        "summary": "pluginCategories.templates.apply",
+        "operationId": "pluginCategories.templates.apply",
         "description": "Initializes one backend-maintained industry category template into the caller's exact login scope (tenant-global organizationId = 0 for TENANT; the caller organization for ORGANIZATION). Parent categories are created before children; an existing category code in the scope is reused untouched so re-applying is idempotent and never overwrites operator customizations. The created/reused category records are returned in template order.",
         "security": [
           {
@@ -3390,7 +3390,7 @@
         "x-sdkwork-owner": "sdkwork-plugins",
         "x-sdkwork-api-authority": "sdkwork-plugins.backend",
         "x-sdkwork-domain": "intelligence",
-        "x-sdkwork-resource": "pluginsAdmin",
+        "x-sdkwork-resource": "pluginCategories",
         "x-sdkwork-public": false,
         "x-sdkwork-api-surface": "backend-api",
         "x-sdkwork-request-context": "WebRequestContext",
@@ -3512,8 +3512,8 @@
         "tags": [
           "pluginsAdmin"
         ],
-        "summary": "Plugins pluginsAdmin.dataTemplates.retrieve",
-        "operationId": "pluginsAdmin.dataTemplates.retrieve",
+        "summary": "dataTemplates.retrieve",
+        "operationId": "dataTemplates.retrieve",
         "description": "Returns the backend-maintained, versioned industry plugin data template catalog. Each template names its required category codes, its items map to those configured categories, and initialization is only allowed after the matching category template exists.",
         "security": [
           {
@@ -3524,7 +3524,7 @@
         "x-sdkwork-owner": "sdkwork-plugins",
         "x-sdkwork-api-authority": "sdkwork-plugins.backend",
         "x-sdkwork-domain": "intelligence",
-        "x-sdkwork-resource": "pluginsAdmin",
+        "x-sdkwork-resource": "dataTemplates",
         "x-sdkwork-public": false,
         "x-sdkwork-api-surface": "backend-api",
         "x-sdkwork-request-context": "WebRequestContext",
@@ -3623,8 +3623,8 @@
         "tags": [
           "pluginsAdmin"
         ],
-        "summary": "Plugins pluginsAdmin.dataTemplates.apply",
-        "operationId": "pluginsAdmin.dataTemplates.apply",
+        "summary": "dataTemplates.apply",
+        "operationId": "dataTemplates.apply",
         "description": "Initializes one backend-maintained industry plugin data template into the caller exact login scope. The matching industry category template MUST already be initialized; missing prerequisite category codes fail before any plugin is written. Existing plugin keys are reused untouched so re-applying is idempotent.",
         "security": [
           {
@@ -3635,7 +3635,7 @@
         "x-sdkwork-owner": "sdkwork-plugins",
         "x-sdkwork-api-authority": "sdkwork-plugins.backend",
         "x-sdkwork-domain": "intelligence",
-        "x-sdkwork-resource": "pluginsAdmin",
+        "x-sdkwork-resource": "dataTemplates",
         "x-sdkwork-public": false,
         "x-sdkwork-api-surface": "backend-api",
         "x-sdkwork-request-context": "WebRequestContext",
@@ -4924,7 +4924,7 @@
               "disabled",
               "archived"
             ],
-            "description": "Target entity lifecycle. The deleted state is only reachable through pluginsAdmin.deletePlugin."
+            "description": "Target entity lifecycle. The deleted state is only reachable through plugins.delete."
           },
           "source": {
             "$ref": "#/components/schemas/PluginArtifactSource"

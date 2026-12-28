@@ -15,31 +15,31 @@ const HTTP_ROUTES: &[HttpRoute] = &[
     plugins_route(
         HttpMethod::Get,
         "/app/v3/api/plugins",
-        "plugins.list",
+        "marketplace.list",
         PERM_MARKETPLACE_READ,
     ),
     plugins_route(
         HttpMethod::Get,
         "/app/v3/api/plugins/{pluginKey}",
-        "plugins.retrieve",
+        "marketplace.retrieve",
         PERM_MARKETPLACE_READ,
     ),
     plugins_route(
         HttpMethod::Get,
         "/app/v3/api/plugin_categories",
-        "plugins.listCategories",
+        "pluginCategories.list",
         PERM_MARKETPLACE_READ,
     ),
     plugins_route(
         HttpMethod::Get,
         "/app/v3/api/featured_shelves",
-        "plugins.listFeaturedShelves",
+        "featuredShelves.list",
         PERM_MARKETPLACE_READ,
     ),
     plugins_route(
         HttpMethod::Put,
         "/app/v3/api/plugin_installations/{hostId}",
-        "plugins.syncInstallation",
+        "pluginInstallations.update",
         PERM_MARKETPLACE_INSTALL,
     ),
 ];

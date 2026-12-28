@@ -2354,6 +2354,7 @@ dependencies = [
  "sdkwork-database-sqlx",
  "sdkwork-id-core",
  "sqlx",
+ "tokio",
 ]
 
 [[package]]

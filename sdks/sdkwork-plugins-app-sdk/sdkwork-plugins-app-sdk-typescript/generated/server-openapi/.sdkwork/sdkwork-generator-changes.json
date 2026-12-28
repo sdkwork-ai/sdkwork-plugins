@@ -9,14 +9,20 @@
     "protocol": "http",
     "packageName": "sdkwork-plugins-app-sdk-generated-typescript"
   },
-  "changeFingerprint": "d106b5db01997299675c9ad992276c7b5c9ccc905e2b2019c510304202ce288d",
+  "changeFingerprint": "5cfc624cd143113738bbd3fd7629b859551718c5586a2b993cb120645e3e411f",
   "changes": {
     "createdGeneratedFiles": [
-      "src/types/plugin-artifact-upload-source.ts"
+      "src/types/featured-shelves-list-response.ts",
+      "src/types/marketplace-list-response.ts",
+      "src/types/marketplace-retrieve-response.ts",
+      "src/types/plugin-categories-list-response.ts",
+      "src/types/plugin-installations-update-response.ts"
     ],
     "updatedGeneratedFiles": [
-      "src/types/index.ts",
-      "src/types/plugin-artifact-source.ts"
+      "README.md",
+      "src/api/plugins.ts",
+      "src/http/client.ts",
+      "src/types/index.ts"
     ],
     "unchangedGeneratedFiles": [
       "bin/publish-core.mjs",
@@ -27,14 +33,11 @@
       "CHANGELOG.md",
       "LICENSE",
       "package.json",
-      "README.md",
       "sdkwork-sdk.json",
       "src/api/base.ts",
       "src/api/index.ts",
       "src/api/paths.ts",
-      "src/api/plugins.ts",
       "src/auth/index.ts",
-      "src/http/client.ts",
       "src/http/index.ts",
       "src/index.ts",
       "src/sdk.ts",
@@ -46,6 +49,8 @@
       "src/types/plugin-artifact-drive-directory-source.ts",
       "src/types/plugin-artifact-drive-file-source.ts",
       "src/types/plugin-artifact-git-source.ts",
+      "src/types/plugin-artifact-source.ts",
+      "src/types/plugin-artifact-upload-source.ts",
       "src/types/plugin-category-record.ts",
       "src/types/plugin-install-target.ts",
       "src/types/plugin-installation-record.ts",
@@ -55,11 +60,6 @@
       "src/types/plugin-marketplace-release.ts",
       "src/types/plugin-media.ts",
       "src/types/plugin-record.ts",
-      "src/types/plugins-list-categories-response.ts",
-      "src/types/plugins-list-featured-shelves-response.ts",
-      "src/types/plugins-list-response.ts",
-      "src/types/plugins-retrieve-response.ts",
-      "src/types/plugins-sync-installation-response.ts",
       "src/types/problem-detail.ts",
       "src/types/sdk-work-api-response.ts",
       "src/types/sdk-work-platform-error-code.ts",
@@ -80,6 +80,7 @@
       "src/types/plugin-artifact-drive-file-source.d.ts",
       "src/types/plugin-artifact-git-source.d.ts",
       "src/types/plugin-artifact-source.d.ts",
+      "src/types/plugin-artifact-upload-source.d.ts",
       "src/types/plugin-category-record.d.ts",
       "src/types/plugin-install-target.d.ts",
       "src/types/plugin-installation-record.d.ts",
@@ -90,10 +91,15 @@
       "src/types/plugin-media.d.ts",
       "src/types/plugin-record.d.ts",
       "src/types/plugins-list-categories-response.d.ts",
+      "src/types/plugins-list-categories-response.ts",
       "src/types/plugins-list-featured-shelves-response.d.ts",
+      "src/types/plugins-list-featured-shelves-response.ts",
       "src/types/plugins-list-response.d.ts",
+      "src/types/plugins-list-response.ts",
       "src/types/plugins-retrieve-response.d.ts",
+      "src/types/plugins-retrieve-response.ts",
       "src/types/plugins-sync-installation-response.d.ts",
+      "src/types/plugins-sync-installation-response.ts",
       "src/types/problem-detail.d.ts",
       "src/types/sdk-work-api-response.d.ts",
       "src/types/sdk-work-platform-error-code.d.ts"
@@ -118,6 +124,7 @@
       "src/types/plugin-artifact-drive-file-source.d.ts",
       "src/types/plugin-artifact-git-source.d.ts",
       "src/types/plugin-artifact-source.d.ts",
+      "src/types/plugin-artifact-upload-source.d.ts",
       "src/types/plugin-category-record.d.ts",
       "src/types/plugin-install-target.d.ts",
       "src/types/plugin-installation-record.d.ts",
@@ -141,7 +148,9 @@
     "schemaVersion": 1,
     "areas": [
       "api-surface",
-      "models"
+      "models",
+      "runtime",
+      "documentation"
     ],
     "details": [
       {
@@ -150,7 +159,9 @@
           "src/api/base.d.ts",
           "src/api/index.d.ts",
           "src/api/paths.d.ts",
-          "src/api/plugins.d.ts"
+          "src/api/plugins.d.ts",
+          "src/api/plugins.ts",
+          "src/http/client.ts"
         ]
       },
       {
@@ -159,49 +170,70 @@
           "src/types/common.d.ts",
           "src/types/featured-shelf-item-record.d.ts",
           "src/types/featured-shelf-record.d.ts",
+          "src/types/featured-shelves-list-response.ts",
           "src/types/field-error.d.ts",
           "src/types/index.d.ts",
           "src/types/index.ts",
+          "src/types/marketplace-list-response.ts",
+          "src/types/marketplace-retrieve-response.ts",
           "src/types/page-info.d.ts",
           "src/types/plugin-artifact-drive-directory-source.d.ts",
           "src/types/plugin-artifact-drive-file-source.d.ts",
           "src/types/plugin-artifact-git-source.d.ts",
           "src/types/plugin-artifact-source.d.ts",
-          "src/types/plugin-artifact-source.ts",
-          "src/types/plugin-artifact-upload-source.ts",
+          "src/types/plugin-artifact-upload-source.d.ts",
+          "src/types/plugin-categories-list-response.ts",
           "src/types/plugin-category-record.d.ts",
           "src/types/plugin-install-target.d.ts",
           "src/types/plugin-installation-record.d.ts",
           "src/types/plugin-installation-sync-command.d.ts",
+          "src/types/plugin-installations-update-response.ts",
           "src/types/plugin-marketplace-commit.d.ts",
           "src/types/plugin-marketplace-metadata.d.ts",
           "src/types/plugin-marketplace-release.d.ts",
           "src/types/plugin-media.d.ts",
           "src/types/plugin-record.d.ts",
           "src/types/plugins-list-categories-response.d.ts",
+          "src/types/plugins-list-categories-response.ts",
           "src/types/plugins-list-featured-shelves-response.d.ts",
+          "src/types/plugins-list-featured-shelves-response.ts",
           "src/types/plugins-list-response.d.ts",
+          "src/types/plugins-list-response.ts",
           "src/types/plugins-retrieve-response.d.ts",
+          "src/types/plugins-retrieve-response.ts",
           "src/types/plugins-sync-installation-response.d.ts",
+          "src/types/plugins-sync-installation-response.ts",
           "src/types/problem-detail.d.ts",
           "src/types/sdk-work-api-response.d.ts",
           "src/types/sdk-work-platform-error-code.d.ts"
         ]
+      },
+      {
+        "area": "runtime",
+        "paths": [
+          "src/http/client.ts"
+        ]
+      },
+      {
+        "area": "documentation",
+        "paths": [
+          "README.md"
+        ]
       }
     ],
     "requiresVerification": true,
-    "summary": "Detected impact areas: api-surface, models. Verification is required."
+    "summary": "Detected impact areas: api-surface, models, runtime, documentation. Verification is required."
   },
   "verificationPlan": {
     "shouldRun": true,
     "runPhase": "now",
-    "summary": "Detected impact areas: api-surface, models. Verification is required. Run the required verification commands now against the generated SDK output.",
+    "summary": "Detected impact areas: api-surface, models, runtime, documentation. Verification is required. Run the required verification commands now against the generated SDK output.",
     "steps": [
       {
         "id": "check",
         "title": "Unified package check",
         "required": true,
-        "rationale": "Validate the generated package with the unified publish helper. Triggered by: api-surface, models.",
+        "rationale": "Validate the generated package with the unified publish helper. Triggered by: api-surface, models, runtime, documentation.",
         "workingDirectory": "D:\\sdkwork-space\\sdkwork-plugins\\sdks\\sdkwork-plugins-app-sdk\\sdkwork-plugins-app-sdk-typescript\\generated\\server-openapi",
         "command": "node",
         "args": [
@@ -219,7 +251,7 @@
         "id": "build",
         "title": "Unified package build",
         "required": true,
-        "rationale": "Run the full package build because this language uses a lighter check path than the final build. Triggered by: api-surface, models.",
+        "rationale": "Run the full package build because this language uses a lighter check path than the final build. Triggered by: api-surface, models, runtime, documentation.",
         "workingDirectory": "D:\\sdkwork-space\\sdkwork-plugins\\sdks\\sdkwork-plugins-app-sdk\\sdkwork-plugins-app-sdk-typescript\\generated\\server-openapi",
         "command": "node",
         "args": [

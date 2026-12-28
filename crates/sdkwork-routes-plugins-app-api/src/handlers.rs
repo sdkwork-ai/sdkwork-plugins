@@ -699,7 +699,7 @@ mod tests {
         }
         let service = PluginsService::new(repository);
 
-        let admin = service.list_plugins(7).await.expect("admin plugins");
+        let admin = service.list_plugins(7, 0).await.expect("admin plugins");
         assert_eq!(admin.len(), 3);
 
         let page = list_plugins(&service, 7, 0, 0, &SdkWorkListQuery::default())
@@ -876,7 +876,7 @@ mod tests {
         }
         let service = PluginsService::new(repository);
 
-        let admin = service.list_plugins(7).await.expect("admin plugins");
+        let admin = service.list_plugins(7, 0).await.expect("admin plugins");
         assert_eq!(admin.len(), 4);
 
         let mut visible = Vec::new();

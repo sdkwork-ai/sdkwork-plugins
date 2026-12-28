@@ -49,7 +49,7 @@ pub struct DataTemplateRecord {
     pub items: Vec<DataTemplateItemRecord>,
 }
 
-/// Versioned data-template catalog returned by `pluginsAdmin.dataTemplates.retrieve`.
+/// Versioned data-template catalog returned by `dataTemplates.retrieve`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct DataTemplateCatalog {
@@ -59,7 +59,7 @@ pub struct DataTemplateCatalog {
     pub templates: Vec<DataTemplateRecord>,
 }
 
-/// Command applied by `pluginsAdmin.dataTemplates.apply`.
+/// Command applied by `dataTemplates.apply`.
 #[derive(Debug, Clone, Default, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ApplyDataTemplateCommand {

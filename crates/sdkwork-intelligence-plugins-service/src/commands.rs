@@ -35,7 +35,7 @@ where
     }
 }
 
-/// Admin create command for a plugin category (`pluginsAdmin.createCategory`).
+/// Admin create command for a plugin category (`pluginCategories.create`).
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CreatePluginCategoryCommand {
@@ -62,7 +62,7 @@ pub struct CreatePluginCategoryCommand {
 }
 
 /// Admin partial update command for a plugin category
-/// (`pluginsAdmin.updateCategory`). Omitted fields leave the stored value
+/// (`pluginCategories.update`). Omitted fields leave the stored value
 /// unchanged; the category code is the record identity and is never rewritten.
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -91,7 +91,7 @@ pub enum PluginCategoryMoveDirection {
 }
 
 /// Admin registry-move command for a plugin category
-/// (`pluginsAdmin.moveCategory`): moves one category one position up or down
+/// (`pluginCategories.moveCategory`): moves one category one position up or down
 /// inside the registry order. The category is identified by the path.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -99,7 +99,7 @@ pub struct MovePluginCategoryCommand {
     pub direction: PluginCategoryMoveDirection,
 }
 
-/// Admin create command for a managed plugin (`pluginsAdmin.createPlugin`).
+/// Admin create command for a managed plugin (`plugins.create`).
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CreatePluginCommand {
@@ -139,7 +139,7 @@ pub struct CreatePluginCommand {
 }
 
 /// Admin partial update command for a managed plugin
-/// (`pluginsAdmin.updatePlugin`). Omitted fields leave the stored value
+/// (`plugins.update`). Omitted fields leave the stored value
 /// unchanged.
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]

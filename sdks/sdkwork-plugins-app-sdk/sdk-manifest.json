@@ -37,27 +37,27 @@
   "operations": [
     {
       "method": "GET",
-      "operationId": "plugins.list",
-      "path": "/app/v3/api/plugins"
-    },
-    {
-      "method": "GET",
-      "operationId": "plugins.listCategories",
-      "path": "/app/v3/api/plugin_categories"
-    },
-    {
-      "method": "GET",
-      "operationId": "plugins.listFeaturedShelves",
+      "operationId": "featuredShelves.list",
       "path": "/app/v3/api/featured_shelves"
     },
     {
       "method": "GET",
-      "operationId": "plugins.retrieve",
+      "operationId": "marketplace.list",
+      "path": "/app/v3/api/plugins"
+    },
+    {
+      "method": "GET",
+      "operationId": "marketplace.retrieve",
       "path": "/app/v3/api/plugins/{pluginKey}"
     },
     {
+      "method": "GET",
+      "operationId": "pluginCategories.list",
+      "path": "/app/v3/api/plugin_categories"
+    },
+    {
       "method": "PUT",
-      "operationId": "plugins.syncInstallation",
+      "operationId": "pluginInstallations.update",
       "path": "/app/v3/api/plugin_installations/{hostId}"
     }
   ],

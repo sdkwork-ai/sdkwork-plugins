@@ -94,7 +94,7 @@ pub struct PublicFeaturedShelfListQuery {
     pub scope: Option<String>,
 }
 
-/// The filter vocabulary of `pluginsAdmin.summarizePlugins`: the list query's
+/// The filter vocabulary of `plugins.summary.retrieve`: the list query's
 /// keyword, catalog view and lifecycle narrowing without pagination fields.
 /// Page tokens are not part of the summary contract and never alter its
 /// aggregate.

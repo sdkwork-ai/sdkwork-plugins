@@ -29,187 +29,187 @@ const HTTP_ROUTES: &[HttpRoute] = &[
     admin_route(
         HttpMethod::Get,
         "/backend/v3/api/plugins/public",
-        "pluginsAdmin.listPublicPlugins",
+        "marketplace.public.list",
         PERM_ADMIN_PLUGIN_READ,
     ),
     admin_route(
         HttpMethod::Post,
         "/backend/v3/api/plugins/public/{pluginKey}/import",
-        "pluginsAdmin.importPublicPlugin",
+        "marketplace.public.import",
         PERM_ADMIN_PLUGIN_MANAGE,
     ),
     admin_route(
         HttpMethod::Post,
         "/backend/v3/api/plugins/public/{pluginKey}/publish",
-        "pluginsAdmin.publishPublicPlugin",
+        "marketplace.public.publish",
         PERM_ADMIN_PLUGIN_MANAGE,
     ),
     admin_route(
         HttpMethod::Post,
         "/backend/v3/api/plugins/public/{pluginKey}/unpublish",
-        "pluginsAdmin.unpublishPublicPlugin",
+        "marketplace.public.unpublish",
         PERM_ADMIN_PLUGIN_MANAGE,
     ),
     admin_route(
         HttpMethod::Get,
         "/backend/v3/api/plugins/public/publications",
-        "pluginsAdmin.listPublicPluginPublications",
+        "marketplace.public.publications.list",
         PERM_ADMIN_PLUGIN_READ,
     ),
     admin_route(
         HttpMethod::Get,
         "/backend/v3/api/plugin_categories/public",
-        "pluginsAdmin.listPublicCategories",
+        "pluginCategories.public.list",
         PERM_ADMIN_CATEGORY_READ,
     ),
     admin_route(
         HttpMethod::Post,
         "/backend/v3/api/plugin_categories/public/{categoryCode}/import",
-        "pluginsAdmin.importPublicCategory",
+        "pluginCategories.public.import",
         PERM_ADMIN_CATEGORY_MANAGE,
     ),
     admin_route(
         HttpMethod::Get,
         "/backend/v3/api/plugin_categories/templates",
-        "pluginsAdmin.categoryTemplates.retrieve",
+        "pluginCategories.templates.retrieve",
         PERM_ADMIN_CATEGORY_READ,
     ),
     admin_route(
         HttpMethod::Post,
         "/backend/v3/api/plugin_categories/templates/{templateCode}/apply",
-        "pluginsAdmin.categoryTemplates.apply",
+        "pluginCategories.templates.apply",
         PERM_ADMIN_CATEGORY_MANAGE,
     ),
     admin_route(
         HttpMethod::Get,
         "/backend/v3/api/plugin_templates",
-        "pluginsAdmin.dataTemplates.retrieve",
+        "dataTemplates.retrieve",
         PERM_ADMIN_PLUGIN_READ,
     ),
     admin_route(
         HttpMethod::Post,
         "/backend/v3/api/plugin_templates/{templateCode}/apply",
-        "pluginsAdmin.dataTemplates.apply",
+        "dataTemplates.apply",
         PERM_ADMIN_PLUGIN_MANAGE,
     ),
     admin_route(
         HttpMethod::Get,
         "/backend/v3/api/plugins/featured_shelves/public",
-        "pluginsAdmin.featuredShelves.listPublic",
+        "featuredShelves.public.list",
         PERM_ADMIN_FEATURED_MANAGE,
     ),
     admin_route(
         HttpMethod::Post,
         "/backend/v3/api/plugins/featured_shelves/public/{shelfCode}/import",
-        "pluginsAdmin.featuredShelves.importPublic",
+        "featuredShelves.public.import",
         PERM_ADMIN_FEATURED_MANAGE,
     ),
     admin_route(
         HttpMethod::Put,
         "/backend/v3/api/plugins/featured_shelves/{scope}/{shelfCode}",
-        "pluginsAdmin.featuredShelves.upsert",
+        "featuredShelves.update",
         PERM_ADMIN_FEATURED_MANAGE,
     ),
     admin_route(
         HttpMethod::Delete,
         "/backend/v3/api/plugins/featured_shelves/{scope}/{shelfCode}",
-        "pluginsAdmin.featuredShelves.delete",
+        "featuredShelves.delete",
         PERM_ADMIN_FEATURED_MANAGE,
     ),
     admin_route(
         HttpMethod::Get,
         "/backend/v3/api/plugin_categories",
-        "pluginsAdmin.listCategories",
+        "pluginCategories.list",
         PERM_ADMIN_CATEGORY_READ,
     ),
     admin_route(
         HttpMethod::Post,
         "/backend/v3/api/plugin_categories",
-        "pluginsAdmin.createCategory",
+        "pluginCategories.create",
         PERM_ADMIN_CATEGORY_MANAGE,
     ),
     admin_route(
         HttpMethod::Patch,
         "/backend/v3/api/plugin_categories/{categoryCode}",
-        "pluginsAdmin.updateCategory",
+        "pluginCategories.update",
         PERM_ADMIN_CATEGORY_MANAGE,
     ),
     abuse_sensitive_admin_route(
         HttpMethod::Delete,
         "/backend/v3/api/plugin_categories/{categoryCode}",
-        "pluginsAdmin.deleteCategory",
+        "pluginCategories.delete",
         PERM_ADMIN_CATEGORY_MANAGE,
     ),
     admin_route(
         HttpMethod::Post,
         "/backend/v3/api/plugin_categories/{categoryCode}/move_category",
-        "pluginsAdmin.moveCategory",
+        "pluginCategories.moveCategory",
         PERM_ADMIN_CATEGORY_MANAGE,
     ),
     admin_route(
         HttpMethod::Post,
         "/backend/v3/api/plugin_categories/bulk_status",
-        "pluginsAdmin.setCategoriesStatus",
+        "pluginCategories.bulkStatus",
         PERM_ADMIN_CATEGORY_MANAGE,
     ),
     admin_route(
         HttpMethod::Get,
         "/backend/v3/api/plugins/featured_shelves",
-        "pluginsAdmin.featuredShelves.list",
+        "featuredShelves.list",
         PERM_ADMIN_FEATURED_MANAGE,
     ),
     admin_route(
         HttpMethod::Get,
         "/backend/v3/api/plugins",
-        "pluginsAdmin.listPlugins",
+        "plugins.list",
         PERM_ADMIN_PLUGIN_READ,
     ),
     admin_route(
         HttpMethod::Get,
         "/backend/v3/api/plugins/summary",
-        "pluginsAdmin.summarizePlugins",
+        "plugins.summary.retrieve",
         PERM_ADMIN_PLUGIN_READ,
     ),
     admin_route(
         HttpMethod::Post,
         "/backend/v3/api/plugins",
-        "pluginsAdmin.createPlugin",
+        "plugins.create",
         PERM_ADMIN_PLUGIN_MANAGE,
     ),
     admin_route(
         HttpMethod::Get,
         "/backend/v3/api/plugins/visibility_policy",
-        "pluginsAdmin.getVisibilityPolicy",
+        "visibilityPolicy.retrieve",
         PERM_ADMIN_PLUGIN_MANAGE,
     ),
     abuse_sensitive_admin_route(
         HttpMethod::Put,
         "/backend/v3/api/plugins/visibility_policy",
-        "pluginsAdmin.updateVisibilityPolicy",
+        "visibilityPolicy.update",
         PERM_ADMIN_PLUGIN_MANAGE,
     ),
     admin_route(
         HttpMethod::Put,
         "/backend/v3/api/plugins/{pluginKey}",
-        "pluginsAdmin.updatePlugin",
+        "plugins.update",
         PERM_ADMIN_PLUGIN_MANAGE,
     ),
     abuse_sensitive_admin_route(
         HttpMethod::Delete,
         "/backend/v3/api/plugins/{pluginKey}",
-        "pluginsAdmin.deletePlugin",
+        "plugins.delete",
         PERM_ADMIN_PLUGIN_MANAGE,
     ),
     admin_route(
         HttpMethod::Post,
         "/backend/v3/api/plugins/bulk_status",
-        "pluginsAdmin.setPluginsStatus",
+        "plugins.bulkStatus",
         PERM_ADMIN_PLUGIN_MANAGE,
     ),
     admin_route(
         HttpMethod::Post,
         "/backend/v3/api/plugins/upload_archive",
-        "pluginsAdmin.uploadArchive",
+        "plugins.uploadArchive",
         PERM_ADMIN_PLUGIN_MANAGE,
     ),
 ];
@@ -231,7 +231,7 @@ mod tests {
         let route = manifest
             .match_route("POST", "/backend/v3/api/plugins/upload_archive")
             .expect("upload_archive route must be registered");
-        assert_eq!("pluginsAdmin.uploadArchive", route.operation_id);
+        assert_eq!("plugins.uploadArchive", route.operation_id);
         assert_eq!(Some(PERM_ADMIN_PLUGIN_MANAGE), route.required_permission,);
         assert_eq!(
             "/backend/v3/api/plugins/upload_archive",
@@ -247,7 +247,7 @@ mod tests {
         let route = manifest
             .match_route("GET", "/backend/v3/api/plugins/summary")
             .expect("summary route must be registered");
-        assert_eq!("pluginsAdmin.summarizePlugins", route.operation_id);
+        assert_eq!("plugins.summary.retrieve", route.operation_id);
         assert_eq!(Some(PERM_ADMIN_PLUGIN_READ), route.required_permission);
         assert_eq!(
             "/backend/v3/api/plugins/summary",
@@ -265,55 +265,55 @@ mod tests {
             (
                 "GET",
                 "/backend/v3/api/plugin_categories",
-                "pluginsAdmin.listCategories",
+                "pluginCategories.list",
                 PERM_ADMIN_CATEGORY_READ,
             ),
             (
                 "POST",
                 "/backend/v3/api/plugin_categories",
-                "pluginsAdmin.createCategory",
+                "pluginCategories.create",
                 PERM_ADMIN_CATEGORY_MANAGE,
             ),
             (
                 "PATCH",
                 "/backend/v3/api/plugin_categories/{categoryCode}",
-                "pluginsAdmin.updateCategory",
+                "pluginCategories.update",
                 PERM_ADMIN_CATEGORY_MANAGE,
             ),
             (
                 "DELETE",
                 "/backend/v3/api/plugin_categories/{categoryCode}",
-                "pluginsAdmin.deleteCategory",
+                "pluginCategories.delete",
                 PERM_ADMIN_CATEGORY_MANAGE,
             ),
             (
                 "POST",
                 "/backend/v3/api/plugin_categories/official/move_category",
-                "pluginsAdmin.moveCategory",
+                "pluginCategories.moveCategory",
                 PERM_ADMIN_CATEGORY_MANAGE,
             ),
             (
                 "GET",
                 "/backend/v3/api/plugin_categories/templates",
-                "pluginsAdmin.categoryTemplates.retrieve",
+                "pluginCategories.templates.retrieve",
                 PERM_ADMIN_CATEGORY_READ,
             ),
             (
                 "POST",
                 "/backend/v3/api/plugin_categories/templates/{templateCode}/apply",
-                "pluginsAdmin.categoryTemplates.apply",
+                "pluginCategories.templates.apply",
                 PERM_ADMIN_CATEGORY_MANAGE,
             ),
             (
                 "GET",
                 "/backend/v3/api/plugin_templates",
-                "pluginsAdmin.dataTemplates.retrieve",
+                "dataTemplates.retrieve",
                 PERM_ADMIN_PLUGIN_READ,
             ),
             (
                 "POST",
                 "/backend/v3/api/plugin_templates/{templateCode}/apply",
-                "pluginsAdmin.dataTemplates.apply",
+                "dataTemplates.apply",
                 PERM_ADMIN_PLUGIN_MANAGE,
             ),
         ] {
@@ -338,13 +338,13 @@ mod tests {
             (
                 "PUT",
                 "/backend/v3/api/plugins/featured_shelves/plugin/featured-picks",
-                "pluginsAdmin.featuredShelves.upsert",
+                "featuredShelves.update",
                 PERM_ADMIN_FEATURED_MANAGE,
             ),
             (
                 "DELETE",
                 "/backend/v3/api/plugins/featured_shelves/plugin/featured-picks",
-                "pluginsAdmin.featuredShelves.delete",
+                "featuredShelves.delete",
                 PERM_ADMIN_FEATURED_MANAGE,
             ),
         ] {
@@ -369,19 +369,19 @@ mod tests {
             (
                 "POST",
                 "/backend/v3/api/plugins/public/demo-plugin/publish",
-                "pluginsAdmin.publishPublicPlugin",
+                "marketplace.public.publish",
                 PERM_ADMIN_PLUGIN_MANAGE,
             ),
             (
                 "POST",
                 "/backend/v3/api/plugins/public/demo-plugin/unpublish",
-                "pluginsAdmin.unpublishPublicPlugin",
+                "marketplace.public.unpublish",
                 PERM_ADMIN_PLUGIN_MANAGE,
             ),
             (
                 "GET",
                 "/backend/v3/api/plugins/public/publications",
-                "pluginsAdmin.listPublicPluginPublications",
+                "marketplace.public.publications.list",
                 PERM_ADMIN_PLUGIN_READ,
             ),
         ] {

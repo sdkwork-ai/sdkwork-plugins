@@ -226,7 +226,7 @@ pub fn ensure_uploaded_archive_stored(
     }
 }
 
-/// Backend-api archive upload command (`pluginsAdmin.uploadArchive`). Tenant,
+/// Backend-api archive upload command (`plugins.uploadArchive`). Tenant,
 /// organization, and actor come from the authenticated request context only.
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -235,7 +235,7 @@ pub struct UploadPluginArchiveCommand {
     pub archive: String,
 }
 
-/// Response payload of `pluginsAdmin.uploadArchive`: the stored archive and
+/// Response payload of `plugins.uploadArchive`: the stored archive and
 /// the optional manifest facts the admin form uses for autofill.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]

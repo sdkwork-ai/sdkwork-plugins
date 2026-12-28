@@ -10,7 +10,12 @@
   },
   "backend": {
     "profileKey": "backend-root-admin",
-    "tenantId": 100001,
+    "ownerMode": "tenant",
+    "grantMode": "current",
+    "platform": "WEB",
+    "appId": "sdkwork-plugins",
+    "tenantId": "100001",
+    "organizationId": "0",
     "accessTokenPermissionScope": [
       "iam:self"
     ]

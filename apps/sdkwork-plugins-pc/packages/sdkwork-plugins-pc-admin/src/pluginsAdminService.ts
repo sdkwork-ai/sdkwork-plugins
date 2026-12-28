@@ -26,16 +26,16 @@ import { resolvePluginsAdminCopy } from './copy/pluginsAdminCopy.ts';
  * derived from the client method signature it parameterizes.
  */
 export type PluginsAdminListParams = Parameters<
-  SdkworkBackendClient['pluginsAdmin']['listPlugins']
+  SdkworkBackendClient['pluginsAdmin']['plugins']['list']
 >[0];
 
 /** Generated list envelope: `{ items, pageInfo }` per operation. */
 export type PluginsAdminPluginPage = Awaited<
-  ReturnType<SdkworkBackendClient['pluginsAdmin']['listPlugins']>
+  ReturnType<SdkworkBackendClient['pluginsAdmin']['plugins']['list']>
 >;
 
 export type PluginsAdminCategoryPage = Awaited<
-  ReturnType<SdkworkBackendClient['pluginsAdmin']['listCategories']>
+  ReturnType<SdkworkBackendClient['pluginsAdmin']['pluginCategories']['list']>
 >;
 
 export type {
@@ -105,36 +105,36 @@ export function getPluginsAdminDriveSpaceId(): string | undefined {
 export async function listPluginCategories(
   params?: PluginsAdminListParams,
 ): Promise<PluginsAdminCategoryPage> {
-  return getPluginsAdminBackendSdkClient().pluginsAdmin.listCategories(params);
+  return getPluginsAdminBackendSdkClient().pluginsAdmin.pluginCategories.list(params);
 }
 
 /** Reads the tenant's role-restriction switch for the plugin catalog. */
 export async function getVisibilityPolicy(): Promise<VisibilityPolicyRecord> {
-  return getPluginsAdminBackendSdkClient().pluginsAdmin.getVisibilityPolicy();
+  return getPluginsAdminBackendSdkClient().pluginsAdmin.visibilityPolicy.retrieve();
 }
 
 /** Flips the tenant's role-restriction switch with optimistic concurrency. */
 export async function updateVisibilityPolicy(
   body: UpdateVisibilityPolicyCommand,
 ): Promise<VisibilityPolicyRecord> {
-  return getPluginsAdminBackendSdkClient().pluginsAdmin.updateVisibilityPolicy(body);
+  return getPluginsAdminBackendSdkClient().pluginsAdmin.visibilityPolicy.update(body);
 }
 
 export async function createPluginCategory(
   body: CreatePluginCategoryCommand,
 ): Promise<PluginCategoryRecord> {
-  return getPluginsAdminBackendSdkClient().pluginsAdmin.createCategory(body);
+  return getPluginsAdminBackendSdkClient().pluginsAdmin.pluginCategories.create(body);
 }
 
 export async function updatePluginCategory(
   categoryCode: string,
   body: UpdatePluginCategoryCommand,
 ): Promise<PluginCategoryRecord> {
-  return getPluginsAdminBackendSdkClient().pluginsAdmin.updateCategory(categoryCode, body);
+  return getPluginsAdminBackendSdkClient().pluginsAdmin.pluginCategories.update(categoryCode, body);
 }
 
 export async function deletePluginCategory(categoryCode: string): Promise<void> {
-  await getPluginsAdminBackendSdkClient().pluginsAdmin.deleteCategory(categoryCode);
+  await getPluginsAdminBackendSdkClient().pluginsAdmin.pluginCategories.delete(categoryCode);
 }
 
 /** One curated shelf as the catalog serves it. */
@@ -233,7 +233,7 @@ export async function upsertFeaturedShelf(
   body: UpsertFeaturedShelfCommand,
 ): Promise<FeaturedShelfRecord> {
   const stored = await getPluginsAdminBackendSdkClient()
-    .pluginsAdmin.featuredShelves.upsert(scope, shelfCode, body);
+    .pluginsAdmin.featuredShelves.update(scope, shelfCode, body);
   if (stored?.item === undefined) {
     throw new Error(`featured shelf ${scope}/${shelfCode} came back empty`);
   }
@@ -260,28 +260,28 @@ export async function movePluginCategory(
   direction: 'up' | 'down',
 ): Promise<void> {
   const body: MovePluginCategoryCommand = { direction };
-  await getPluginsAdminBackendSdkClient().pluginsAdmin.moveCategory(categoryCode, body);
+  await getPluginsAdminBackendSdkClient().pluginsAdmin.pluginCategories.moveCategory(categoryCode, body);
 }
 
 export async function listPlugins(
   params?: PluginsAdminListParams,
 ): Promise<PluginsAdminPluginPage> {
-  return getPluginsAdminBackendSdkClient().pluginsAdmin.listPlugins(params);
+  return getPluginsAdminBackendSdkClient().pluginsAdmin.plugins.list(params);
 }
 
 export async function createPlugin(body: CreatePluginCommand): Promise<PluginRecord> {
-  return getPluginsAdminBackendSdkClient().pluginsAdmin.createPlugin(body);
+  return getPluginsAdminBackendSdkClient().pluginsAdmin.plugins.create(body);
 }
 
 export async function updatePlugin(
   pluginKey: string,
   body: UpdatePluginCommand,
 ): Promise<PluginRecord> {
-  return getPluginsAdminBackendSdkClient().pluginsAdmin.updatePlugin(pluginKey, body);
+  return getPluginsAdminBackendSdkClient().pluginsAdmin.plugins.update(pluginKey, body);
 }
 
 export async function deletePlugin(pluginKey: string): Promise<void> {
-  return getPluginsAdminBackendSdkClient().pluginsAdmin.deletePlugin(pluginKey);
+  return getPluginsAdminBackendSdkClient().pluginsAdmin.plugins.delete(pluginKey);
 }
 
 /**
@@ -293,7 +293,7 @@ export async function deletePlugin(pluginKey: string): Promise<void> {
 export async function setPluginsStatus(
   body: SetPluginsStatusCommand,
 ): Promise<PluginBulkSetStatusResult> {
-  return getPluginsAdminBackendSdkClient().pluginsAdmin.setPluginsStatus(body);
+  return getPluginsAdminBackendSdkClient().pluginsAdmin.plugins.bulkStatus(body);
 }
 
 /**
@@ -302,7 +302,7 @@ export async function setPluginsStatus(
 export async function setPluginCategoriesStatus(
   body: SetPluginCategoriesStatusCommand,
 ): Promise<PluginBulkSetStatusResult> {
-  return getPluginsAdminBackendSdkClient().pluginsAdmin.setCategoriesStatus(body);
+  return getPluginsAdminBackendSdkClient().pluginsAdmin.pluginCategories.bulkStatus(body);
 }
 
 function isFeaturedVisibility(

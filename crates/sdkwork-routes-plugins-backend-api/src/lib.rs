@@ -60,7 +60,7 @@ pub struct BackendState<R: PluginsRepository> {
     pub default_tenant_id: u64,
     pub readiness: Option<DbReadinessCheck>,
     /// Content-addressed store for ZIP archives uploaded through
-    /// `pluginsAdmin.uploadArchive`, shared by the upload and create paths.
+    /// `plugins.uploadArchive`, shared by the upload and create paths.
     pub archive_store: Arc<archive::PluginArchiveStore>,
 }
 
@@ -846,7 +846,7 @@ where
 ///
 /// Stores one ZIP archive and answers with its verified descriptor. No plugin
 /// row is created: the admin form attaches the descriptor to the plugin it
-/// creates with `pluginsAdmin.createPlugin`.
+/// creates with `plugins.create`.
 async fn upload_plugin_archive_handler<R>(
     ctx: WebRequestContext,
     State(state): State<BackendState<R>>,
@@ -896,7 +896,7 @@ where
                 resolve_request_tenant_id(&ctx, context.as_ref(), state.default_tenant_id);
             let operator_id = resolve_request_operator_id(&ctx, context.as_ref());
             // An upload source must reference bytes stored through
-            // `pluginsAdmin.uploadArchive`; a typed checksum alone is phantom.
+            // `plugins.uploadArchive`; a typed checksum alone is phantom.
             archive::ensure_uploaded_archive_stored(
                 state.archive_store.as_ref(),
                 body.source.as_ref(),

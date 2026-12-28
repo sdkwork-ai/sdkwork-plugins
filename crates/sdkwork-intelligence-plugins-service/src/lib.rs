@@ -245,7 +245,11 @@ pub trait PluginsRepository: Send + Sync {
         orders: &[(i64, i32)],
     ) -> PluginsResult<()>;
 
-    async fn list_plugins(&self, tenant_id: u64) -> PluginsResult<Vec<PluginRecord>>;
+    async fn list_plugins(
+        &self,
+        tenant_id: u64,
+        organization_id: u64,
+    ) -> PluginsResult<Vec<PluginRecord>>;
 
     /// Paged admin plugins: the store applies the catalog view filter, the
     /// keyword and the optional lifecycle narrowing, orders the filtered set,
@@ -910,8 +914,14 @@ impl<R: PluginsRepository> PluginsService<R> {
             .await
     }
 
-    pub async fn list_plugins(&self, tenant_id: u64) -> PluginsResult<Vec<PluginRecord>> {
-        self.repository.list_plugins(tenant_id).await
+    pub async fn list_plugins(
+        &self,
+        tenant_id: u64,
+        organization_id: u64,
+    ) -> PluginsResult<Vec<PluginRecord>> {
+        self.repository
+            .list_plugins(tenant_id, organization_id)
+            .await
     }
 
     /// One admin plugin page with store-side filtering and the filtered total.

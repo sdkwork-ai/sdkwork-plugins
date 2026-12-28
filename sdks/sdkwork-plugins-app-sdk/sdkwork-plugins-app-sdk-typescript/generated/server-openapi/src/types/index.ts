@@ -20,8 +20,8 @@ export type { PluginArtifactUploadSource } from './plugin-artifact-upload-source
 export type { PluginArtifactSource } from './plugin-artifact-source';
 export type { FeaturedShelfItemRecord } from './featured-shelf-item-record';
 export type { FeaturedShelfRecord } from './featured-shelf-record';
-export type { PluginsListResponse } from './plugins-list-response';
-export type { PluginsRetrieveResponse } from './plugins-retrieve-response';
-export type { PluginsListCategoriesResponse } from './plugins-list-categories-response';
-export type { PluginsSyncInstallationResponse } from './plugins-sync-installation-response';
-export type { PluginsListFeaturedShelvesResponse } from './plugins-list-featured-shelves-response';
+export type { MarketplaceListResponse } from './marketplace-list-response';
+export type { MarketplaceRetrieveResponse } from './marketplace-retrieve-response';
+export type { PluginCategoriesListResponse } from './plugin-categories-list-response';
+export type { PluginInstallationsUpdateResponse } from './plugin-installations-update-response';
+export type { FeaturedShelvesListResponse } from './featured-shelves-list-response';
