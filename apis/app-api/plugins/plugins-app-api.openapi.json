@@ -215,6 +215,7 @@
         "x-sdkwork-public": false,
         "x-sdkwork-api-surface": "app-api",
         "x-sdkwork-request-context": "WebRequestContext",
+        "x-sdkwork-auth-tier": 3,
         "x-sdkwork-permission": "plugins.marketplace.read"
       }
     },
@@ -327,6 +328,7 @@
         "x-sdkwork-public": false,
         "x-sdkwork-api-surface": "app-api",
         "x-sdkwork-request-context": "WebRequestContext",
+        "x-sdkwork-auth-tier": 3,
         "x-sdkwork-permission": "plugins.marketplace.read"
       }
     },
@@ -482,6 +484,7 @@
         "x-sdkwork-public": false,
         "x-sdkwork-api-surface": "app-api",
         "x-sdkwork-request-context": "WebRequestContext",
+        "x-sdkwork-auth-tier": 3,
         "x-sdkwork-permission": "plugins.marketplace.read"
       }
     },
@@ -605,6 +608,7 @@
         "x-sdkwork-public": false,
         "x-sdkwork-api-surface": "app-api",
         "x-sdkwork-request-context": "WebRequestContext",
+        "x-sdkwork-auth-tier": 3,
         "x-sdkwork-permission": "plugins.marketplace.install"
       }
     },
@@ -722,6 +726,7 @@
         "x-sdkwork-public": false,
         "x-sdkwork-api-surface": "app-api",
         "x-sdkwork-request-context": "WebRequestContext",
+        "x-sdkwork-auth-tier": 3,
         "x-sdkwork-permission": "plugins.marketplace.read"
       }
     }

@@ -1,0 +1,23 @@
+schemaVersion: 1
+kind: sdkwork.docs.index
+repository: plugins
+canon:
+  prd: docs/product/prd/PRD.md
+  techArchitecture: docs/architecture/tech/TECH_ARCHITECTURE.md
+entries:
+  - id: RUNBOOK-plugins-deploy
+    kind: runbook
+    path: docs/runbooks/deploy.md
+  - id: RUNBOOK-plugins-troubleshooting
+    kind: runbook
+    path: docs/runbooks/troubleshooting.md
+  - id: RUNBOOK-plugins-backup-restore
+    kind: runbook
+    path: docs/runbooks/backup-restore.md
+  - id: RUNBOOK-plugins-log-reference
+    kind: runbook
+    path: docs/runbooks/log-reference.md
+  - id: GUIDE-plugins-featured-curation
+    kind: guide
+    path: docs/featured-curation.md
+domains: []

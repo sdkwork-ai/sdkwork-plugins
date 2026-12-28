@@ -20,6 +20,14 @@
   "sdkName": "sdkwork-plugins-app-sdk",
   "sdkFamily": "sdkwork-plugins-app-sdk",
   "sdkType": "app",
+  "packageName": "@sdkwork/plugins-app-sdk",
+  "transportPackageName": "sdkwork-plugins-app-sdk-generated-typescript",
+  "typescript": {
+    "composedRoot": "sdkwork-plugins-app-sdk-typescript",
+    "composedEntry": "sdkwork-plugins-app-sdk-typescript/src/index.ts",
+    "transportRoot": "sdkwork-plugins-app-sdk-typescript/generated/server-openapi",
+    "transportEntry": "sdkwork-plugins-app-sdk-typescript/generated/server-openapi/src/index.ts"
+  },
   "apiPrefix": "/app/v3/api",
   "generatedPackages": {
     "typescript": {

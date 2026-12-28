@@ -298,7 +298,7 @@
       "id": "plugins-browser",
       "role": "client",
       "applicationRoot": "apps/sdkwork-plugins-pc",
-      "bindEnv": "SDKWORK_MCP_WEB_DEV_INGRESS_BIND",
+      "bindEnv": "SDKWORK_PLUGINS_WEB_DEV_INGRESS_BIND",
       "runtimeTargets": [
        "browser"
       ],
@@ -331,14 +331,14 @@
         "applicationRoot": "apps/sdkwork-plugins-pc",
         "script": "dev",
         "defaultPort": 5632,
-        "portEnv": "SDKWORK_MCP_PC_INTERNAL_DEV_PORT",
+        "portEnv": "SDKWORK_PLUGINS_PC_INTERNAL_DEV_PORT",
         "env": {}
        },
        "h5": {
         "applicationRoot": "apps/sdkwork-plugins-pc",
         "script": "dev",
         "defaultPort": 5633,
-        "portEnv": "SDKWORK_MCP_H5_INTERNAL_DEV_PORT",
+        "portEnv": "SDKWORK_PLUGINS_H5_INTERNAL_DEV_PORT",
         "env": {}
        }
       }
@@ -351,7 +351,7 @@
       "id": "plugins-browser",
       "role": "client",
       "applicationRoot": "apps/sdkwork-plugins-pc",
-      "bindEnv": "SDKWORK_MCP_WEB_DEV_INGRESS_BIND",
+      "bindEnv": "SDKWORK_PLUGINS_WEB_DEV_INGRESS_BIND",
       "runtimeTargets": [
        "browser"
       ],
@@ -385,14 +385,14 @@
         "applicationRoot": "apps/sdkwork-plugins-pc",
         "script": "dev",
         "defaultPort": 5632,
-        "portEnv": "SDKWORK_MCP_PC_INTERNAL_DEV_PORT",
+        "portEnv": "SDKWORK_PLUGINS_PC_INTERNAL_DEV_PORT",
         "env": {}
        },
        "h5": {
         "applicationRoot": "apps/sdkwork-plugins-pc",
         "script": "dev",
         "defaultPort": 5633,
-        "portEnv": "SDKWORK_MCP_H5_INTERNAL_DEV_PORT",
+        "portEnv": "SDKWORK_PLUGINS_H5_INTERNAL_DEV_PORT",
         "env": {}
        }
       }
@@ -440,7 +440,7 @@
       "apiSurfaceId": "application.public-ingress",
       "hostProcessId": "application.public-ingress",
       "buildOutput": "apps/sdkwork-plugins-pc/dist",
-      "runtimeRootEnv": "SDKWORK_MCP_PC_STATIC_ROOT",
+      "runtimeRootEnv": "SDKWORK_PLUGINS_PC_STATIC_ROOT",
       "mountPath": "/",
       "spaFallback": "/index.html"
      }
@@ -459,7 +459,7 @@
       "id": "plugins-browser",
       "role": "client",
       "applicationRoot": "apps/sdkwork-plugins-pc",
-      "bindEnv": "SDKWORK_MCP_WEB_DEV_INGRESS_BIND",
+      "bindEnv": "SDKWORK_PLUGINS_WEB_DEV_INGRESS_BIND",
       "runtimeTargets": [
        "browser"
       ],
@@ -492,14 +492,14 @@
         "applicationRoot": "apps/sdkwork-plugins-pc",
         "script": "dev",
         "defaultPort": 5632,
-        "portEnv": "SDKWORK_MCP_PC_INTERNAL_DEV_PORT",
+        "portEnv": "SDKWORK_PLUGINS_PC_INTERNAL_DEV_PORT",
         "env": {}
        },
        "h5": {
         "applicationRoot": "apps/sdkwork-plugins-pc",
         "script": "dev",
         "defaultPort": 5633,
-        "portEnv": "SDKWORK_MCP_H5_INTERNAL_DEV_PORT",
+        "portEnv": "SDKWORK_PLUGINS_H5_INTERNAL_DEV_PORT",
         "env": {}
        }
       }
@@ -527,7 +527,7 @@
       "id": "plugins-browser",
       "role": "client",
       "applicationRoot": "apps/sdkwork-plugins-pc",
-      "bindEnv": "SDKWORK_MCP_WEB_DEV_INGRESS_BIND",
+      "bindEnv": "SDKWORK_PLUGINS_WEB_DEV_INGRESS_BIND",
       "runtimeTargets": [
        "browser"
       ],
@@ -561,14 +561,14 @@
         "applicationRoot": "apps/sdkwork-plugins-pc",
         "script": "dev",
         "defaultPort": 5632,
-        "portEnv": "SDKWORK_MCP_PC_INTERNAL_DEV_PORT",
+        "portEnv": "SDKWORK_PLUGINS_PC_INTERNAL_DEV_PORT",
         "env": {}
        },
        "h5": {
         "applicationRoot": "apps/sdkwork-plugins-pc",
         "script": "dev",
         "defaultPort": 5633,
-        "portEnv": "SDKWORK_MCP_H5_INTERNAL_DEV_PORT",
+        "portEnv": "SDKWORK_PLUGINS_H5_INTERNAL_DEV_PORT",
         "env": {}
        }
       }

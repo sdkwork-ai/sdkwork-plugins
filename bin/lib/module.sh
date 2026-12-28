@@ -6,6 +6,9 @@ SDKWORK_IMAGE_NAME="sdkwork-plugins-standalone"
 SDKWORK_APP_TYPES="server"
 SDKWORK_DOCKERFILE="deployments/docker/Dockerfile"
 SDKWORK_CARGO_RELEASE_BIN="sdkwork-api-plugins-standalone-gateway"
+SDKWORK_PRIMARY_SERVICE="app"
+SDKWORK_HEALTH_PATH="/healthz"
+SDKWORK_CONFIG_ENV_SUBDIR="env"
 
 sdkwork_installer_app() {
   local app_type="$1" platform="$2" environment="$3" profile="$4" out="$5" arch="$6" format="$7"
@@ -18,6 +21,11 @@ sdkwork_image_build() {
   # (build context = repository root). Wires MODULE_BIN_SPEC.md §4.1; the
   # shared entrypoint asserts the ${ref} image exists after this returns.
   sdkwork_local_run docker build -f "deployments/docker/Dockerfile" -t "${ref}" .
+}
+
+sdkwork_release_container() {
+  sdkwork_die "${SDKWORK_BIN_E_STATE}" \
+    "sdkwork-plugins has no container release coordinator wired yet; implement sdkwork_release_container against bin/docker-image.sh and bin/docker-deploy.sh (MODULE_BIN_SPEC.md §4.10)"
 }
 
 sdkwork_deploy_app() {

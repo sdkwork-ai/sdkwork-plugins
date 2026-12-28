@@ -1,0 +1,30 @@
+{
+  "environment": "test",
+  "deploymentProfile": "standalone",
+  "profileId": "standalone.test",
+  "runtimeTarget": "browser",
+  "browserOriginMode": "same-origin",
+  "appKey": "sdkwork-plugins",
+  "featureFlags": {
+    "plugins": true
+  },
+  "sdkBaseUrls": {
+    "appApiBaseUrl": "/app/v3/api",
+    "dependencySdkBaseUrls": {
+      "sdkwork-iam-app-sdk": {
+        "appApiBaseUrl": "/app/v3/api"
+      },
+      "sdkwork-drive-app-sdk": {
+        "appApiBaseUrl": "/app/v3/api"
+      }
+    },
+    "openApiBaseUrl": "/plugins/v3/api"
+  },
+  "appApiBaseUrl": "/",
+  "backendApiBaseUrl": "/",
+  "driveAppApiBaseUrl": "/",
+  "appbaseAppApiBaseUrl": "/",
+  "deployAppApiBaseUrl": "/",
+  "openApiBaseUrl": "/",
+  "sdkBaseUrl": "/"
+}

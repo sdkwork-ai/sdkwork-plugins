@@ -20,6 +20,14 @@
   "sdkName": "sdkwork-plugins-backend-sdk",
   "sdkFamily": "sdkwork-plugins-backend-sdk",
   "sdkType": "backend",
+  "packageName": "@sdkwork/plugins-backend-sdk",
+  "transportPackageName": "sdkwork-plugins-backend-sdk-generated-typescript",
+  "typescript": {
+    "composedRoot": "sdkwork-plugins-backend-sdk-typescript",
+    "composedEntry": "sdkwork-plugins-backend-sdk-typescript/src/index.ts",
+    "transportRoot": "sdkwork-plugins-backend-sdk-typescript/generated/server-openapi",
+    "transportEntry": "sdkwork-plugins-backend-sdk-typescript/generated/server-openapi/src/index.ts"
+  },
   "apiPrefix": "/backend/v3/api",
   "generatedPackages": {
     "typescript": {

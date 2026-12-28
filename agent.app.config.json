@@ -4,16 +4,38 @@
   "app": {
     "key": "sdkwork-plugins",
     "name": "SDKWork Plugins",
+    "displayName": "SDKWork Plugins",
     "description": "AI capability plugin registry for SDKWork: plugin categories and managed plugins with install lifecycle, shared across platform applications.",
+    "vendor": "SDKWork",
+    "officialWebsiteUrl": "https://sdkwork.com/apps/sdkwork-plugins",
+    "supportUrl": "https://sdkwork.com/support",
+    "privacyPolicyUrl": "https://sdkwork.com/privacy",
+    "termsOfServiceUrl": "https://sdkwork.com/terms",
     "appType": "APP_HTML",
-    "containerImage": "registry.sdkwork.com/apps/sdkwork-plugins"
+    "versionSource": "manifest",
+    "identifiers": {
+      "packageName": null,
+      "bundleId": null,
+      "desktopAppId": null,
+      "containerImage": "registry.sdkwork.com/apps/sdkwork-plugins"
+    }
   },
   "backend": {
+    "primaryLanguage": "rust",
+    "framework": "axum",
+    "appId": "sdkwork-plugins",
+    "serviceId": "sdkwork-plugins",
+    "owner": "sdkwork-plugins",
+    "domain": "intelligence",
+    "capability": "plugins",
+    "apiAuthorities": [
+      "sdkwork-plugins.app",
+      "sdkwork-plugins.backend"
+    ],
     "profileKey": "backend-root-admin",
     "ownerMode": "tenant",
     "grantMode": "current",
     "platform": "WEB",
-    "appId": "sdkwork-plugins",
     "tenantId": "100001",
     "organizationId": "0",
     "accessTokenPermissionScope": [
@@ -22,32 +44,135 @@
   },
   "runtime": {
     "family": "web",
-    "deploymentProfiles": ["cloud", "standalone"]
+    "framework": "react-vite",
+    "runtimes": [
+      "WEB",
+      "BROWSER"
+    ],
+    "deliveryModes": [
+      "WEB_URL",
+      "DIRECT_DOWNLOAD"
+    ],
+    "defaultPlatform": "WEB",
+    "defaultArchitecture": "x64",
+    "supportedDeploymentProfiles": [
+      "cloud",
+      "standalone"
+    ],
+    "defaultDeploymentProfile": "cloud"
   },
   "media": {
-    "icon": "etc/media/icon.svg",
-    "screenshots": []
+    "icons": {
+      "primary": {
+        "id": "sdkwork-plugins-primary-icon",
+        "type": "ICON",
+        "purpose": "PRIMARY",
+        "platform": "WEB",
+        "format": "PNG",
+        "width": 1024,
+        "height": 1024,
+        "enabled": false,
+        "resource": {
+          "kind": "catalog-media-deferred"
+        }
+      },
+      "platform": []
+    },
+    "screenshots": [],
+    "previews": []
   },
   "publish": {
-    "channels": ["platform"]
+    "status": "BETA",
+    "platforms": [
+      "WEB",
+      "API"
+    ],
+    "installPlatforms": [
+      "WEB",
+      "API"
+    ],
+    "installSkill": false,
+    "stores": []
   },
   "artifacts": {
-    "packages": [
-      {
-        "id": "web-dist",
-        "path": "dist",
-        "archive": "tar.gz"
-      }
-    ]
+    "installConfig": {
+      "defaultPackageId": "linux-x64-standalone-server-tar-gz",
+      "installCommand": "sdkwork install sdkwork-plugins",
+      "launchCommand": "sdkwork open sdkwork-plugins",
+      "uninstallCommand": "sdkwork uninstall sdkwork-plugins",
+      "packages": [
+        {
+          "id": "linux-x64-standalone-server-tar-gz",
+          "name": "SDKWork Plugins Linux x64 Standalone Server",
+          "sourceType": "SCRIPT",
+          "packageFormat": "TAR_GZ",
+          "platform": "API",
+          "architecture": "x64",
+          "profileBinding": "fixed",
+          "deploymentProfile": "standalone",
+          "runtimeTarget": "server",
+          "targetPlatform": "linux",
+          "enabled": true
+        },
+        {
+          "id": "web-universal-cloud-browser-zip",
+          "name": "SDKWork Plugins Universal Cloud Browser Bundle",
+          "sourceType": "SCRIPT",
+          "packageFormat": "ZIP",
+          "platform": "WEB",
+          "architecture": "universal",
+          "profileBinding": "fixed",
+          "deploymentProfile": "cloud",
+          "runtimeTarget": "browser",
+          "targetPlatform": "web",
+          "clientArchitecture": "pc-web",
+          "enabled": true
+        }
+      ]
+    }
   },
   "release": {
     "currentVersion": "0.1.0",
-    "channel": "STABLE"
+    "defaultChannel": "STABLE",
+    "latest": {
+      "STABLE": "0.1.0"
+    },
+    "notes": [
+      {
+        "version": "0.1.0",
+        "releaseChannel": "STABLE",
+        "channel": "STABLE",
+        "title": "SDKWork Plugins 0.1.0",
+        "summary": "Initial SDKWork Plugins release.",
+        "content": "Initial SDKWork App Standard v3 manifest for SDKWork Plugins.",
+        "highlights": [
+          "Organization-scoped plugin marketplace with tenant-global base-data fallback",
+          "Admin category, plugin, featured shelf, and visibility policy APIs",
+          "PostgreSQL baseline with ordered forward migrations"
+        ],
+        "packageIds": [
+          "linux-x64-standalone-server-tar-gz",
+          "web-universal-cloud-browser-zip"
+        ],
+        "publishedAt": "2026-12-28T00:00:00Z",
+        "current": true,
+        "forceUpdate": false,
+        "minSupportedVersion": "0.1.0",
+        "metadata": {}
+      }
+    ]
+  },
+  "security": {
+    "checksumRequired": false,
+    "signatureRequired": false,
+    "sbomRequired": false
   },
   "metadata": {
     "domain": "intelligence",
     "capability": "plugins",
     "deploymentConfig": "etc/sdkwork.deployment.config.json",
+    "componentSpec": "specs/component.spec.json",
+    "workflowManifest": "agent.workflow.json",
     "standardOwner": "sdkwork-platform"
   }
 }
