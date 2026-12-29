@@ -23,7 +23,7 @@
   },
   "seed": {
     "file": "database/seeds/common/003_dsh_market_catalog.sql",
-    "checksum": "sha256:91e132ab51fade50b81609dfa08d3734c80e10a2ada9ad187187c81a8f71fa8b",
+    "checksum": "sha256:5d8fad32345ad4a639ca28407a24e6a1e26588a0ee0d1f086ac41d2a394b59f0",
     "localeSeeds": {
       "zh-CN": [
         "sha256:469364e7c947dccf6106fc0b150d86af9dde5e98156e2a45470b1758d030ba84",

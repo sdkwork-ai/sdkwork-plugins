@@ -718,7 +718,8 @@ CREATE TEMP TABLE dsh_market_catalog_payload (
 
 INSERT INTO dsh_market_catalog_payload (item)
 SELECT value
-FROM jsonb_array_elements(${literal}::jsonb);
+FROM jsonb_array_elements(${literal}::jsonb)
+ON CONFLICT DO NOTHING;
 
 ${categorySql(catalog)}
 
@@ -1124,10 +1125,12 @@ async function refreshLocaleChecksums(root, files) {
     const localeSet = manifest.localeSets?.[locale];
     if (localeSet === undefined) continue;
     const paths = localeSet.files ?? [];
-    const content = paths.map(path => files.find(file => file.path === `database/seeds/${path}`)?.content ?? '').join('');
     if (paths.some(path => files.find(file => file.path === `database/seeds/${path}`) === undefined)) {
       throw new Error(`locale checksum manifest names unknown generated file for ${locale}`);
     }
+    const content = paths
+      .map(path => (files.find(file => file.path === `database/seeds/${path}`)?.content ?? '').replaceAll('\r\n', '\n'))
+      .join('');
     localeSet.checksum = `sha256:${sha256(content)}`;
   }
   await writeFileEnsured(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);

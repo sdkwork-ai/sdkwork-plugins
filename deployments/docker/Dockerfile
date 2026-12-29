@@ -11,4 +11,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
 COPY --from=build /build/target/release/sdkwork-api-plugins-standalone-gateway /usr/local/bin/sdkwork-api-plugins-standalone-gateway
 ENV SDKWORK_PLUGINS_APPLICATION_PUBLIC_INGRESS_BIND=0.0.0.0:18101
 EXPOSE 18101
+WORKDIR /app
+COPY database /app/database
+COPY etc/oem /app/etc/oem
+ENV SDKWORK_PLUGINS_APP_ROOT=/app
 ENTRYPOINT ["/usr/local/bin/sdkwork-api-plugins-standalone-gateway"]
