@@ -4,7 +4,7 @@
   "oem": {
     "key": "aidaxuesheng",
     "domain": "aidaxuesheng.com",
-    "bindingSha256": "bb63d13b409da134db7a525beb29e131b510de1baa2b87f05e01a893a924bb85",
+    "bindingSha256": "f289ce9ce57590cde8a43544f3aa4552484173e244d4f7697c06827799603f46",
     "bindingPath": "etc/oem/aidaxuesheng/oem.json"
   },
   "files": [
