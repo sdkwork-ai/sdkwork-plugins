@@ -3,7 +3,7 @@
 -- engine: postgres
 -- module: sdkwork-plugins
 -- purpose: Open ai_plugin.source_json to the `upload` descriptor so a ZIP
---   uploaded through the Plugins Backend API (`plugins.uploadArchive`)
+--   uploaded through the Plugins Backend API (`pluginsAdmin.uploadArchive`)
 --   becomes the plugin's stored package source, mirroring the Skills upload
 --   source. The integrity constraint pins the descriptor shape at the
 --   database boundary: storage key is "<sha256>.zip", checksum agrees, and
