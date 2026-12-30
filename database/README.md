@@ -83,7 +83,7 @@ is kept for display only; the install target used by clients is the derived
 This module is in **initialization state** for greenfield deployments with `baselineStrategy` set to `baseline-plus-migrations`:
 
 1. **Baseline** — the canonical `database/ddl/baseline/postgres/0001_plugins_baseline.sql` expresses the end state of the ordered migration chain and is the fresh-install bootstrap anchor.
-2. **Migrations** — `database/migrations/postgres/` keeps the immutable upgrade history from `0002_plugin_artifact_sources` through `0018_plugin_child_owner_scope`; post-baseline changes append new ordered migrations.
+2. **Migrations** - `database/migrations/{engine}/` carries 18 ordered incremental migration(s); the committed baseline plus these migrations replay to the current contract.
 3. **Contract** — `contract/schema.yaml`, `contract/table-registry.json`, `contract/prefix-registry.json` and `database.manifest.json#readiness.requiredTables` register all eleven owned tables with their scope classes; `pnpm run db:materialize:contract` refreshes them from the committed DDL.
 4. **Drift** — run `pnpm db:drift:check` before release.
 
