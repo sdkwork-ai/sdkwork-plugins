@@ -1,0 +1,408 @@
+{
+  "schemaVersion": 1,
+  "kind": "sdkwork.sdk.capabilities",
+  "templateVersion": "1",
+  "sourceFingerprint": "sha256:bbd330c9e56221140c8f6fa93e1ecee1b21838a440742762116a00fd3bb163a6",
+  "generatedBy": "sdkwork-specs/tools/sync-sdk-docs.mjs",
+  "sdkFamily": "sdkwork-plugins-backend-sdk",
+  "sdkName": "sdkwork-plugins-backend-sdk",
+  "title": "Plugins Backend Sdk",
+  "sdkOwner": "sdkwork-plugins",
+  "apiAuthority": "sdkwork-plugins.backend",
+  "apiPrefix": "/backend/v3/api",
+  "surface": "backend-api",
+  "protocol": "http-openapi",
+  "authModes": [
+    "dual-token"
+  ],
+  "primaryClient": null,
+  "packageName": "@sdkwork/plugins-backend-sdk",
+  "languages": [
+    {
+      "language": "typescript",
+      "packageName": "@sdkwork/plugins-backend-sdk",
+      "transportPackageName": "sdkwork-plugins-backend-sdk-generated-typescript",
+      "workspace": "sdkwork-plugins-backend-sdk-typescript",
+      "generatedOutput": "sdkwork-plugins-backend-sdk-typescript/generated/server-openapi",
+      "generatedReadme": "sdkwork-plugins-backend-sdk-typescript/generated/server-openapi/README.md",
+      "install": "npm install @sdkwork/plugins-backend-sdk",
+      "status": "materialized",
+      "version": null
+    }
+  ],
+  "resources": [
+    {
+      "name": "pluginsAdmin.dataTemplates",
+      "tag": "pluginsAdmin",
+      "operations": [
+        {
+          "operationId": "dataTemplates.retrieve",
+          "callPath": "pluginsAdmin.dataTemplates.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/plugin_templates",
+          "auth": "dual-token",
+          "summary": "dataTemplates.retrieve"
+        },
+        {
+          "operationId": "dataTemplates.apply",
+          "callPath": "pluginsAdmin.dataTemplates.apply",
+          "action": "apply",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/plugin_templates/{templateCode}/apply",
+          "auth": "dual-token",
+          "summary": "dataTemplates.apply"
+        }
+      ]
+    },
+    {
+      "name": "pluginsAdmin.featuredShelves",
+      "tag": "pluginsAdmin",
+      "operations": [
+        {
+          "operationId": "featuredShelves.update",
+          "callPath": "pluginsAdmin.featuredShelves.update",
+          "action": "update",
+          "httpMethod": "PUT",
+          "path": "/backend/v3/api/plugins/featured_shelves/{scope}/{shelfCode}",
+          "auth": "dual-token",
+          "summary": "featuredShelves.update"
+        },
+        {
+          "operationId": "featuredShelves.delete",
+          "callPath": "pluginsAdmin.featuredShelves.delete",
+          "action": "delete",
+          "httpMethod": "DELETE",
+          "path": "/backend/v3/api/plugins/featured_shelves/{scope}/{shelfCode}",
+          "auth": "dual-token",
+          "summary": "featuredShelves.delete"
+        },
+        {
+          "operationId": "featuredShelves.list",
+          "callPath": "pluginsAdmin.featuredShelves.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/plugins/featured_shelves",
+          "auth": "dual-token",
+          "summary": "featuredShelves.list"
+        }
+      ]
+    },
+    {
+      "name": "pluginsAdmin.featuredShelves.public",
+      "tag": "pluginsAdmin",
+      "operations": [
+        {
+          "operationId": "featuredShelves.public.list",
+          "callPath": "pluginsAdmin.featuredShelves.public.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/plugins/featured_shelves/public",
+          "auth": "dual-token",
+          "summary": "featuredShelves.public.list"
+        },
+        {
+          "operationId": "featuredShelves.public.import",
+          "callPath": "pluginsAdmin.featuredShelves.public.import",
+          "action": "import",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/plugins/featured_shelves/public/{shelfCode}/import",
+          "auth": "dual-token",
+          "summary": "featuredShelves.public.import"
+        }
+      ]
+    },
+    {
+      "name": "pluginsAdmin.marketplace.public",
+      "tag": "pluginsAdmin",
+      "operations": [
+        {
+          "operationId": "marketplace.public.list",
+          "callPath": "pluginsAdmin.marketplace.public.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/plugins/public",
+          "auth": "dual-token",
+          "summary": "marketplace.public.list"
+        },
+        {
+          "operationId": "marketplace.public.import",
+          "callPath": "pluginsAdmin.marketplace.public.import",
+          "action": "import",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/plugins/public/{pluginKey}/import",
+          "auth": "dual-token",
+          "summary": "marketplace.public.import"
+        },
+        {
+          "operationId": "marketplace.public.publish",
+          "callPath": "pluginsAdmin.marketplace.public.publish",
+          "action": "publish",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/plugins/public/{pluginKey}/publish",
+          "auth": "dual-token",
+          "summary": "marketplace.public.publish"
+        },
+        {
+          "operationId": "marketplace.public.unpublish",
+          "callPath": "pluginsAdmin.marketplace.public.unpublish",
+          "action": "unpublish",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/plugins/public/{pluginKey}/unpublish",
+          "auth": "dual-token",
+          "summary": "marketplace.public.unpublish"
+        }
+      ]
+    },
+    {
+      "name": "pluginsAdmin.marketplace.public.publications",
+      "tag": "pluginsAdmin",
+      "operations": [
+        {
+          "operationId": "marketplace.public.publications.list",
+          "callPath": "pluginsAdmin.marketplace.public.publications.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/plugins/public/publications",
+          "auth": "dual-token",
+          "summary": "marketplace.public.publications.list"
+        }
+      ]
+    },
+    {
+      "name": "pluginsAdmin.pluginCategories",
+      "tag": "pluginsAdmin",
+      "operations": [
+        {
+          "operationId": "pluginCategories.list",
+          "callPath": "pluginsAdmin.pluginCategories.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/plugin_categories",
+          "auth": "dual-token",
+          "summary": "pluginCategories.list"
+        },
+        {
+          "operationId": "pluginCategories.create",
+          "callPath": "pluginsAdmin.pluginCategories.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/plugin_categories",
+          "auth": "dual-token",
+          "summary": "pluginCategories.create"
+        },
+        {
+          "operationId": "pluginCategories.update",
+          "callPath": "pluginsAdmin.pluginCategories.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/backend/v3/api/plugin_categories/{categoryCode}",
+          "auth": "dual-token",
+          "summary": "pluginCategories.update"
+        },
+        {
+          "operationId": "pluginCategories.delete",
+          "callPath": "pluginsAdmin.pluginCategories.delete",
+          "action": "delete",
+          "httpMethod": "DELETE",
+          "path": "/backend/v3/api/plugin_categories/{categoryCode}",
+          "auth": "dual-token",
+          "summary": "pluginCategories.delete"
+        },
+        {
+          "operationId": "pluginCategories.moveCategory",
+          "callPath": "pluginsAdmin.pluginCategories.moveCategory",
+          "action": "moveCategory",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/plugin_categories/{categoryCode}/move_category",
+          "auth": "dual-token",
+          "summary": "pluginCategories.moveCategory"
+        },
+        {
+          "operationId": "pluginCategories.bulkStatus",
+          "callPath": "pluginsAdmin.pluginCategories.bulkStatus",
+          "action": "bulkStatus",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/plugin_categories/bulk_status",
+          "auth": "dual-token",
+          "summary": "pluginCategories.bulkStatus"
+        }
+      ]
+    },
+    {
+      "name": "pluginsAdmin.pluginCategories.public",
+      "tag": "pluginsAdmin",
+      "operations": [
+        {
+          "operationId": "pluginCategories.public.list",
+          "callPath": "pluginsAdmin.pluginCategories.public.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/plugin_categories/public",
+          "auth": "dual-token",
+          "summary": "pluginCategories.public.list"
+        },
+        {
+          "operationId": "pluginCategories.public.import",
+          "callPath": "pluginsAdmin.pluginCategories.public.import",
+          "action": "import",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/plugin_categories/public/{categoryCode}/import",
+          "auth": "dual-token",
+          "summary": "pluginCategories.public.import"
+        }
+      ]
+    },
+    {
+      "name": "pluginsAdmin.pluginCategories.templates",
+      "tag": "pluginsAdmin",
+      "operations": [
+        {
+          "operationId": "pluginCategories.templates.retrieve",
+          "callPath": "pluginsAdmin.pluginCategories.templates.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/plugin_categories/templates",
+          "auth": "dual-token",
+          "summary": "pluginCategories.templates.retrieve"
+        },
+        {
+          "operationId": "pluginCategories.templates.apply",
+          "callPath": "pluginsAdmin.pluginCategories.templates.apply",
+          "action": "apply",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/plugin_categories/templates/{templateCode}/apply",
+          "auth": "dual-token",
+          "summary": "pluginCategories.templates.apply"
+        }
+      ]
+    },
+    {
+      "name": "pluginsAdmin.plugins",
+      "tag": "pluginsAdmin",
+      "operations": [
+        {
+          "operationId": "plugins.list",
+          "callPath": "pluginsAdmin.plugins.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/plugins",
+          "auth": "dual-token",
+          "summary": "plugins.list"
+        },
+        {
+          "operationId": "plugins.create",
+          "callPath": "pluginsAdmin.plugins.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/plugins",
+          "auth": "dual-token",
+          "summary": "plugins.create"
+        },
+        {
+          "operationId": "plugins.update",
+          "callPath": "pluginsAdmin.plugins.update",
+          "action": "update",
+          "httpMethod": "PUT",
+          "path": "/backend/v3/api/plugins/{pluginKey}",
+          "auth": "dual-token",
+          "summary": "plugins.update"
+        },
+        {
+          "operationId": "plugins.delete",
+          "callPath": "pluginsAdmin.plugins.delete",
+          "action": "delete",
+          "httpMethod": "DELETE",
+          "path": "/backend/v3/api/plugins/{pluginKey}",
+          "auth": "dual-token",
+          "summary": "plugins.delete"
+        },
+        {
+          "operationId": "plugins.bulkStatus",
+          "callPath": "pluginsAdmin.plugins.bulkStatus",
+          "action": "bulkStatus",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/plugins/bulk_status",
+          "auth": "dual-token",
+          "summary": "plugins.bulkStatus"
+        },
+        {
+          "operationId": "plugins.uploadArchive",
+          "callPath": "pluginsAdmin.plugins.uploadArchive",
+          "action": "uploadArchive",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/plugins/upload_archive",
+          "auth": "dual-token",
+          "summary": "plugins.uploadArchive"
+        }
+      ]
+    },
+    {
+      "name": "pluginsAdmin.plugins.summary",
+      "tag": "pluginsAdmin",
+      "operations": [
+        {
+          "operationId": "plugins.summary.retrieve",
+          "callPath": "pluginsAdmin.plugins.summary.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/plugins/summary",
+          "auth": "dual-token",
+          "summary": "plugins.summary.retrieve"
+        }
+      ]
+    },
+    {
+      "name": "pluginsAdmin.visibilityPolicy",
+      "tag": "pluginsAdmin",
+      "operations": [
+        {
+          "operationId": "visibilityPolicy.retrieve",
+          "callPath": "pluginsAdmin.visibilityPolicy.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/plugins/visibility_policy",
+          "auth": "dual-token",
+          "summary": "visibilityPolicy.retrieve"
+        },
+        {
+          "operationId": "visibilityPolicy.update",
+          "callPath": "pluginsAdmin.visibilityPolicy.update",
+          "action": "update",
+          "httpMethod": "PUT",
+          "path": "/backend/v3/api/plugins/visibility_policy",
+          "auth": "dual-token",
+          "summary": "visibilityPolicy.update"
+        }
+      ]
+    }
+  ],
+  "dependencies": [],
+  "docs": {
+    "readme": "README.md",
+    "agents": "AGENTS.md",
+    "capabilities": "sdk-capabilities.json",
+    "skill": "skills/plugins-backend-sdk-integration/SKILL.md",
+    "repoIndex": "sdks/README.md",
+    "generatedReadmes": [
+      "sdkwork-plugins-backend-sdk-typescript/generated/server-openapi/README.md"
+    ]
+  },
+  "regenerate": {
+    "generate": "node sdks/sdkwork-plugins-backend-sdk/bin/generate-sdk.mjs",
+    "syncDocs": "node ../sdkwork-specs/tools/sync-sdk-docs.mjs --repo .",
+    "checkDocs": "node ../sdkwork-specs/tools/check-sdk-docs-standard.mjs --repo .",
+    "verify": []
+  },
+  "constraints": [
+    "no-raw-http-for-missing-methods",
+    "no-generated-output-edits",
+    "no-local-dto-forks",
+    "no-manual-auth-headers",
+    "no-tenant-selector-parameters",
+    "no-client-generated-trace-id",
+    "no-dependency-api-regeneration",
+    "no-backend-sdk-outside-backend-admin",
+    "no-hardcoded-credentials"
+  ]
+}

@@ -1,0 +1,132 @@
+{
+  "schemaVersion": 1,
+  "kind": "sdkwork.sdk.capabilities",
+  "templateVersion": "1",
+  "sourceFingerprint": "sha256:9d4bd99c16f0ea8fb2275d7676a06729059c638bb7e4fcee6104efcbc8167213",
+  "generatedBy": "sdkwork-specs/tools/sync-sdk-docs.mjs",
+  "sdkFamily": "sdkwork-plugins-app-sdk",
+  "sdkName": "sdkwork-plugins-app-sdk",
+  "title": "Plugins App Sdk",
+  "sdkOwner": "sdkwork-plugins",
+  "apiAuthority": "sdkwork-plugins.app",
+  "apiPrefix": "/app/v3/api",
+  "surface": "app-api",
+  "protocol": "http-openapi",
+  "authModes": [
+    "dual-token"
+  ],
+  "primaryClient": null,
+  "packageName": "@sdkwork/plugins-app-sdk",
+  "languages": [
+    {
+      "language": "typescript",
+      "packageName": "@sdkwork/plugins-app-sdk",
+      "transportPackageName": "sdkwork-plugins-app-sdk-generated-typescript",
+      "workspace": "sdkwork-plugins-app-sdk-typescript",
+      "generatedOutput": "sdkwork-plugins-app-sdk-typescript/generated/server-openapi",
+      "generatedReadme": "sdkwork-plugins-app-sdk-typescript/generated/server-openapi/README.md",
+      "install": "npm install @sdkwork/plugins-app-sdk",
+      "status": "materialized",
+      "version": null
+    }
+  ],
+  "resources": [
+    {
+      "name": "plugins.featuredShelves",
+      "tag": "plugins",
+      "operations": [
+        {
+          "operationId": "featuredShelves.list",
+          "callPath": "plugins.featuredShelves.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/featured_shelves",
+          "auth": "dual-token",
+          "summary": "featuredShelves.list"
+        }
+      ]
+    },
+    {
+      "name": "plugins.marketplace",
+      "tag": "plugins",
+      "operations": [
+        {
+          "operationId": "marketplace.list",
+          "callPath": "plugins.marketplace.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/plugins",
+          "auth": "dual-token",
+          "summary": "marketplace.list"
+        },
+        {
+          "operationId": "marketplace.retrieve",
+          "callPath": "plugins.marketplace.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/plugins/{pluginKey}",
+          "auth": "dual-token",
+          "summary": "marketplace.retrieve"
+        }
+      ]
+    },
+    {
+      "name": "plugins.pluginCategories",
+      "tag": "plugins",
+      "operations": [
+        {
+          "operationId": "pluginCategories.list",
+          "callPath": "plugins.pluginCategories.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/plugin_categories",
+          "auth": "dual-token",
+          "summary": "pluginCategories.list"
+        }
+      ]
+    },
+    {
+      "name": "plugins.pluginInstallations",
+      "tag": "plugins",
+      "operations": [
+        {
+          "operationId": "pluginInstallations.update",
+          "callPath": "plugins.pluginInstallations.update",
+          "action": "update",
+          "httpMethod": "PUT",
+          "path": "/app/v3/api/plugin_installations/{hostId}",
+          "auth": "dual-token",
+          "summary": "pluginInstallations.update"
+        }
+      ]
+    }
+  ],
+  "dependencies": [],
+  "docs": {
+    "readme": "README.md",
+    "agents": "AGENTS.md",
+    "capabilities": "sdk-capabilities.json",
+    "skill": "skills/plugins-app-sdk-integration/SKILL.md",
+    "repoIndex": "sdks/README.md",
+    "generatedReadmes": [
+      "sdkwork-plugins-app-sdk-typescript/generated/server-openapi/README.md"
+    ]
+  },
+  "regenerate": {
+    "generate": "node sdks/sdkwork-plugins-app-sdk/bin/generate-sdk.mjs",
+    "syncDocs": "node ../sdkwork-specs/tools/sync-sdk-docs.mjs --repo .",
+    "checkDocs": "node ../sdkwork-specs/tools/check-sdk-docs-standard.mjs --repo .",
+    "verify": []
+  },
+  "constraints": [
+    "no-raw-http-for-missing-methods",
+    "no-generated-output-edits",
+    "no-local-dto-forks",
+    "no-manual-auth-headers",
+    "no-tenant-selector-parameters",
+    "no-client-generated-trace-id",
+    "no-dependency-api-regeneration",
+    "no-backend-sdk-outside-backend-admin",
+    "no-hardcoded-credentials"
+  ]
+}
