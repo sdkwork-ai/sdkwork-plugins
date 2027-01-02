@@ -1,6 +1,6 @@
 {
   "name": "@sdkwork/plugins-backend-sdk",
-  "version": "0.1.0",
+  "version": "0.1.2",
   "description": "SDKWork composed consumer facade for @sdkwork/plugins-backend-sdk.",
   "type": "module",
   "private": false,
